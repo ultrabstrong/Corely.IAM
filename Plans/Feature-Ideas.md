@@ -67,7 +67,7 @@ How long a browser session lasts is fixed today: the refresh cookie lives until 
 - Useful on shared computers; unrelated to API keys and native clients
 
 ### Passwordless sign in with a passkey
-Sign in with a passkey alone, no password first. Builds on `Plans/New/passkeys.md`, which adds passkeys as a second factor and already creates them discoverable, with a user handle and the user verified flag stored.
+Sign in with a passkey alone, no password first. Builds on `Plans/Completed/passkeys.md`, which added passkeys as a second factor and already creates them discoverable, with a user handle and the user verified flag stored.
 - [ ] A "Sign in with a passkey" button and browser autofill on the sign in page, finding the user by the user handle the passkey returns
 - [ ] A sign in path that skips the second factor step when the assertion reports user verification, since the passkey is then two factors itself
 - [ ] Decide whether such a sign in satisfies the platform member two factor rule on its own

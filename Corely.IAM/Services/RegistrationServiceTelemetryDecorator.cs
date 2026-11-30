@@ -144,4 +144,21 @@ internal class RegistrationServiceTelemetryDecorator(
             () => _inner.RegisterPasswordAsync(request),
             logResult: true
         );
+
+    public async Task<StartPasskeyRegistrationResult> StartPasskeyRegistrationAsync(
+        StartPasskeyRegistrationRequest request
+    ) =>
+        await _logger.ExecuteWithLoggingAsync(
+            nameof(RegistrationService),
+            request,
+            () => _inner.StartPasskeyRegistrationAsync(request),
+            logResult: false
+        );
+
+    public async Task<RegisterPasskeyResult> RegisterPasskeyAsync(RegisterPasskeyRequest request) =>
+        await _logger.ExecuteWithLoggingAsync(
+            nameof(RegistrationService),
+            () => _inner.RegisterPasskeyAsync(request),
+            logResult: false
+        );
 }

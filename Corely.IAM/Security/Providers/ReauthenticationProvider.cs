@@ -4,11 +4,10 @@ using Corely.IAM.BasicAuths.Entities;
 using Corely.IAM.BasicAuths.Models;
 using Corely.IAM.BasicAuths.Processors;
 using Corely.IAM.FederatedIdentities.Processors;
+using Corely.IAM.Passkeys.Enums;
 using Corely.IAM.Platform.Providers;
 using Corely.IAM.Security.Entities;
 using Corely.IAM.Security.Models;
-using Corely.IAM.TotpAuths.Models;
-using Corely.IAM.TotpAuths.Processors;
 using Corely.IAM.Users.Entities;
 using Corely.IAM.Users.Providers;
 
@@ -17,7 +16,7 @@ namespace Corely.IAM.Security.Providers;
 internal class ReauthenticationProvider(
     IRepo<UserEntity> userRepo,
     IBasicAuthProcessor basicAuthProcessor,
-    ITotpAuthProcessor totpAuthProcessor,
+    ISecondFactorProvider secondFactorProvider,
     ISecurityPolicyProvider securityPolicyProvider,
     TimeProvider timeProvider,
     IReadonlyRepo<BasicAuthEntity> basicAuthRepo,
@@ -30,8 +29,8 @@ internal class ReauthenticationProvider(
     private readonly IBasicAuthProcessor _basicAuthProcessor = basicAuthProcessor.ThrowIfNull(
         nameof(basicAuthProcessor)
     );
-    private readonly ITotpAuthProcessor _totpAuthProcessor = totpAuthProcessor.ThrowIfNull(
-        nameof(totpAuthProcessor)
+    private readonly ISecondFactorProvider _secondFactorProvider = secondFactorProvider.ThrowIfNull(
+        nameof(secondFactorProvider)
     );
     private readonly ISecurityPolicyProvider _securityPolicyProvider =
         securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
@@ -55,7 +54,7 @@ internal class ReauthenticationProvider(
     {
         var identity = await VerifyIdentityAsync(userId, proof.CurrentPassword);
         return identity.ResultCode == ReauthenticationResultCode.Success
-            ? await VerifyTotpCodeAsync(userId, proof.TotpCode)
+            ? await VerifySecondFactorAsync(userId, proof.SecondFactor)
             : identity;
     }
 
@@ -165,29 +164,33 @@ internal class ReauthenticationProvider(
         );
     }
 
-    public async Task<ReauthenticationResult> VerifyTotpCodeAsync(Guid userId, string? totpCode)
+    public async Task<ReauthenticationResult> VerifySecondFactorAsync(
+        Guid userId,
+        SecondFactorProof proof
+    )
     {
-        if (!await _totpAuthProcessor.IsTotpEnabledAsync(userId))
+        if (!(await _secondFactorProvider.GetSecondFactorsAsync(userId)).Any)
         {
             return ReauthenticationResult.Succeeded;
         }
 
-        if (string.IsNullOrWhiteSpace(totpCode))
+        if (proof.IsEmpty)
         {
             return new(
-                ReauthenticationResultCode.TotpRequiredError,
-                "A TOTP or recovery code is required"
+                ReauthenticationResultCode.SecondFactorRequiredError,
+                "A second factor is required"
             );
         }
 
-        var verifyResult = await _totpAuthProcessor.VerifyTotpOrRecoveryCodeAsync(
-            new(userId, totpCode)
-        );
-        return
-            verifyResult.ResultCode
-                is VerifyTotpOrRecoveryCodeResultCode.TotpCodeValid
-                    or VerifyTotpOrRecoveryCodeResultCode.RecoveryCodeValid
+        var verified = proof.PasskeyAssertion is { } assertion
+            ? await _secondFactorProvider.VerifyPasskeyAsync(
+                userId,
+                assertion,
+                PasskeyChallengePurpose.Reauthenticate
+            )
+            : await _secondFactorProvider.VerifyCodeAsync(userId, proof.Code!);
+        return verified
             ? ReauthenticationResult.Succeeded
-            : new(ReauthenticationResultCode.InvalidTotpCodeError, "Invalid TOTP or recovery code");
+            : new(ReauthenticationResultCode.InvalidSecondFactorError, "Invalid second factor");
     }
 }

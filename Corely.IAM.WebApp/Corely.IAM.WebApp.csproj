@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -29,5 +29,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Corely.IAM.Web.FunctionalTests" />
+    <InternalsVisibleTo Include="Corely.IAM.Web.E2ETests" />
   </ItemGroup>
 </Project>

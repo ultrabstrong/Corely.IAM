@@ -1,7 +1,7 @@
 @inherits OperationComponentBase
 
 <div class="section-divider mb-4">
-    <div class="section-divider-label">Identity providers</div>
+    <div class="section-divider-label"><span><i class="bi bi-link-45deg me-2" aria-hidden="true"></i>Identity providers</span></div>
     <Alert Message="@_message" Type="@_messageType" OnDismissed="() => _message = null" />
 
     @foreach (var provider in _providers)

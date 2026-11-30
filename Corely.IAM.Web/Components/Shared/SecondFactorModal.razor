@@ -1,0 +1,102 @@
+@if (_visible)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="second-factor-modal-title" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <form class="modal-content" @onsubmit="() => SubmitAsync(null)">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="second-factor-modal-title">@_title</h5>
+                    <button type="button" class="btn-close" aria-label="Cancel" @onclick="Hide" disabled="@_busy"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(_message))
+                    {
+                        <p>@_message</p>
+                    }
+                    <SecondFactorInput Label="Please verify your identity" @bind-Code="_code" OnPasskeyAssertion="SubmitAsync" OnCodeShownChanged="shown => _codeShown = shown" Disabled="_busy" />
+                    @if (_error != null)
+                    {
+                        <div class="text-danger mt-2" role="alert">@_error</div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="Hide" disabled="@_busy">Cancel</button>
+                    @if (_codeShown)
+                    {
+                        <button type="submit" class="btn btn-primary" disabled="@_busy">
+                            @if (_busy)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            }
+                            @_confirmText
+                        </button>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _visible;
+    private bool _busy;
+    private bool _codeShown;
+    private string _title = string.Empty;
+    private string? _message;
+    private string _confirmText = string.Empty;
+    private string? _code;
+    private string? _error;
+    private Func<string?, PasskeyAssertion?, Task<string?>>? _proceed;
+
+    public void Show(
+        string title,
+        string? message,
+        string confirmText,
+        Func<string?, PasskeyAssertion?, Task<string?>> proceed
+    )
+    {
+        _title = title;
+        _message = message;
+        _confirmText = confirmText;
+        _proceed = proceed;
+        _code = null;
+        _error = null;
+        _busy = false;
+        _codeShown = false;
+        _visible = true;
+        StateHasChanged();
+    }
+
+    public void Hide()
+    {
+        _visible = false;
+        _busy = false;
+        _proceed = null;
+        StateHasChanged();
+    }
+
+    private async Task SubmitAsync(PasskeyAssertion? assertion)
+    {
+        if (_proceed is null || _busy || (assertion is null && !_codeShown))
+            return;
+
+        var code = _code.TrimmedOrNull();
+        if (assertion is null && code is null)
+        {
+            _error = "Enter the code first.";
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        var error = await _proceed(code, assertion);
+        if (error is null)
+        {
+            Hide();
+            return;
+        }
+
+        _busy = false;
+        _code = null;
+        _error = error;
+    }
+}

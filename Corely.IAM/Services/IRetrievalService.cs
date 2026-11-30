@@ -2,6 +2,7 @@ using Corely.IAM.Accounts.Models;
 using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Roles.Models;
 using Corely.IAM.Security.Models;
@@ -58,6 +59,8 @@ public interface IRetrievalService
     Task<RetrieveSingleResult<AccountJsonWebKeySet>> GetAccountJsonWebKeySetAsync(Guid accountId);
 
     Task<RevealAccountKeyResult> RevealAccountKeyAsync(RevealAccountKeyRequest request);
+
+    Task<RetrieveSingleResult<List<Passkey>>> ListPasskeysAsync();
 
     Task<
         RetrieveSingleResult<IIamSymmetricEncryptionProvider>

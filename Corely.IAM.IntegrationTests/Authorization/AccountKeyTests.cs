@@ -468,7 +468,7 @@ public class AccountKeyTests : IAsyncLifetime
 
         var result = await MarkVersionAsync(KeyType.AsymmetricSignature, 1);
 
-        Assert.Equal(CompromiseAccountKeyResultCode.TotpRequiredError, result.ResultCode);
+        Assert.Equal(CompromiseAccountKeyResultCode.SecondFactorRequiredError, result.ResultCode);
         Assert.Empty((await SigningProviderAsync()).CompromisedVersions);
     }
 
@@ -663,7 +663,7 @@ public class AccountKeyTests : IAsyncLifetime
 
         var result = await RevealAsync(_scenario.OwnerUsername, KeyType.SymmetricEncryption);
 
-        Assert.Equal(RevealAccountKeyResultCode.TotpRequiredError, result.ResultCode);
+        Assert.Equal(RevealAccountKeyResultCode.SecondFactorRequiredError, result.ResultCode);
         Assert.Null(result.ReadKey());
     }
 

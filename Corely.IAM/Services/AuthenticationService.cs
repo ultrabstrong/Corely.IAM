@@ -10,13 +10,14 @@ using Corely.IAM.EmailVerifications.Models;
 using Corely.IAM.EmailVerifications.Processors;
 using Corely.IAM.EmailVerifications.Providers;
 using Corely.IAM.MfaChallenges.Entities;
+using Corely.IAM.MfaChallenges.Extensions;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Enums;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Platform.Providers;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Security.Models;
 using Corely.IAM.Security.Providers;
-using Corely.IAM.TotpAuths.Models;
-using Corely.IAM.TotpAuths.Processors;
 using Corely.IAM.Users.Entities;
 using Corely.IAM.Users.Models;
 using Corely.IAM.Users.Models.Extensions;
@@ -33,7 +34,8 @@ internal class AuthenticationService(
     IUserContextSetter userContextSetter,
     IAuthorizationCacheClearer authorizationCacheClearer,
     IBasicAuthProcessor basicAuthProcessor,
-    ITotpAuthProcessor totpAuthProcessor,
+    ISecondFactorProvider secondFactorProvider,
+    IPasskeyProcessor passkeyProcessor,
     IRepo<MfaChallengeEntity> mfaChallengeRepo,
     ISecurityPolicyProvider securityPolicyProvider,
     IApiKeyAuthenticationProvider apiKeyAuthenticationProvider,
@@ -67,8 +69,11 @@ internal class AuthenticationService(
     private readonly IBasicAuthProcessor _basicAuthProcessor = basicAuthProcessor.ThrowIfNull(
         nameof(basicAuthProcessor)
     );
-    private readonly ITotpAuthProcessor _totpAuthProcessor = totpAuthProcessor.ThrowIfNull(
-        nameof(totpAuthProcessor)
+    private readonly ISecondFactorProvider _secondFactorProvider = secondFactorProvider.ThrowIfNull(
+        nameof(secondFactorProvider)
+    );
+    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
+        nameof(passkeyProcessor)
     );
     private readonly IRepo<MfaChallengeEntity> _mfaChallengeRepo = mfaChallengeRepo.ThrowIfNull(
         nameof(mfaChallengeRepo)
@@ -141,16 +146,18 @@ internal class AuthenticationService(
         userEntity.LastSuccessfulLoginUtc = successNow;
         await _userRepo.UpdateAsync(userEntity);
 
-        if (await _totpAuthProcessor.IsTotpEnabledAsync(userEntity.Id))
+        var secondFactors = await _secondFactorProvider.GetSecondFactorsAsync(userEntity.Id);
+        if (secondFactors.Any)
         {
             _logger.LogDebug(
-                "User {Username} has TOTP enabled, creating MFA challenge",
+                "User {Username} has a second factor, creating MFA challenge",
                 request.Username
             );
             return await CreateMfaChallengeAsync(
                 userEntity.Id,
                 request.DeviceId,
-                request.AccountId
+                request.AccountId,
+                secondFactors
             );
         }
 
@@ -205,13 +212,14 @@ internal class AuthenticationService(
         userEntity.LastSuccessfulLoginUtc = successNow;
         await _userRepo.UpdateAsync(userEntity);
 
-        if (await _totpAuthProcessor.IsTotpEnabledAsync(userEntity.Id))
+        var secondFactors = await _secondFactorProvider.GetSecondFactorsAsync(userEntity.Id);
+        if (secondFactors.Any)
         {
             _logger.LogDebug(
-                "User {UserId} has TOTP enabled, creating MFA challenge for federated sign in",
+                "User {UserId} has a second factor, creating MFA challenge for federated sign in",
                 userEntity.Id
             );
-            return await CreateMfaChallengeAsync(userEntity.Id, deviceId, accountId);
+            return await CreateMfaChallengeAsync(userEntity.Id, deviceId, accountId, secondFactors);
         }
 
         var result = await FinishSignInAsync(userEntity, accountId, deviceId, "federated sign in");
@@ -224,61 +232,53 @@ internal class AuthenticationService(
         return result;
     }
 
+    public async Task<StartPasskeyVerificationResult> StartPasskeyMfaAsync(
+        StartPasskeyMfaRequest request
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request, nameof(request));
+
+        var (challenge, failure) = await PendingMfaChallengeAsync(request.MfaChallengeToken);
+        if (challenge == null)
+        {
+            return new(
+                StartPasskeyVerificationResultCode.MfaChallengeExpiredError,
+                failure!.Message!,
+                null
+            );
+        }
+
+        return await _passkeyProcessor.StartPasskeyVerificationAsync(
+            challenge.UserId,
+            PasskeyChallengePurpose.SignIn,
+            challenge.Id
+        );
+    }
+
     public async Task<SignInResult> VerifyMfaAsync(VerifyMfaRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
         _logger.LogDebug("Verifying MFA challenge");
 
-        var challenge = await _mfaChallengeRepo.GetAsync(c =>
-            c.ChallengeToken == request.MfaChallengeToken
-        );
+        var (challenge, failure) = await PendingMfaChallengeAsync(request.MfaChallengeToken);
         if (challenge == null)
-        {
-            _logger.LogDebug("MFA challenge not found");
-            return SignInResult.Failed(
-                SignInResultCode.MfaChallengeExpiredError,
-                "MFA challenge not found or expired"
-            );
-        }
+            return failure!;
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-
-        if (challenge.CompletedUtc != null)
-        {
-            _logger.LogDebug("MFA challenge already completed");
-            return SignInResult.Failed(
-                SignInResultCode.MfaChallengeExpiredError,
-                "MFA challenge already completed"
+        var verified = request.PasskeyAssertion is { } assertion
+            ? await _secondFactorProvider.VerifyPasskeyAsync(
+                challenge.UserId,
+                assertion,
+                PasskeyChallengePurpose.SignIn,
+                challenge.Id
+            )
+            : await _secondFactorProvider.VerifyCodeAsync(
+                challenge.UserId,
+                request.Code ?? string.Empty
             );
-        }
 
-        if (challenge.ExpiresUtc <= now)
-        {
-            _logger.LogDebug("MFA challenge expired");
-            return SignInResult.Failed(
-                SignInResultCode.MfaChallengeExpiredError,
-                "MFA challenge expired"
-            );
-        }
-
-        if (challenge.FailedAttempts >= MfaChallengeEntity.MAX_ATTEMPTS)
-        {
-            _logger.LogDebug("MFA challenge max attempts exceeded");
-            return SignInResult.Failed(
-                SignInResultCode.MfaChallengeExpiredError,
-                "MFA challenge max attempts exceeded"
-            );
-        }
-
-        var verifyResult = await _totpAuthProcessor.VerifyTotpOrRecoveryCodeAsync(
-            new VerifyTotpOrRecoveryCodeRequest(challenge.UserId, request.Code)
-        );
-
-        if (
-            verifyResult.ResultCode != VerifyTotpOrRecoveryCodeResultCode.TotpCodeValid
-            && verifyResult.ResultCode != VerifyTotpOrRecoveryCodeResultCode.RecoveryCodeValid
-        )
+        if (!verified)
         {
             challenge.FailedAttempts++;
             await _mfaChallengeRepo.UpdateAsync(challenge);
@@ -294,7 +294,6 @@ internal class AuthenticationService(
 
         challenge.CompletedUtc = now;
         await _mfaChallengeRepo.UpdateAsync(challenge);
-
         _logger.LogDebug("MFA challenge verified for user {UserId}", challenge.UserId);
 
         var userEntity = await _userRepo.GetAsync(u => u.Id == challenge.UserId);
@@ -648,10 +647,25 @@ internal class AuthenticationService(
         );
     }
 
+    private async Task<(
+        MfaChallengeEntity? Challenge,
+        SignInResult? Failure
+    )> PendingMfaChallengeAsync(string challengeToken)
+    {
+        var challenge = await _mfaChallengeRepo.GetAsync(c => c.ChallengeToken == challengeToken);
+        var reason = challenge.RefusalReasonAt(_timeProvider.GetUtcNow().UtcDateTime);
+        if (reason == null)
+            return (challenge, null);
+
+        _logger.LogDebug("MFA challenge refused: {Reason}", reason);
+        return (null, SignInResult.Failed(SignInResultCode.MfaChallengeExpiredError, reason));
+    }
+
     private async Task<SignInResult> CreateMfaChallengeAsync(
         Guid userId,
         string deviceId,
-        Guid? accountId
+        Guid? accountId,
+        SecondFactors secondFactors
     )
     {
         var tokenBytes = RandomNumberGenerator.GetBytes(MfaChallengeEntity.CHALLENGE_TOKEN_BYTES);
@@ -676,7 +690,8 @@ internal class AuthenticationService(
             "MFA verification required",
             null,
             null,
-            challengeToken
+            challengeToken,
+            SecondFactors: secondFactors
         );
     }
 

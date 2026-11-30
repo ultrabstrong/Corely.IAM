@@ -1,4 +1,4 @@
-﻿using Corely.IAM.Models;
+using Corely.IAM.Models;
 
 namespace Corely.IAM.Services;
 
@@ -35,4 +35,5 @@ public interface IDeregistrationService
         DeregisterPermissionsFromRoleRequest request
     );
     Task<DeregisterBasicAuthResult> DeregisterBasicAuthAsync(DeregisterBasicAuthRequest request);
+    Task<DeregisterPasskeyResult> DeregisterPasskeyAsync(DeregisterPasskeyRequest request);
 }

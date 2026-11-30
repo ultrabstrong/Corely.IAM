@@ -89,7 +89,7 @@ public class SecurityPolicyChangesTests
     [InlineData(5)]
     public void ChangesTo_RecoveryCodeCount_NeverWeakens(int value)
     {
-        AssertSingle(_base with { TotpRecoveryCodeCount = value }, false);
+        AssertSingle(_base with { RecoveryCodeCount = value }, false);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class SecurityPolicyChangesTests
         {
             PasswordMaximumLength = 200,
             MaxLoginAttempts = 10,
-            TotpRecoveryCodeCount = 20,
+            RecoveryCodeCount = 20,
             RequireDigit = false,
         };
 
@@ -161,4 +161,30 @@ public class SecurityPolicyChangesTests
         Assert.Equal(true, change.OldValue);
         Assert.Equal(false, change.NewValue);
     }
+
+    [Fact]
+    public void ChangesTo_AddingAPasskeyDomain_DoesNotWeaken() =>
+        AssertSingle(_base with { PasskeyRelyingPartyId = "example.com" }, false);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("other.com")]
+    public void ChangesTo_ChangingOrClearingThePasskeyDomain_Weakens(string updated)
+    {
+        var before = _base with
+        {
+            PasskeyRelyingPartyId = "example.com",
+            PasskeyRelyingPartyName = "Example",
+        };
+
+        var change = Assert.Single(
+            before.ChangesTo(before with { PasskeyRelyingPartyId = updated })
+        );
+
+        Assert.True(change.Weakens);
+    }
+
+    [Fact]
+    public void ChangesTo_RenamingThePasskeyName_DoesNotWeaken() =>
+        AssertSingle(_base with { PasskeyRelyingPartyName = "Example" }, false);
 }

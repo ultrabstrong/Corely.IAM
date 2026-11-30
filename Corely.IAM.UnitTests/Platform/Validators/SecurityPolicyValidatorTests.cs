@@ -61,9 +61,9 @@ public class SecurityPolicyValidatorTests
                 SecurityPolicy.API_KEY_MAX_LIFETIME_DAYS_MAX
             },
             {
-                nameof(SecurityPolicy.TotpRecoveryCodeCount),
-                SecurityPolicy.TOTP_RECOVERY_CODE_COUNT_MIN,
-                SecurityPolicy.TOTP_RECOVERY_CODE_COUNT_MAX
+                nameof(SecurityPolicy.RecoveryCodeCount),
+                SecurityPolicy.RECOVERY_CODE_COUNT_MIN,
+                SecurityPolicy.RECOVERY_CODE_COUNT_MAX
             },
         };
 
@@ -116,10 +116,7 @@ public class SecurityPolicyValidatorTests
             {
                 ApiKeyMaxLifetimeDays = value,
             },
-            nameof(SecurityPolicy.TotpRecoveryCodeCount) => policy with
-            {
-                TotpRecoveryCodeCount = value,
-            },
+            nameof(SecurityPolicy.RecoveryCodeCount) => policy with { RecoveryCodeCount = value },
             _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, null),
         };
     }
@@ -197,6 +194,76 @@ public class SecurityPolicyValidatorTests
                         AuthSessionIdleTimeoutSeconds = 86400,
                     }
                 )
+                .IsValid
+        );
+
+    [Fact]
+    public void Passkeys_MayBeLeftUnset() =>
+        Assert.True(_validator.Validate(SecurityPolicy.Default).IsValid);
+
+    [Fact]
+    public void Passkeys_AreUnset_ByABlankIdWithNoName() =>
+        Assert.True(
+            _validator
+                .Validate(SecurityPolicy.Default with { PasskeyRelyingPartyId = "   " })
+                .IsValid
+        );
+
+    [Theory]
+    [InlineData("example.com")]
+    [InlineData("localhost")]
+    public void PasskeyRelyingPartyId_AcceptsAHostName(string id) =>
+        Assert.True(
+            _validator
+                .Validate(
+                    SecurityPolicy.Default with
+                    {
+                        PasskeyRelyingPartyId = id,
+                        PasskeyRelyingPartyName = "Example",
+                    }
+                )
+                .IsValid
+        );
+
+    [Theory]
+    [InlineData("https://example.com")]
+    [InlineData("example.com:443")]
+    [InlineData("Example.com")]
+    public void PasskeyRelyingPartyId_RefusesAnythingButAHostName(string id) =>
+        Assert.False(
+            _validator
+                .Validate(
+                    SecurityPolicy.Default with
+                    {
+                        PasskeyRelyingPartyId = id,
+                        PasskeyRelyingPartyName = "Example",
+                    }
+                )
+                .IsValid
+        );
+
+    [Fact]
+    public void PasskeyRelyingPartyId_RefusesOneTooLong() =>
+        Assert.False(
+            _validator
+                .Validate(
+                    SecurityPolicy.Default with
+                    {
+                        PasskeyRelyingPartyId = new string(
+                            'a',
+                            SecurityPolicy.PASSKEY_RELYING_PARTY_ID_MAX_LENGTH + 1
+                        ),
+                        PasskeyRelyingPartyName = "Example",
+                    }
+                )
+                .IsValid
+        );
+
+    [Fact]
+    public void PasskeyRelyingPartyName_IsRequiredWithAnId() =>
+        Assert.False(
+            _validator
+                .Validate(SecurityPolicy.Default with { PasskeyRelyingPartyId = "example.com" })
                 .IsValid
         );
 }

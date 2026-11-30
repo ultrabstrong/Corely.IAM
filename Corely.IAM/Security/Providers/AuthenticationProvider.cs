@@ -3,6 +3,7 @@ using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.Accounts.Mappers;
 using Corely.IAM.Accounts.Models;
+using Corely.IAM.Passkeys.Entities;
 using Corely.IAM.Platform.Providers;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Security.Mappers;
@@ -20,6 +21,7 @@ internal class AuthenticationProvider(
     IRepo<UserEntity> userRepo,
     IReadonlyRepo<AccountEntity> accountRepo,
     IReadonlyRepo<TotpAuthEntity> totpAuthRepo,
+    IReadonlyRepo<PasskeyEntity> passkeyRepo,
     IPlatformAccessProvider platformAccessProvider,
     ISessionTokenProvider sessionTokenProvider,
     ILogger<AuthenticationProvider> logger,
@@ -32,6 +34,9 @@ internal class AuthenticationProvider(
     );
     private readonly IReadonlyRepo<TotpAuthEntity> _totpAuthRepo = totpAuthRepo.ThrowIfNull(
         nameof(totpAuthRepo)
+    );
+    private readonly IReadonlyRepo<PasskeyEntity> _passkeyRepo = passkeyRepo.ThrowIfNull(
+        nameof(passkeyRepo)
     );
     private readonly IPlatformAccessProvider _platformAccessProvider =
         platformAccessProvider.ThrowIfNull(nameof(platformAccessProvider));
@@ -327,7 +332,7 @@ internal class AuthenticationProvider(
 
             if (
                 (membership is null || signedInAccount.IsPlatformAccount)
-                && !await _totpAuthRepo.AnyAsync(t => t.UserId == userId && t.IsEnabled)
+                && !await HasSecondFactorAsync(userId)
             )
             {
                 _logger.LogWarning(
@@ -423,4 +428,8 @@ internal class AuthenticationProvider(
             );
         return account;
     }
+
+    private async Task<bool> HasSecondFactorAsync(Guid userId) =>
+        await _totpAuthRepo.AnyAsync(t => t.UserId == userId && t.IsEnabled)
+        || await _passkeyRepo.AnyAsync(p => p.UserId == userId);
 }

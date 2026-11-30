@@ -33,7 +33,7 @@ graph LR
 - **Token-based authentication**: JWT with custom claims, no HttpContext dependency
 - **System context**: headless processes (Azure Functions, background services) can call APIs without user authentication
 - **Password recovery**: email-based recovery tokens for unauthenticated password reset
-- **Multi-factor authentication**: TOTP (authenticator apps) with recovery codes
+- **Multi-factor authentication**: authenticator apps (TOTP) and passkeys (WebAuthn), with recovery codes that stand in for either
 - **Federated sign-in**: sign in with Google, Microsoft, GitHub, Facebook or Amazon
 - **Invitation system**: token-based onboarding with expiry and revocation
 - **Platform account**: an optional, bootstrapped account whose members administer every account
@@ -70,7 +70,7 @@ graph LR
     - [Password Recoveries](domains/password-recoveries.md)
     - [Invitations](domains/invitations.md)
     - [TOTP Auth](domains/totp-auths.md)
-- [Multi-Factor Authentication](mfa.md)
+- [Two Factor Authentication](mfa.md)
 - [Federated Sign-In](federated-sign-in.md)
     - [Google](identity-providers/google.md)
     - [Microsoft](identity-providers/microsoft.md)

@@ -1,0 +1,142 @@
+@inherits OperationComponentBase
+
+@if (_status is { } status && status.SecondFactors.Any)
+{
+    <div class="section-divider mb-4 mt-4">
+        <div class="section-divider-label"><span><i class="bi bi-life-preserver me-2" aria-hidden="true"></i>Recovery Codes</span></div>
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <div class="mt-2">
+                <Alert Message="@_message" Type="@_messageType" OnDismissed="() => _message = null" />
+            </div>
+        }
+        <p class="mb-2 @(status.RemainingRecoveryCodes == 0 ? "text-warning" : "text-muted")">
+            @status.RemainingRecoveryCodes recovery @(status.RemainingRecoveryCodes == 1 ? "code" : "codes") left.
+            Each works once, in place of your second factor.
+        </p>
+
+        <button class="btn btn-outline-warning btn-sm" @onclick="AskToRegenerate" disabled="@_busy">
+            Regenerate Recovery Codes
+        </button>
+    </div>
+}
+
+<SecondFactorModal @ref="_proofModal" />
+
+@if (_codes.Length > 0)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="recovery-codes-modal-title" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="recovery-codes-modal-title">Save your recovery codes</h5>
+                </div>
+                <div class="modal-body">
+                    <p>
+                        If you lose your passkeys and your authenticator app, a recovery code gets you back in.
+                        Store these somewhere safe, such as a password manager. They are not shown again.
+                    </p>
+                    <RecoveryCodeList Codes="_codes" />
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" @onclick="() => _codes = []">I've saved my recovery codes</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Revision { get; set; }
+
+    [Parameter]
+    public EventCallback OnStatusChanged { get; set; }
+
+    [Parameter]
+    public string[]? IssuedCodes { get; set; }
+
+    private SecondFactorStatusResult? _status;
+    private string[]? _shownIssuedCodes;
+    private int? _loadedRevision;
+    private string[] _codes = [];
+    private SecondFactorModal _proofModal = null!;
+    private bool _busy;
+    private string? _message;
+    private AlertType _messageType;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedRevision != Revision)
+        {
+            _loadedRevision = Revision;
+            await InOperationAsync(LoadStatusAsync);
+        }
+
+        if (IssuedCodes is { Length: > 0 } issued && !ReferenceEquals(issued, _shownIssuedCodes))
+        {
+            _shownIssuedCodes = issued;
+            _codes = issued;
+        }
+    }
+
+    private async Task LoadStatusAsync(IServiceProvider services)
+    {
+        _status = await services.GetRequiredService<IMfaService>().GetSecondFactorStatusAsync();
+        if (_status?.SecondFactors.Any != true)
+            _codes = [];
+    }
+
+    private void AskToRegenerate() =>
+        _proofModal.Show(
+            "Regenerate recovery codes",
+            "Your current recovery codes stop working, and you get a new set.",
+            "Regenerate",
+            RegenerateAsync);
+
+    private async Task<string?> RegenerateAsync(string? code, PasskeyAssertion? assertion)
+    {
+        if (_busy) return null;
+        string? proofError = null;
+        _busy = true;
+        try
+        {
+            await InOperationAsync(async services =>
+            {
+                var result = await services.GetRequiredService<IMfaService>().RegenerateRecoveryCodesAsync(
+                    new RegenerateRecoveryCodesRequest(code, assertion));
+                if (result.ResultCode is RegenerateRecoveryCodesResultCode.SecondFactorRequiredError
+                    or RegenerateRecoveryCodesResultCode.InvalidSecondFactorError)
+                {
+                    proofError = result.Message;
+                }
+                else if (result.ResultCode == RegenerateRecoveryCodesResultCode.Success)
+                {
+                    _status = await services.GetRequiredService<IMfaService>().GetSecondFactorStatusAsync();
+                    _codes = result.RecoveryCodes ?? [];
+                    SetMessage(true, "New recovery codes are ready. Your old ones no longer work.");
+                }
+                else
+                {
+                    SetMessage(false, result.Message);
+                }
+            });
+        }
+        catch
+        {
+            SetMessage(false, "An unexpected error occurred.");
+        }
+        finally
+        {
+            _busy = false;
+            StateHasChanged();
+        }
+        return proofError;
+    }
+
+    private void SetMessage(bool success, string text)
+    {
+        _message = text;
+        _messageType = success ? AlertType.Success : AlertType.Danger;
+    }
+}

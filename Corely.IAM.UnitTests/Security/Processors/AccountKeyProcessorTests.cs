@@ -220,7 +220,9 @@ public class AccountKeyProcessorTests
             x =>
                 x.VerifyAccountKeyProofAsync(
                     _userId,
-                    It.Is<AccountKeyProof>(p => p.CurrentPassword == PASSWORD && p.TotpCode == TOTP)
+                    It.Is<AccountKeyProof>(p =>
+                        p.CurrentPassword == PASSWORD && p.SecondFactor.Code == TOTP
+                    )
                 ),
             Times.Once
         );
@@ -261,12 +263,12 @@ public class AccountKeyProcessorTests
 
     [Theory]
     [InlineData(
-        ReauthenticationResultCode.TotpRequiredError,
-        RevealAccountKeyResultCode.TotpRequiredError
+        ReauthenticationResultCode.SecondFactorRequiredError,
+        RevealAccountKeyResultCode.SecondFactorRequiredError
     )]
     [InlineData(
-        ReauthenticationResultCode.InvalidTotpCodeError,
-        RevealAccountKeyResultCode.InvalidTotpCodeError
+        ReauthenticationResultCode.InvalidSecondFactorError,
+        RevealAccountKeyResultCode.InvalidSecondFactorError
     )]
     public async Task RevealKey_RevealsNothing_ForAFailedSecondFactor(
         Enum reauthentication,
@@ -312,7 +314,9 @@ public class AccountKeyProcessorTests
             x =>
                 x.VerifyAccountKeyProofAsync(
                     _userId,
-                    It.Is<AccountKeyProof>(p => p.CurrentPassword == null && p.TotpCode == TOTP)
+                    It.Is<AccountKeyProof>(p =>
+                        p.CurrentPassword == null && p.SecondFactor.Code == TOTP
+                    )
                 ),
             Times.Once
         );

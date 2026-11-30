@@ -33,6 +33,18 @@ internal class AuthenticationServiceAuditDecorator(
             r => AuditOutcome.Of(r.ResultCode)
         );
 
+    public Task<StartPasskeyVerificationResult> StartPasskeyMfaAsync(
+        StartPasskeyMfaRequest request
+    ) =>
+        _auditProvider.RecordAsync(
+            new AuditCall(SERVICE, AuthAction.Execute, User.RESOURCE_TYPE)
+            {
+                ActorMfaChallengeToken = request.MfaChallengeToken,
+            },
+            () => _inner.StartPasskeyMfaAsync(request),
+            r => AuditOutcome.Of(r.ResultCode)
+        );
+
     public Task<SignInResult> VerifyMfaAsync(VerifyMfaRequest request) =>
         _auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Execute, User.RESOURCE_TYPE)

@@ -1,0 +1,47 @@
+@inject IJSRuntime JSRuntime
+
+<div>
+    <div class="d-flex align-items-center gap-2">
+        <strong><i class="bi bi-life-preserver me-1" aria-hidden="true"></i>Recovery Codes</strong>
+        <button type="button" class="btn btn-sm btn-outline-secondary py-0" @onclick="CopyAsync">
+            <i class="bi @(_copied ? "bi-check2" : "bi-clipboard") me-1"></i>@(_copied ? "Copied" : "Copy all")
+        </button>
+    </div>
+    <div class="text-muted mt-1 mb-2" style="font-size: 0.85rem;">
+        Save these. Each works once, in place of your authenticator app or passkey.
+        @if (_copyFailed)
+        {
+            <span class="text-danger">Could not copy. Select the codes and copy them instead.</span>
+        }
+    </div>
+    <div class="d-flex justify-content-center justify-content-lg-start mt-3">
+        <div class="d-inline-grid" style="grid-template-columns: repeat(2, auto); column-gap: 1.5rem; row-gap: 0; font-family: monospace; font-size: 0.85rem;">
+            @foreach (var recoveryCode in Codes)
+            {
+                <div>@recoveryCode</div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string[] Codes { get; set; } = [];
+
+    private bool _copied;
+    private bool _copyFailed;
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", string.Join(Environment.NewLine, Codes));
+            _copied = true;
+            _copyFailed = false;
+        }
+        catch (JSException)
+        {
+            _copyFailed = true;
+        }
+    }
+}

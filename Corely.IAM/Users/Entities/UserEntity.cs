@@ -6,11 +6,15 @@ using Corely.IAM.Groups.Entities;
 using Corely.IAM.Roles.Entities;
 using Corely.IAM.Security.Entities;
 using Corely.IAM.TotpAuths.Entities;
+using Corely.IAM.Users.Enums;
 
 namespace Corely.IAM.Users.Entities;
 
 internal class UserEntity : IHasCreatedUtc, IHasModifiedUtc
 {
+    public const int WEBAUTHN_USER_HANDLE_BYTES = 32;
+    public const int WEBAUTHN_USER_HANDLE_MAX_LENGTH = 64;
+
     public Guid Id { get; set; }
     public string Username { get; set; } = null!;
     public string Email { get; set; } = null!;
@@ -21,6 +25,8 @@ internal class UserEntity : IHasCreatedUtc, IHasModifiedUtc
     public int FailedLoginsSinceLastSuccess { get; set; }
     public int TotalFailedLogins { get; set; }
     public DateTime? LastFailedLoginUtc { get; set; }
+    public string? WebAuthnUserHandle { get; set; }
+    public SecondFactor? PreferredSecondFactor { get; set; }
     public DateTime CreatedUtc { get; set; }
     public DateTime? ModifiedUtc { get; set; }
     public virtual BasicAuthEntity? BasicAuth { get; set; }

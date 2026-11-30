@@ -28,7 +28,7 @@ findings from building it live in `Plans/Completed/testing-strategy.md`.
 | Unit | One class's logic, dependencies substituted | No database | `Corely.IAM.UnitTests`, `Corely.IAM.Web.UnitTests`, `Corely.IAM.DevTools.UnitTests`, `Corely.IAM.DataAccessMigrations.Cli.UnitTests` |
 | Integration | Persistence — EF translation, schema, provider behavior | SQLite / Testcontainers | `Corely.IAM.IntegrationTests` |
 | Functional | HTTP — middleware, cookies, redirects, ASP.NET pipeline | `WebApplicationFactory` in-process | `Corely.IAM.Web.FunctionalTests` |
-| E2E | Browser — JS, real cookie enforcement, external redirects | Playwright | *deliberately none* |
+| E2E | Browser: JS, real cookie enforcement, external redirects | Playwright, opt in | `Corely.IAM.Web.E2ETests` |
 
 ### Where does a new test go?
 
@@ -63,8 +63,9 @@ The reasoning, the sources, the honest cost, and the specific conditions that *w
 changing course are recorded in `Corely.DataAccess/DESIGN-RATIONALE.md`. Read it before raising the
 question; if none of the listed conditions hold, the answer stands.
 
-E2E is deliberately empty. Do not add Playwright unless the gap needs JS/Blazor, verification that
-a browser *enforces* cookie attributes (rather than that the app *sets* them), or an external OAuth
+E2E holds only what needs a real browser: today, passkeys, which only a browser with a virtual
+authenticator can prove end to end. Add to it only when the gap needs JS/Blazor, verification that a
+browser *enforces* cookie attributes (rather than that the app *sets* them), or an external OAuth
 redirect. Otherwise the answer is Functional.
 
 ### Running tests
@@ -116,6 +117,20 @@ dotnet test --project Corely.IAM.IntegrationTests --filter-query "/*/*/*Provider
 If Docker is not running, start it — `Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"`,
 then wait for `docker info` to succeed. Docker being down is never a reason to report a behavior
 as unverifiable; it is a reason to start Docker.
+
+### Browser tier (opt-in, needs Chromium)
+
+The browser tests are **skipped by default**. They host the WebApp on Kestrel over a temporary SQLite
+file and drive headless Chromium, with a virtual authenticator for passkeys:
+
+```powershell
+dotnet build Corely.IAM.Web.E2ETests
+pwsh Corely.IAM.Web.E2ETests/bin/Debug/net10.0/playwright.ps1 install chromium
+$env:CORELY_RUN_BROWSER_TESTS = "1"
+dotnet test --project Corely.IAM.Web.E2ETests --no-build
+```
+
+CI runs them in a job of their own, installing Chromium with `--with-deps`.
 
 **When a tier is added, its run command goes here in the same change** — a tier that exists but is
 undocumented is one a future session will not find.
@@ -559,7 +574,7 @@ return new CreateUserResult(CreateUserResultCode.UserExistsError, "Username alre
 - Prefix interfaces with `I`, postfix abstract classes with `Base`
 - One class/enum/interface per file
 - Use `using` statements (not fully qualified names); no `#region` tags; simplified collection initializers
-- Use `Corely.Security` for all encryption/hashing — domain-agnostic code goes in `Corely.Common`
+- Use `Corely.Security` for encryption, password and token hashing, and signing with IAM's own keys. A primitive a protocol dictates, keyed with something outside IAM's key stores (TOTP's HMAC-SHA1, PKCE's SHA-256, a passkey's signature), calls `System.Security.Cryptography` directly: wrapping it would add a layer and no behavior. Domain-agnostic code goes in `Corely.Common`
 
 ### Seams for readings and conversions
 

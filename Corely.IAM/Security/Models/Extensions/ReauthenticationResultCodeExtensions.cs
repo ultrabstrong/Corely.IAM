@@ -1,4 +1,6 @@
 using Corely.IAM.Models;
+using Corely.IAM.RecoveryCodes.Models;
+using Corely.IAM.TotpAuths.Models;
 
 namespace Corely.IAM.Security.Models.Extensions;
 
@@ -10,10 +12,10 @@ internal static class ReauthenticationResultCodeExtensions
             resultCode switch
             {
                 ReauthenticationResultCode.Success => RegisterPasswordResultCode.Success,
-                ReauthenticationResultCode.TotpRequiredError =>
-                    RegisterPasswordResultCode.TotpRequiredError,
-                ReauthenticationResultCode.InvalidTotpCodeError =>
-                    RegisterPasswordResultCode.InvalidTotpCodeError,
+                ReauthenticationResultCode.SecondFactorRequiredError =>
+                    RegisterPasswordResultCode.SecondFactorRequiredError,
+                ReauthenticationResultCode.InvalidSecondFactorError =>
+                    RegisterPasswordResultCode.InvalidSecondFactorError,
                 _ => throw Unmapped(resultCode),
             };
 
@@ -27,10 +29,10 @@ internal static class ReauthenticationResultCodeExtensions
                     ModifyPasswordResultCode.InvalidCurrentPasswordError,
                 ReauthenticationResultCode.UserLockedError =>
                     ModifyPasswordResultCode.UserLockedError,
-                ReauthenticationResultCode.TotpRequiredError =>
-                    ModifyPasswordResultCode.TotpRequiredError,
-                ReauthenticationResultCode.InvalidTotpCodeError =>
-                    ModifyPasswordResultCode.InvalidTotpCodeError,
+                ReauthenticationResultCode.SecondFactorRequiredError =>
+                    ModifyPasswordResultCode.SecondFactorRequiredError,
+                ReauthenticationResultCode.InvalidSecondFactorError =>
+                    ModifyPasswordResultCode.InvalidSecondFactorError,
                 _ => throw Unmapped(resultCode),
             };
 
@@ -44,10 +46,10 @@ internal static class ReauthenticationResultCodeExtensions
                     DeregisterBasicAuthResultCode.InvalidCurrentPasswordError,
                 ReauthenticationResultCode.UserLockedError =>
                     DeregisterBasicAuthResultCode.UserLockedError,
-                ReauthenticationResultCode.TotpRequiredError =>
-                    DeregisterBasicAuthResultCode.TotpRequiredError,
-                ReauthenticationResultCode.InvalidTotpCodeError =>
-                    DeregisterBasicAuthResultCode.InvalidTotpCodeError,
+                ReauthenticationResultCode.SecondFactorRequiredError =>
+                    DeregisterBasicAuthResultCode.SecondFactorRequiredError,
+                ReauthenticationResultCode.InvalidSecondFactorError =>
+                    DeregisterBasicAuthResultCode.InvalidSecondFactorError,
                 _ => throw Unmapped(resultCode),
             };
 
@@ -61,10 +63,10 @@ internal static class ReauthenticationResultCodeExtensions
                     CompromiseAccountKeyResultCode.InvalidCurrentPasswordError,
                 ReauthenticationResultCode.UserLockedError =>
                     CompromiseAccountKeyResultCode.UserLockedError,
-                ReauthenticationResultCode.TotpRequiredError =>
-                    CompromiseAccountKeyResultCode.TotpRequiredError,
-                ReauthenticationResultCode.InvalidTotpCodeError =>
-                    CompromiseAccountKeyResultCode.InvalidTotpCodeError,
+                ReauthenticationResultCode.SecondFactorRequiredError =>
+                    CompromiseAccountKeyResultCode.SecondFactorRequiredError,
+                ReauthenticationResultCode.InvalidSecondFactorError =>
+                    CompromiseAccountKeyResultCode.InvalidSecondFactorError,
                 ReauthenticationResultCode.FederatedSignInRequiredError =>
                     CompromiseAccountKeyResultCode.FederatedSignInRequiredError,
                 ReauthenticationResultCode.NoReauthenticationMethodError =>
@@ -82,14 +84,58 @@ internal static class ReauthenticationResultCodeExtensions
                     RevealAccountKeyResultCode.InvalidCurrentPasswordError,
                 ReauthenticationResultCode.UserLockedError =>
                     RevealAccountKeyResultCode.UserLockedError,
-                ReauthenticationResultCode.TotpRequiredError =>
-                    RevealAccountKeyResultCode.TotpRequiredError,
-                ReauthenticationResultCode.InvalidTotpCodeError =>
-                    RevealAccountKeyResultCode.InvalidTotpCodeError,
+                ReauthenticationResultCode.SecondFactorRequiredError =>
+                    RevealAccountKeyResultCode.SecondFactorRequiredError,
+                ReauthenticationResultCode.InvalidSecondFactorError =>
+                    RevealAccountKeyResultCode.InvalidSecondFactorError,
                 ReauthenticationResultCode.FederatedSignInRequiredError =>
                     RevealAccountKeyResultCode.FederatedSignInRequiredError,
                 ReauthenticationResultCode.NoReauthenticationMethodError =>
                     RevealAccountKeyResultCode.NoReauthenticationMethodError,
+                _ => throw Unmapped(resultCode),
+            };
+
+        public DeregisterPasskeyResultCode ToDeregisterPasskeyResultCode() =>
+            resultCode switch
+            {
+                ReauthenticationResultCode.Success => DeregisterPasskeyResultCode.Success,
+                ReauthenticationResultCode.SecondFactorRequiredError =>
+                    DeregisterPasskeyResultCode.SecondFactorRequiredError,
+                ReauthenticationResultCode.InvalidSecondFactorError =>
+                    DeregisterPasskeyResultCode.InvalidSecondFactorError,
+                _ => throw Unmapped(resultCode),
+            };
+
+        public StartPasskeyRegistrationResultCode ToStartPasskeyRegistrationResultCode() =>
+            resultCode switch
+            {
+                ReauthenticationResultCode.Success => StartPasskeyRegistrationResultCode.Success,
+                ReauthenticationResultCode.SecondFactorRequiredError =>
+                    StartPasskeyRegistrationResultCode.SecondFactorRequiredError,
+                ReauthenticationResultCode.InvalidSecondFactorError =>
+                    StartPasskeyRegistrationResultCode.InvalidSecondFactorError,
+                _ => throw Unmapped(resultCode),
+            };
+
+        public EnableTotpResultCode ToEnableTotpResultCode() =>
+            resultCode switch
+            {
+                ReauthenticationResultCode.Success => EnableTotpResultCode.Success,
+                ReauthenticationResultCode.SecondFactorRequiredError =>
+                    EnableTotpResultCode.SecondFactorRequiredError,
+                ReauthenticationResultCode.InvalidSecondFactorError =>
+                    EnableTotpResultCode.InvalidSecondFactorError,
+                _ => throw Unmapped(resultCode),
+            };
+
+        public RegenerateRecoveryCodesResultCode ToRegenerateRecoveryCodesResultCode() =>
+            resultCode switch
+            {
+                ReauthenticationResultCode.Success => RegenerateRecoveryCodesResultCode.Success,
+                ReauthenticationResultCode.SecondFactorRequiredError =>
+                    RegenerateRecoveryCodesResultCode.SecondFactorRequiredError,
+                ReauthenticationResultCode.InvalidSecondFactorError =>
+                    RegenerateRecoveryCodesResultCode.InvalidSecondFactorError,
                 _ => throw Unmapped(resultCode),
             };
     }

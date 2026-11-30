@@ -136,7 +136,7 @@ public abstract class FunctionalTestBase : IAsyncLifetime
             Assert.Equal(SignInResultCode.Success, signIn.ResultCode);
 
             var mfa = services.GetRequiredService<IMfaService>();
-            var enable = await mfa.EnableTotpAsync();
+            var enable = await mfa.EnableTotpAsync(new EnableTotpRequest());
             Assert.Equal(EnableTotpResultCode.Success, enable.ResultCode);
             Assert.NotNull(enable.Secret);
 

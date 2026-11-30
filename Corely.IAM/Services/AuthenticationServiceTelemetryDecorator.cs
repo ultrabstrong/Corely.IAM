@@ -65,6 +65,14 @@ internal class AuthenticationServiceTelemetryDecorator(
             _inner.SignOutAllAsync
         );
 
+    public async Task<StartPasskeyVerificationResult> StartPasskeyMfaAsync(
+        StartPasskeyMfaRequest request
+    ) =>
+        await _logger.ExecuteWithLoggingAsync(
+            nameof(AuthenticationService),
+            () => _inner.StartPasskeyMfaAsync(request)
+        );
+
     public async Task<SignInResult> VerifyMfaAsync(VerifyMfaRequest request) =>
         await _logger.ExecuteWithLoggingAsync(
             nameof(AuthenticationService),

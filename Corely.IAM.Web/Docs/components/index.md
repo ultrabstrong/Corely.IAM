@@ -62,13 +62,13 @@ A component that calls services inherits `OperationComponentBase` and runs each 
 action ends. Blazor Server keeps one scope per browser tab for as long as the tab is open, so a
 component holding services for its lifetime would read what it loaded minutes ago, and two sharing a
 `DbContext` fail with "A second operation was started on this context instance". `PermissionView`,
-`TotpSection`, `PasswordSection`, `LinkedIdentitiesSection`, `AuthenticatedContent`, `AccountHeader` and
+`TotpSection`, `PasskeySection`, `RecoveryCodesSection`, `SecondFactorInput`, `PasswordSection`, `LinkedIdentitiesSection`, `AuthenticatedContent`, `AccountHeader` and
 `AccountScope` work this way; components that only render what they are given, such as
 `EncryptionSigningPanel`, do not need to.
 
 ```csharp
 var status = await InOperationAsync(services =>
-    services.GetRequiredService<IMfaService>().GetTotpStatusAsync()
+    services.GetRequiredService<IMfaService>().GetSecondFactorStatusAsync()
 );
 ```
 

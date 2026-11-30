@@ -29,7 +29,7 @@ internal class TotpAuthProcessorTelemetryDecorator(
                 userLabel,
             },
             () => _inner.EnableTotpAsync(userId, issuer, userLabel),
-            logResult: true
+            logResult: false
         );
 
     public async Task<ConfirmTotpResult> ConfirmTotpAsync(Guid userId, string code) =>
@@ -48,31 +48,11 @@ internal class TotpAuthProcessorTelemetryDecorator(
             logResult: true
         );
 
-    public async Task<TotpStatusResult> GetTotpStatusAsync(Guid userId) =>
+    public async Task<bool> VerifyTotpCodeAsync(Guid userId, string code) =>
         await _logger.ExecuteWithLoggingAsync(
             nameof(TotpAuthProcessor),
             new { userId },
-            () => _inner.GetTotpStatusAsync(userId),
-            logResult: true
-        );
-
-    public async Task<RegenerateTotpRecoveryCodesResult> RegenerateTotpRecoveryCodesAsync(
-        Guid userId
-    ) =>
-        await _logger.ExecuteWithLoggingAsync(
-            nameof(TotpAuthProcessor),
-            new { userId },
-            () => _inner.RegenerateTotpRecoveryCodesAsync(userId),
-            logResult: true
-        );
-
-    public async Task<VerifyTotpOrRecoveryCodeResult> VerifyTotpOrRecoveryCodeAsync(
-        VerifyTotpOrRecoveryCodeRequest request
-    ) =>
-        await _logger.ExecuteWithLoggingAsync(
-            nameof(TotpAuthProcessor),
-            request,
-            () => _inner.VerifyTotpOrRecoveryCodeAsync(request),
+            () => _inner.VerifyTotpCodeAsync(userId, code),
             logResult: true
         );
 

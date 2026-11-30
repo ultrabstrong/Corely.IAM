@@ -42,7 +42,9 @@ public class PlatformSecuritySettingsMapperTests
         new ResourceTypeSet(["invoice", "report"]),
         false,
         900,
-        45
+        45,
+        "example.com",
+        "Example"
     );
 
     [Fact]

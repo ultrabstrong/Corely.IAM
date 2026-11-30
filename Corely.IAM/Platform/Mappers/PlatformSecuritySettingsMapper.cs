@@ -22,14 +22,16 @@ internal static class PlatformSecuritySettingsMapper
                 entity.AuthSessionIdleTimeoutSeconds,
                 entity.RefreshReuseGraceSeconds,
                 entity.MfaChallengeTimeoutSeconds,
-                entity.TotpRecoveryCodeCount,
+                entity.RecoveryCodeCount,
                 entity.ApiKeysEnabled,
                 entity.PlatformAccountApiKeysEnabled,
                 entity.ApiKeyMaxLifetimeDays,
                 ResourceTypeSet.FromStoredValue(entity.ApiKeyResourceTypes),
                 entity.RequireVerifiedEmail,
                 entity.EmailVerificationTtlSeconds,
-                entity.EmailVerificationResendSeconds
+                entity.EmailVerificationResendSeconds,
+                entity.PasskeyRelyingPartyId,
+                entity.PasskeyRelyingPartyName
             );
 
         public void Apply(SecurityPolicy policy)
@@ -47,7 +49,7 @@ internal static class PlatformSecuritySettingsMapper
             entity.AuthSessionIdleTimeoutSeconds = policy.AuthSessionIdleTimeoutSeconds;
             entity.RefreshReuseGraceSeconds = policy.RefreshReuseGraceSeconds;
             entity.MfaChallengeTimeoutSeconds = policy.MfaChallengeTimeoutSeconds;
-            entity.TotpRecoveryCodeCount = policy.TotpRecoveryCodeCount;
+            entity.RecoveryCodeCount = policy.RecoveryCodeCount;
             entity.ApiKeysEnabled = policy.ApiKeysEnabled;
             entity.PlatformAccountApiKeysEnabled = policy.PlatformAccountApiKeysEnabled;
             entity.ApiKeyMaxLifetimeDays = policy.ApiKeyMaxLifetimeDays;
@@ -55,6 +57,8 @@ internal static class PlatformSecuritySettingsMapper
             entity.RequireVerifiedEmail = policy.RequireVerifiedEmail;
             entity.EmailVerificationTtlSeconds = policy.EmailVerificationTtlSeconds;
             entity.EmailVerificationResendSeconds = policy.EmailVerificationResendSeconds;
+            entity.PasskeyRelyingPartyId = policy.PasskeyRelyingPartyId;
+            entity.PasskeyRelyingPartyName = policy.PasskeyRelyingPartyName;
         }
     }
 

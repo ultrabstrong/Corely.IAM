@@ -1,6 +1,5 @@
 using Corely.IAM.Models;
 using Corely.IAM.Services;
-using Corely.IAM.TotpAuths.Models;
 using Corely.IAM.Web.Components.Shared;
 using Corely.IAM.Web.Services;
 using Corely.IAM.Web.UnitTests.Helpers;
@@ -33,8 +32,18 @@ public class PasswordSectionTests : TestContext
 
     private void SetTotpEnabled(bool enabled) =>
         _mfaService
-            .Setup(x => x.GetTotpStatusAsync())
-            .ReturnsAsync(new TotpStatusResult(TotpStatusResultCode.Success, "", enabled, 0));
+            .Setup(x => x.GetSecondFactorStatusAsync())
+            .ReturnsAsync(
+                new SecondFactorStatusResult(
+                    SecondFactorStatusResultCode.Success,
+                    "",
+                    enabled,
+                    0,
+                    null,
+                    0,
+                    false
+                )
+            );
 
     private IRenderedComponent<PasswordSection> RenderSection(
         bool hasBasicAuth,

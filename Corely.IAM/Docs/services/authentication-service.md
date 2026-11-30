@@ -13,6 +13,7 @@ Manages sign-in, sign-out, account switching, and user session management. See [
 | `RevokeOtherSessionsAsync` | *(none)* | `ModifyResult` |
 | `SignOutAsync` | `SignOutRequest` | `bool` |
 | `SignOutAllAsync` | *(none)* | `void` |
+| `StartPasskeyMfaAsync` | `StartPasskeyMfaRequest` | `StartPasskeyVerificationResult` |
 | `VerifyMfaAsync` | `VerifyMfaRequest` | `SignInResult` |
 | `RenewAuthTokenAsync` | `RenewAuthTokenRequest` | `RenewAuthTokenResult` |
 | `DeleteExpiredAuthTokensAsync` | *(none)* | `DeleteExpiredAuthTokensResult` |
@@ -104,7 +105,7 @@ Accepts either a 6-digit TOTP code or a recovery code in `XXXX-XXXX` format. See
 | `AccountLockedError` | Too many failed attempts |
 | `AccountNotFoundError` | Target account not found (switch) |
 | `AuthorizationError` | Not authorized |
-| `MfaRequiredChallenge` | TOTP enabled; MFA challenge issued |
+| `MfaRequiredChallenge` | The user has a second factor; challenge issued, with `SecondFactors` |
 | `InvalidMfaCodeError` | TOTP or recovery code invalid |
 | `MfaChallengeExpiredError` | Challenge expired or already used |
 | `TwoFactorRequiredError` | Platform member without TOTP entering the platform account or an account they do not belong to |

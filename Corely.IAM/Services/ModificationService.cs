@@ -9,6 +9,8 @@ using Corely.IAM.BasicAuths.Processors;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Groups.Processors;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Permissions.Processors;
 using Corely.IAM.Roles.Models;
@@ -37,9 +39,13 @@ internal class ModificationService(
     IBasicAuthProcessor basicAuthProcessor,
     IReauthenticationProvider reauthenticationProvider,
     IUserContextProvider userContextProvider,
-    IAuthenticationProvider authenticationProvider
+    IAuthenticationProvider authenticationProvider,
+    IPasskeyProcessor passkeyProcessor
 ) : IModificationService
 {
+    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
+        nameof(passkeyProcessor)
+    );
     private readonly IAuthenticationProvider _authenticationProvider =
         authenticationProvider.ThrowIfNull(nameof(authenticationProvider));
     private readonly ILogger<ModificationService> _logger = logger.ThrowIfNull(nameof(logger));
@@ -191,15 +197,15 @@ internal class ModificationService(
             );
         }
 
-        var totpResult = await _reauthenticationProvider.VerifyTotpCodeAsync(
+        var secondFactorResult = await _reauthenticationProvider.VerifySecondFactorAsync(
             userId,
-            request.TotpCode
+            request.SecondFactor
         );
-        if (totpResult.ResultCode != ReauthenticationResultCode.Success)
+        if (secondFactorResult.ResultCode != ReauthenticationResultCode.Success)
         {
             return new ModifyPasswordResult(
-                totpResult.ResultCode.ToModifyPasswordResultCode(),
-                totpResult.Message
+                secondFactorResult.ResultCode.ToModifyPasswordResultCode(),
+                secondFactorResult.Message
             );
         }
 
@@ -212,5 +218,17 @@ internal class ModificationService(
             updateResult.ResultCode.ToModifyPasswordResultCode(),
             updateResult.Message
         );
+    }
+
+    public async Task<ModifyResult> ModifyPasskeyAsync(UpdatePasskeyRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request, nameof(request));
+        var userId = _userContextProvider.GetUserContext()!.User!.Id;
+        _logger.LogInformation(
+            "Modifying passkey {PasskeyId} for user {UserId}",
+            request.PasskeyId,
+            userId
+        );
+        return await _passkeyProcessor.ModifyPasskeyAsync(userId, request);
     }
 }

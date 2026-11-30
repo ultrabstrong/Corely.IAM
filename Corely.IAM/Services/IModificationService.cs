@@ -2,6 +2,7 @@ using Corely.IAM.Accounts.Models;
 using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Roles.Models;
 using Corely.IAM.Security.Enums;
@@ -28,4 +29,5 @@ public interface IModificationService
     );
     Task<ModifyResult> RotateCurrentUserKeyAsync(KeyType keyType);
     Task<ModifyPasswordResult> ModifyPasswordAsync(ModifyPasswordRequest request);
+    Task<ModifyResult> ModifyPasskeyAsync(UpdatePasskeyRequest request);
 }

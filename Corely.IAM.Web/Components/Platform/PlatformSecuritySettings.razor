@@ -15,7 +15,7 @@ else
 {
     <div class="section-divider mb-4">
         <div class="section-divider-label">
-            @PASSWORDS
+            <span><i class="bi bi-asterisk me-2" aria-hidden="true"></i>@PASSWORDS</span>
             @EditButton(PASSWORDS)
         </div>
         <div class="settings-grid mb-3">
@@ -39,7 +39,7 @@ else
 
     <div class="section-divider mb-4">
         <div class="section-divider-label">
-            @SIGN_IN
+            <span><i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>@SIGN_IN</span>
             @EditButton(SIGN_IN)
         </div>
         <div class="settings-grid mb-3">
@@ -65,20 +65,44 @@ else
 
     <div class="section-divider mb-4">
         <div class="section-divider-label">
-            @TWO_FACTOR
+            <span><i class="bi bi-shield-check me-2" aria-hidden="true"></i>@TWO_FACTOR</span>
             @EditButton(TWO_FACTOR)
         </div>
         <div class="settings-grid mb-3">
             <NumberSetting Label="Code prompt timeout (seconds)" @bind-Value="_mfaChallengeTimeoutSeconds" Editing="IsEditing(TWO_FACTOR)"
                            Min="SecurityPolicy.MFA_CHALLENGE_TIMEOUT_SECONDS_MIN" Max="SecurityPolicy.MFA_CHALLENGE_TIMEOUT_SECONDS_MAX" />
-            <NumberSetting Label="Recovery codes per user" @bind-Value="_totpRecoveryCodeCount" Editing="IsEditing(TWO_FACTOR)"
-                           Min="SecurityPolicy.TOTP_RECOVERY_CODE_COUNT_MIN" Max="SecurityPolicy.TOTP_RECOVERY_CODE_COUNT_MAX" />
+            <NumberSetting Label="Recovery codes per user" @bind-Value="_recoveryCodeCount" Editing="IsEditing(TWO_FACTOR)"
+                           Min="SecurityPolicy.RECOVERY_CODE_COUNT_MIN" Max="SecurityPolicy.RECOVERY_CODE_COUNT_MAX" />
         </div>
+        <ul class="settings-notes">
+            <li>Users choose their own second factors on their profile: an authenticator app, passkeys, or both. Recovery codes stand in for either.</li>
+        </ul>
     </div>
 
     <div class="section-divider mb-4">
         <div class="section-divider-label">
-            @EMAIL
+            <span><i class="bi bi-fingerprint me-2" aria-hidden="true"></i>@PASSKEYS</span>
+            @EditButton(PASSKEYS)
+        </div>
+        <div class="settings-grid mb-3">
+            <TextSetting Label="Domain" @bind-Value="_passkeyRelyingPartyId" Editing="IsEditing(PASSKEYS)"
+                         MaxLength="SecurityPolicy.PASSKEY_RELYING_PARTY_ID_MAX_LENGTH" Placeholder="example.com"
+                         Hint="The exact host name the site is served on, such as auth.example.com. Passkeys work only there." />
+            <TextSetting Label="Name shown to users" @bind-Value="_passkeyRelyingPartyName" Editing="IsEditing(PASSKEYS)"
+                         MaxLength="SecurityPolicy.PASSKEY_RELYING_PARTY_NAME_MAX_LENGTH" Placeholder="Example" />
+        </div>
+        <ul class="settings-notes">
+            <li>With no domain, passkeys can be neither added nor used. A user whose only second factor is a passkey then signs in with a recovery code.</li>
+            @if (_passkeyOnlyUsers > 0)
+            {
+                <li class="text-warning">@_passkeyOnlyUsers @(_passkeyOnlyUsers == 1 ? "user has" : "users have") a passkey as their only second factor. Changing or clearing the domain stops their passkeys working, leaving them only their recovery codes.</li>
+            }
+        </ul>
+    </div>
+
+    <div class="section-divider mb-4">
+        <div class="section-divider-label">
+            <span><i class="bi bi-envelope me-2" aria-hidden="true"></i>@EMAIL</span>
             @EditButton(EMAIL)
         </div>
         <div class="settings-grid mb-3">
@@ -105,7 +129,7 @@ else
 
     <div class="section-divider mb-4">
         <div class="section-divider-label">
-            @API_KEYS
+            <span><i class="bi bi-key me-2" aria-hidden="true"></i>@API_KEYS</span>
             @EditButton(API_KEYS)
         </div>
         <div class="settings-grid mb-3">
@@ -151,6 +175,7 @@ else
     private const string TWO_FACTOR = "Two factor";
     private const string API_KEYS = "API keys";
     private const string EMAIL = "Email confirmation";
+    private const string PASSKEYS = "Passkeys";
 
     private ConfirmModal _confirmModal = null!;
     private IReadOnlyList<SettingChange> _changes = [];
@@ -171,7 +196,7 @@ else
     private int _authSessionIdleTimeoutSeconds;
     private int _refreshReuseGraceSeconds;
     private int _mfaChallengeTimeoutSeconds;
-    private int _totpRecoveryCodeCount;
+    private int _recoveryCodeCount;
     private bool _apiKeysEnabled;
     private bool _platformAccountApiKeysEnabled;
     private int _apiKeyMaxLifetimeDays;
@@ -179,6 +204,9 @@ else
     private bool _requireVerifiedEmail;
     private int _emailVerificationTtlSeconds;
     private int _emailVerificationResendSeconds;
+    private string _passkeyRelyingPartyId = string.Empty;
+    private string _passkeyRelyingPartyName = string.Empty;
+    private int _passkeyOnlyUsers;
     private bool _canSendLink;
     private IReadOnlyList<ResourceTypeInfo> _resourceTypes = [];
 
@@ -204,6 +232,8 @@ else
         Reset(TWO_FACTOR);
         Reset(API_KEYS);
         Reset(EMAIL);
+        Reset(PASSKEYS);
+        _passkeyOnlyUsers = (await services.GetRequiredService<IPlatformService>().CountPasskeyOnlyUsersAsync())?.Count ?? 0;
         _canSendLink = services.GetService<IEmailVerificationSender>() != null;
     }
 
@@ -229,7 +259,7 @@ else
                 break;
             case TWO_FACTOR:
                 _mfaChallengeTimeoutSeconds = _settings!.MfaChallengeTimeoutSeconds;
-                _totpRecoveryCodeCount = _settings.TotpRecoveryCodeCount;
+                _recoveryCodeCount = _settings.RecoveryCodeCount;
                 break;
             case API_KEYS:
                 _apiKeysEnabled = _settings!.ApiKeysEnabled;
@@ -241,6 +271,10 @@ else
                 _requireVerifiedEmail = _settings!.RequireVerifiedEmail;
                 _emailVerificationTtlSeconds = _settings.EmailVerificationTtlSeconds;
                 _emailVerificationResendSeconds = _settings.EmailVerificationResendSeconds;
+                break;
+            case PASSKEYS:
+                _passkeyRelyingPartyId = _settings!.PasskeyRelyingPartyId;
+                _passkeyRelyingPartyName = _settings.PasskeyRelyingPartyName;
                 break;
         }
     }
@@ -279,10 +313,15 @@ else
                 EmailVerificationTtlSeconds = _emailVerificationTtlSeconds,
                 EmailVerificationResendSeconds = _emailVerificationResendSeconds,
             },
+            PASSKEYS => _settings! with
+            {
+                PasskeyRelyingPartyId = _passkeyRelyingPartyId,
+                PasskeyRelyingPartyName = _passkeyRelyingPartyName,
+            },
             _ => _settings! with
             {
                 MfaChallengeTimeoutSeconds = _mfaChallengeTimeoutSeconds,
-                TotpRecoveryCodeCount = _totpRecoveryCodeCount,
+                RecoveryCodeCount = _recoveryCodeCount,
             },
         };
 

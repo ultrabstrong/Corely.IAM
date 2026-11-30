@@ -21,16 +21,29 @@ Self-service user profile page. No permission gates: any authenticated user can 
 - **Leave**: confirmation modal, removes user from account, redirects to `/select-account`
 - Only displayed when the user belongs to at least one account
 
-### Two-Factor Authentication Section
-- **Disabled state**: shows "Enable Two-Factor Authentication" button
-- **Setup phase**: QR code (via JS interop with qrcodejs), secret display, recovery codes, confirmation input
-- **Enabled state**: status with remaining recovery codes count, regenerate button, disable with code confirmation
-- Uses `IMfaService` for enable/confirm/disable/regenerate/status
+### Authenticator App Section (`TotpSection`)
+- **Disabled state**: shows "Set Up Authenticator App"; a user who already has a passkey proves it is them in `SecondFactorModal` first
+- **Setup phase**: QR code (via JS interop with qrcodejs), secret display and confirmation input
+- **Enabled state**: disable with code confirmation
+- Uses `IMfaService` for enable/confirm/disable
+
+### Passkeys Section (`PasskeySection`)
+- Shown while the host has a passkey domain, or the user still has passkeys
+- A `table-cards` list of the user's passkeys: name, added, last used, with rename and remove
+- **Add**: straight to the browser's passkey prompt through `passkey.js`; the passkey is named "Passkey 1" (the lowest free number) and renamed from its row. A user who already has a second factor proves it in `SecondFactorModal` first
+- **Remove**: asks for a second factor in `SecondFactorModal` (a code, a recovery code or a passkey)
+- **Preferred factor**: when the user has both an authenticator app and a passkey, which one sign in offers first
+- Uses `IRegistrationService`, `IRetrievalService`, `IModificationService`, `IDeregistrationService` and `IMfaService`
+
+### Recovery Codes Section (`RecoveryCodesSection`)
+- Shown while the user has any second factor
+- Remaining count, and "Regenerate Recovery Codes", which asks for a second factor in `SecondFactorModal`, replaces the set and shows the new codes once
+- Shows the codes issued with the first second factor too: `TotpSection` (once confirmed) and `PasskeySection` raise `OnRecoveryCodesIssued`, and the page passes them to `IssuedCodes`
 
 ### Password Section
 - **Has password**: "Password is set" with "Change Password", plus "Remove Password" when an identity provider is linked
 - **No password (identity providers only)**: "Set Password" form (new password + confirm)
-- Change and remove ask for the current password, and every form asks for an authenticator code when TOTP is enabled
+- Change and remove ask for the current password, and every form asks for a second factor through `SecondFactorInput` when the user has one
 - Set calls `IRegistrationService.RegisterPasswordAsync()`, change calls `IModificationService.ModifyPasswordAsync()`, remove calls `IDeregistrationService.DeregisterBasicAuthAsync()`
 
 ### Linked Identities Section
@@ -44,6 +57,18 @@ Self-service user profile page. No permission gates: any authenticated user can 
 - User's asymmetric encryption provider
 - User's asymmetric signature provider
 - **Rotate key** on each tab calls `RotateCurrentUserKeyAsync(keyType)` and reloads the providers
+
+### Second Factor Modal (`SecondFactorModal`)
+- Opened by an action that needs the second factor again (`Show(title, message, confirmText, proceed)`): the passkey, authenticator app and recovery code sections
+- Offers the user's own factors through `SecondFactorInput`, and Continue only while a code box shows; `proceed` gets the code or the assertion and returns an error to keep the modal open with it, or null to close
+
+### Second Factor Input (`SecondFactorInput`)
+- Used inside `SecondFactorModal`, in the password section's forms, and in the account key proof in `EncryptionSigningPanel`
+- Leads with the user's real factors: "Use a passkey" when they have one, an "Authenticator code" box when they have an app
+- A recovery code sits behind "Use a recovery code instead", which notes that it uses up a code; it stays available for someone who lost the device holding their only factor
+- Shows nothing when the user has no second factor; otherwise a code box, and "Use a passkey" when they have one
+- "Use a passkey" calls `IMfaService.StartPasskeyReauthenticationAsync()`, runs the browser prompt, and raises `OnPasskeyAssertion` so the caller submits with the assertion
+- The sections share a `Revision` the profile bumps after any change, so each reloads its status
 
 **Behavior:**
 - No authorization gates; this is a self-service page

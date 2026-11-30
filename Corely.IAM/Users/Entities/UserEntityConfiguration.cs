@@ -34,6 +34,16 @@ internal sealed class UserEntityConfiguration : EntityConfigurationBase<UserEnti
         builder.HasIndex(e => e.Email).IsUnique();
 
         builder
+            .Property(e => e.WebAuthnUserHandle)
+            .IsRequired(false)
+            .IsUnicode(false)
+            .HasMaxLength(UserEntity.WEBAUTHN_USER_HANDLE_MAX_LENGTH);
+
+        builder.HasIndex(e => e.WebAuthnUserHandle).IsUnique();
+
+        builder.Property(e => e.PreferredSecondFactor).IsRequired(false);
+
+        builder
             .HasOne(p => p.BasicAuth)
             .WithOne(d => d.User)
             .HasForeignKey<BasicAuthEntity>(p => p.UserId)

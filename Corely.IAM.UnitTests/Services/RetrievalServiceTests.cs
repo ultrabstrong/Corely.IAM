@@ -6,6 +6,7 @@ using Corely.IAM.ApiKeys.Processors;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Groups.Processors;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Permissions.Processors;
 using Corely.IAM.Roles.Models;
@@ -26,6 +27,7 @@ namespace Corely.IAM.UnitTests.Services;
 
 public class RetrievalServiceTests
 {
+    private readonly Mock<IPasskeyProcessor> _mockPasskeyProcessor = new();
     private const string TEST_DEVICE_ID = "test-device";
 
     private readonly Mock<IPermissionProcessor> _mockPermissionProcessor = new();
@@ -154,7 +156,8 @@ public class RetrievalServiceTests
             _mockSecurityProvider.Object,
             _mockSymmetricEncryptionProviderFactory.Object,
             _mockUserContextProvider.Object,
-            _mockAccountKeyProcessor.Object
+            _mockAccountKeyProcessor.Object,
+            _mockPasskeyProcessor.Object
         );
     }
 
@@ -873,7 +876,8 @@ public class RetrievalServiceTests
                 _mockSecurityProvider.Object,
                 _mockSymmetricEncryptionProviderFactory.Object,
                 _mockUserContextProvider.Object,
-                _mockAccountKeyProcessor.Object
+                _mockAccountKeyProcessor.Object,
+                _mockPasskeyProcessor.Object
             )
         );
 
@@ -894,7 +898,8 @@ public class RetrievalServiceTests
                 _mockSecurityProvider.Object,
                 _mockSymmetricEncryptionProviderFactory.Object,
                 _mockUserContextProvider.Object,
-                _mockAccountKeyProcessor.Object
+                _mockAccountKeyProcessor.Object,
+                _mockPasskeyProcessor.Object
             )
         );
 
@@ -915,7 +920,8 @@ public class RetrievalServiceTests
                 _mockSecurityProvider.Object,
                 _mockSymmetricEncryptionProviderFactory.Object,
                 _mockUserContextProvider.Object,
-                _mockAccountKeyProcessor.Object
+                _mockAccountKeyProcessor.Object,
+                _mockPasskeyProcessor.Object
             )
         );
 
@@ -936,7 +942,8 @@ public class RetrievalServiceTests
                 _mockSecurityProvider.Object,
                 _mockSymmetricEncryptionProviderFactory.Object,
                 _mockUserContextProvider.Object,
-                _mockAccountKeyProcessor.Object
+                _mockAccountKeyProcessor.Object,
+                _mockPasskeyProcessor.Object
             )
         );
 
@@ -957,7 +964,8 @@ public class RetrievalServiceTests
                 _mockSecurityProvider.Object,
                 _mockSymmetricEncryptionProviderFactory.Object,
                 _mockUserContextProvider.Object,
-                _mockAccountKeyProcessor.Object
+                _mockAccountKeyProcessor.Object,
+                _mockPasskeyProcessor.Object
             )
         );
 
@@ -978,7 +986,8 @@ public class RetrievalServiceTests
                 null!,
                 _mockSymmetricEncryptionProviderFactory.Object,
                 _mockUserContextProvider.Object,
-                _mockAccountKeyProcessor.Object
+                _mockAccountKeyProcessor.Object,
+                _mockPasskeyProcessor.Object
             )
         );
 
@@ -999,7 +1008,8 @@ public class RetrievalServiceTests
                 _mockSecurityProvider.Object,
                 null!,
                 _mockUserContextProvider.Object,
-                _mockAccountKeyProcessor.Object
+                _mockAccountKeyProcessor.Object,
+                _mockPasskeyProcessor.Object
             )
         );
 
@@ -1020,7 +1030,8 @@ public class RetrievalServiceTests
                 _mockSecurityProvider.Object,
                 _mockSymmetricEncryptionProviderFactory.Object,
                 null!,
-                _mockAccountKeyProcessor.Object
+                _mockAccountKeyProcessor.Object,
+                _mockPasskeyProcessor.Object
             )
         );
 

@@ -14,5 +14,4 @@ internal class TotpAuthEntity : IHasCreatedUtc, IHasModifiedUtc
     public DateTime CreatedUtc { get; set; }
     public DateTime? ModifiedUtc { get; set; }
     public virtual UserEntity User { get; set; } = null!;
-    public virtual ICollection<TotpRecoveryCodeEntity>? RecoveryCodes { get; set; }
 }

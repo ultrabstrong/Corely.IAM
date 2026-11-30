@@ -66,12 +66,12 @@ public class ReauthenticationResultCodeExtensionsTests
             ReauthenticationResultCode.Success.ToRegisterPasswordResultCode()
         );
         Assert.Equal(
-            RegisterPasswordResultCode.TotpRequiredError,
-            ReauthenticationResultCode.TotpRequiredError.ToRegisterPasswordResultCode()
+            RegisterPasswordResultCode.SecondFactorRequiredError,
+            ReauthenticationResultCode.SecondFactorRequiredError.ToRegisterPasswordResultCode()
         );
         Assert.Equal(
-            RegisterPasswordResultCode.InvalidTotpCodeError,
-            ReauthenticationResultCode.InvalidTotpCodeError.ToRegisterPasswordResultCode()
+            RegisterPasswordResultCode.InvalidSecondFactorError,
+            ReauthenticationResultCode.InvalidSecondFactorError.ToRegisterPasswordResultCode()
         );
     }
 

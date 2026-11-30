@@ -6,15 +6,15 @@ Twelve public services form the API surface of Corely.IAM. All are registered as
 
 | Service | Purpose | Methods |
 |---------|---------|---------|
-| `IRegistrationService` | Create entities, manage relationships | 12 |
-| `IDeregistrationService` | Delete entities, remove relationships | 11 |
-| `IRetrievalService` | Query entities with filtering, ordering, pagination | 16 |
-| `IModificationService` | Update entity properties, rotate keys | 7 |
+| `IRegistrationService` | Create entities, manage relationships | 14 |
+| `IDeregistrationService` | Delete entities, remove relationships | 12 |
+| `IRetrievalService` | Query entities with filtering, ordering, pagination | 17 |
+| `IModificationService` | Update entity properties, rotate keys | 8 |
 | `IPlatformService` | Bootstrap the [platform account](../platform.md) and complete its owner's permissions | 2 |
-| `IAuthenticationService` | Sign in, sign out, account switching, session management | 14 |
+| `IAuthenticationService` | Sign in, sign out, account switching, session management | 15 |
 | `IPasswordRecoveryService` | Request recovery, validate tokens, reset passwords | 3 |
 | `IEmailVerificationService` | Send, resend, check and refuse email confirmation links | 6 |
-| `IMfaService` | TOTP setup, confirmation, status, recovery codes | 5 |
+| `IMfaService` | TOTP setup, second factor status and preference, recovery codes, passkey reauthentication | 7 |
 | `IFederatedSignInService` | Sign in, sign up, link and prove it is you with an identity provider | 3 |
 | `IFederatedIdentityService` | List and unlink identity providers, check auth methods | 2 |
 | `IInvitationService` | Create, accept, revoke, and list invitations | 4 |

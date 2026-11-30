@@ -8,6 +8,7 @@ using Corely.IAM.BasicAuths.Processors;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Groups.Processors;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Permissions.Processors;
 using Corely.IAM.Roles.Models;
@@ -25,6 +26,8 @@ namespace Corely.IAM.UnitTests.Services;
 
 public class DeregistrationServiceTests
 {
+    private readonly Mock<ISecondFactorProvider> _mockSecondFactorProvider = new();
+    private readonly Mock<IPasskeyProcessor> _mockPasskeyProcessor = new();
     private readonly Mock<IAuthenticationProvider> _mockAuthenticationProvider = new();
     private const string TEST_DEVICE_ID = "test-device";
 
@@ -74,7 +77,9 @@ public class DeregistrationServiceTests
             _mockReauthenticationProvider.Object,
             _auditSettingsCache,
             _mockAuthenticationProvider.Object,
-            _mockAccountClosureProcessor.Object
+            _mockAccountClosureProcessor.Object,
+            _mockPasskeyProcessor.Object,
+            _mockSecondFactorProvider.Object
         );
 
         _mockAccountClosureProcessor
@@ -85,7 +90,7 @@ public class DeregistrationServiceTests
             .Setup(x => x.VerifyCurrentPasswordAsync(It.IsAny<Guid>(), It.IsAny<string?>()))
             .ReturnsAsync(ReauthenticationResult.Succeeded);
         _mockReauthenticationProvider
-            .Setup(x => x.VerifyTotpCodeAsync(It.IsAny<Guid>(), It.IsAny<string?>()))
+            .Setup(x => x.VerifySecondFactorAsync(It.IsAny<Guid>(), It.IsAny<SecondFactorProof>()))
             .ReturnsAsync(ReauthenticationResult.Succeeded);
     }
 
@@ -121,7 +126,11 @@ public class DeregistrationServiceTests
             Times.Once
         );
         _mockReauthenticationProvider.Verify(
-            x => x.VerifyTotpCodeAsync(userId, "123456"),
+            x =>
+                x.VerifySecondFactorAsync(
+                    userId,
+                    It.Is<SecondFactorProof>(p => p.Code == "123456")
+                ),
             Times.Once
         );
         _mockBasicAuthProcessor.Verify(x => x.DeleteBasicAuthAsync(userId), Times.Once);
@@ -162,21 +171,21 @@ public class DeregistrationServiceTests
 
         Assert.Equal(expected, result.ResultCode);
         _mockReauthenticationProvider.Verify(
-            x => x.VerifyTotpCodeAsync(It.IsAny<Guid>(), It.IsAny<string?>()),
+            x => x.VerifySecondFactorAsync(It.IsAny<Guid>(), It.IsAny<SecondFactorProof>()),
             Times.Never
         );
         _mockBasicAuthProcessor.Verify(x => x.DeleteBasicAuthAsync(It.IsAny<Guid>()), Times.Never);
     }
 
     [Theory]
-    [InlineData(DeregisterBasicAuthResultCode.TotpRequiredError)]
-    [InlineData(DeregisterBasicAuthResultCode.InvalidTotpCodeError)]
+    [InlineData(DeregisterBasicAuthResultCode.SecondFactorRequiredError)]
+    [InlineData(DeregisterBasicAuthResultCode.InvalidSecondFactorError)]
     public async Task DeregisterBasicAuth_DoesNotDelete_WhenTotpCheckFails(
         DeregisterBasicAuthResultCode expected
     )
     {
         _mockReauthenticationProvider
-            .Setup(x => x.VerifyTotpCodeAsync(It.IsAny<Guid>(), It.IsAny<string?>()))
+            .Setup(x => x.VerifySecondFactorAsync(It.IsAny<Guid>(), It.IsAny<SecondFactorProof>()))
             .ReturnsAsync(
                 new ReauthenticationResult(
                     Enum.Parse<ReauthenticationResultCode>(expected.ToString()),
@@ -1470,4 +1479,58 @@ public class DeregistrationServiceTests
     }
 
     #endregion
+
+    [Fact]
+    public async Task DeregisterPasskey_ChecksTheSecondFactor_ThenRemovesAndSettles()
+    {
+        var userId = _userContext.User!.Id;
+        var passkeyId = Guid.CreateVersion7();
+        _mockPasskeyProcessor
+            .Setup(x => x.DeregisterPasskeyAsync(userId, passkeyId))
+            .ReturnsAsync(new DeregisterPasskeyResult(DeregisterPasskeyResultCode.Success, ""));
+
+        var result = await _service.DeregisterPasskeyAsync(new(passkeyId, "123456"));
+
+        Assert.Equal(DeregisterPasskeyResultCode.Success, result.ResultCode);
+        _mockReauthenticationProvider.Verify(
+            x =>
+                x.VerifySecondFactorAsync(
+                    userId,
+                    It.Is<SecondFactorProof>(p => p.Code == "123456")
+                ),
+            Times.Once
+        );
+        _mockSecondFactorProvider.Verify(x => x.SettleAfterRemovalAsync(userId), Times.Once);
+        _mockAuthenticationProvider.Verify(
+            x => x.RevokeAllUserAuthTokensAsync(userId, It.IsAny<Guid?>()),
+            Times.Once
+        );
+    }
+
+    [Theory]
+    [InlineData(
+        ReauthenticationResultCode.SecondFactorRequiredError,
+        DeregisterPasskeyResultCode.SecondFactorRequiredError
+    )]
+    [InlineData(
+        ReauthenticationResultCode.InvalidSecondFactorError,
+        DeregisterPasskeyResultCode.InvalidSecondFactorError
+    )]
+    public async Task DeregisterPasskey_RemovesNothing_WhenTheSecondFactorFails(
+        Enum reauthenticationResult,
+        DeregisterPasskeyResultCode expected
+    )
+    {
+        _mockReauthenticationProvider
+            .Setup(x => x.VerifySecondFactorAsync(It.IsAny<Guid>(), It.IsAny<SecondFactorProof>()))
+            .ReturnsAsync(
+                new ReauthenticationResult((ReauthenticationResultCode)reauthenticationResult, "no")
+            );
+
+        var result = await _service.DeregisterPasskeyAsync(new(Guid.CreateVersion7()));
+
+        Assert.Equal(expected, result.ResultCode);
+        _mockPasskeyProcessor.VerifyNoOtherCalls();
+        _mockSecondFactorProvider.VerifyNoOtherCalls();
+    }
 }

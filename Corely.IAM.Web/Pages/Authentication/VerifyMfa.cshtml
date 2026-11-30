@@ -1,5 +1,6 @@
 @page "/verify-mfa"
 @model Corely.IAM.Web.Pages.Authentication.VerifyMfaModel
+@using Corely.IAM.Web
 @{
     Layout = "_AuthLayout";
     ViewData["Title"] = "Two-Factor Authentication";
@@ -7,7 +8,6 @@
 
 <div class="auth-card">
     <h4 class="mb-3">Two-Factor Authentication</h4>
-    <p class="text-muted mb-3">Enter the code from your authenticator app, or use a recovery code.</p>
 
     @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
     {
@@ -16,16 +16,46 @@
 
     @await Html.PartialAsync("_VerifyMfaAssist")
 
-    <form method="post">
-        @Html.AntiForgeryToken()
-        <input type="hidden" name="MfaChallengeToken" value="@Model.MfaChallengeToken" />
-        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
-        <div class="mb-3">
-            <label for="code" class="form-label">Code</label>
-            <input type="text" class="form-control" id="code" name="Code"
-                   inputmode="numeric" autocomplete="one-time-code"
-                   placeholder="123456 or XXXX-XXXX" required autofocus />
-        </div>
-        <button type="submit" data-busy-spinner class="btn btn-primary w-100">Verify</button>
-    </form>
+    <div class="d-flex flex-column">
+        @if (Model.HasPasskey)
+        {
+            <form method="post" class="@(Model.PasskeyFirst ? "order-0 mb-3" : "order-2 mt-3")" data-passkey-mfa
+                  data-passkey-options="@(AppRoutes.VerifyMfa)?handler=PasskeyOptions">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="MfaChallengeToken" value="@Model.MfaChallengeToken" />
+                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+                <input type="hidden" name="HasPasskey" value="true" />
+                <input type="hidden" name="PasskeyFirst" value="@(Model.PasskeyFirst ? "true" : "false")" />
+                <input type="hidden" name="PasskeyAssertionJson" />
+                <button type="button" class="btn @(Model.PasskeyFirst ? "btn-primary" : "btn-outline-primary") w-100" data-passkey-button>
+                    <i class="bi bi-fingerprint me-1"></i>Use a passkey
+                </button>
+                <div class="text-danger small mt-2" data-passkey-error hidden>The passkey was not used. Try again, or enter a code.</div>
+            </form>
+        }
+
+        <form method="post" class="order-1">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="MfaChallengeToken" value="@Model.MfaChallengeToken" />
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <input type="hidden" name="HasPasskey" value="@(Model.HasPasskey ? "true" : "false")" />
+            <input type="hidden" name="PasskeyFirst" value="@(Model.PasskeyFirst ? "true" : "false")" />
+            <p class="text-muted mb-3">
+                @(Model.HasPasskey
+                    ? "Or enter the code from your authenticator app, or a recovery code."
+                    : "Enter the code from your authenticator app, or use a recovery code.")
+            </p>
+            <div class="mb-3">
+                <label for="code" class="form-label">Code</label>
+                <input type="text" class="form-control" id="code" name="Code"
+                       inputmode="numeric" autocomplete="one-time-code"
+                       placeholder="123456 or XXXX-XXXX" required autofocus="@(!Model.PasskeyFirst)" />
+            </div>
+            <button type="submit" data-busy-spinner class="btn @(Model.PasskeyFirst ? "btn-outline-primary" : "btn-primary") w-100">Verify</button>
+        </form>
+    </div>
 </div>
+
+@section Scripts {
+    <script type="module" src="~/_content/Corely.IAM.Web/js/passkey.js"></script>
+}

@@ -41,4 +41,10 @@
     <ProjectReference Include="..\Corely.IAM.DataAccessMigrations.MsSql\Corely.IAM.DataAccessMigrations.MsSql.csproj" />
     <ProjectReference Include="..\Corely.IAM.DataAccessMigrations.MySql\Corely.IAM.DataAccessMigrations.MySql.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile
+      Include="..\Corely.IAM.UnitTests\FakeAuthenticator.cs"
+      Link="Infrastructure\FakeAuthenticator.cs"
+    />
+  </ItemGroup>
 </Project>

@@ -6,6 +6,7 @@ using Corely.IAM.BasicAuths.Processors;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Groups.Processors;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Permissions.Processors;
 using Corely.IAM.Roles.Models;
@@ -24,6 +25,7 @@ namespace Corely.IAM.UnitTests.Services;
 
 public class ModificationServiceTests
 {
+    private readonly Mock<IPasskeyProcessor> _mockPasskeyProcessor = new();
     private readonly Mock<IAuthenticationProvider> _mockAuthenticationProvider = new();
     private readonly Mock<IAccountProcessor> _mockAccountProcessor = new();
     private readonly Mock<IUserProcessor> _mockUserProcessor = new();
@@ -47,7 +49,7 @@ public class ModificationServiceTests
             .Setup(x => x.VerifyCurrentPasswordAsync(It.IsAny<Guid>(), It.IsAny<string?>()))
             .ReturnsAsync(ReauthenticationResult.Succeeded);
         _mockReauthenticationProvider
-            .Setup(x => x.VerifyTotpCodeAsync(It.IsAny<Guid>(), It.IsAny<string?>()))
+            .Setup(x => x.VerifySecondFactorAsync(It.IsAny<Guid>(), It.IsAny<SecondFactorProof>()))
             .ReturnsAsync(ReauthenticationResult.Succeeded);
 
         _service = new ModificationService(
@@ -62,7 +64,8 @@ public class ModificationServiceTests
             _mockBasicAuthProcessor.Object,
             _mockReauthenticationProvider.Object,
             _mockUserContextProvider.Object,
-            _mockAuthenticationProvider.Object
+            _mockAuthenticationProvider.Object,
+            _mockPasskeyProcessor.Object
         );
     }
 
@@ -105,7 +108,11 @@ public class ModificationServiceTests
             Times.Once
         );
         _mockReauthenticationProvider.Verify(
-            x => x.VerifyTotpCodeAsync(_userId, "123456"),
+            x =>
+                x.VerifySecondFactorAsync(
+                    _userId,
+                    It.Is<SecondFactorProof>(p => p.Code == "123456")
+                ),
             Times.Once
         );
         _mockBasicAuthProcessor.Verify(
@@ -145,7 +152,7 @@ public class ModificationServiceTests
         Assert.Equal(expected, result.ResultCode);
         Assert.Equal("no", result.Message);
         _mockReauthenticationProvider.Verify(
-            x => x.VerifyTotpCodeAsync(It.IsAny<Guid>(), It.IsAny<string?>()),
+            x => x.VerifySecondFactorAsync(It.IsAny<Guid>(), It.IsAny<SecondFactorProof>()),
             Times.Never
         );
         _mockBasicAuthProcessor.Verify(
@@ -155,14 +162,14 @@ public class ModificationServiceTests
     }
 
     [Theory]
-    [InlineData(ModifyPasswordResultCode.TotpRequiredError)]
-    [InlineData(ModifyPasswordResultCode.InvalidTotpCodeError)]
+    [InlineData(ModifyPasswordResultCode.SecondFactorRequiredError)]
+    [InlineData(ModifyPasswordResultCode.InvalidSecondFactorError)]
     public async Task ModifyPassword_DoesNotUpdate_WhenTotpCheckFails(
         ModifyPasswordResultCode expected
     )
     {
         _mockReauthenticationProvider
-            .Setup(x => x.VerifyTotpCodeAsync(It.IsAny<Guid>(), It.IsAny<string?>()))
+            .Setup(x => x.VerifySecondFactorAsync(It.IsAny<Guid>(), It.IsAny<SecondFactorProof>()))
             .ReturnsAsync(
                 new ReauthenticationResult(
                     Enum.Parse<ReauthenticationResultCode>(expected.ToString()),

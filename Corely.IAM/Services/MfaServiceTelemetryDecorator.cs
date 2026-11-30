@@ -1,6 +1,9 @@
 using Corely.Common.Extensions;
 using Corely.IAM.Extensions;
+using Corely.IAM.Models;
+using Corely.IAM.RecoveryCodes.Models;
 using Corely.IAM.TotpAuths.Models;
+using Corely.IAM.Users.Models;
 using Microsoft.Extensions.Logging;
 
 namespace Corely.IAM.Services;
@@ -15,11 +18,12 @@ internal class MfaServiceTelemetryDecorator(
         nameof(logger)
     );
 
-    public async Task<EnableTotpResult> EnableTotpAsync() =>
+    public async Task<EnableTotpResult> EnableTotpAsync(EnableTotpRequest request) =>
         await _logger.ExecuteWithLoggingAsync(
             nameof(MfaService),
-            _inner.EnableTotpAsync,
-            logResult: true
+            request,
+            () => _inner.EnableTotpAsync(request),
+            logResult: false
         );
 
     public async Task<ConfirmTotpResult> ConfirmTotpAsync(ConfirmTotpRequest request) =>
@@ -38,17 +42,37 @@ internal class MfaServiceTelemetryDecorator(
             logResult: true
         );
 
-    public async Task<RegenerateTotpRecoveryCodesResult> RegenerateTotpRecoveryCodesAsync() =>
+    public async Task<RegenerateRecoveryCodesResult> RegenerateRecoveryCodesAsync(
+        RegenerateRecoveryCodesRequest request
+    ) =>
         await _logger.ExecuteWithLoggingAsync(
             nameof(MfaService),
-            _inner.RegenerateTotpRecoveryCodesAsync,
+            request,
+            () => _inner.RegenerateRecoveryCodesAsync(request),
+            logResult: false
+        );
+
+    public async Task<SecondFactorStatusResult> GetSecondFactorStatusAsync() =>
+        await _logger.ExecuteWithLoggingAsync(
+            nameof(MfaService),
+            _inner.GetSecondFactorStatusAsync,
             logResult: true
         );
 
-    public async Task<TotpStatusResult> GetTotpStatusAsync() =>
+    public async Task<ModifyResult> ModifyPreferredSecondFactorAsync(
+        UpdatePreferredSecondFactorRequest request
+    ) =>
         await _logger.ExecuteWithLoggingAsync(
             nameof(MfaService),
-            _inner.GetTotpStatusAsync,
+            request,
+            () => _inner.ModifyPreferredSecondFactorAsync(request),
             logResult: true
+        );
+
+    public async Task<StartPasskeyVerificationResult> StartPasskeyReauthenticationAsync() =>
+        await _logger.ExecuteWithLoggingAsync(
+            nameof(MfaService),
+            _inner.StartPasskeyReauthenticationAsync,
+            logResult: false
         );
 }

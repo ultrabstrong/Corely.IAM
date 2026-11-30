@@ -99,10 +99,29 @@ internal static class CrossAccountCases
             "Acts on the caller's own two factor",
         [$"{nameof(IMfaService)}.{nameof(IMfaService.DisableTotpAsync)}"] =
             "Acts on the caller's own two factor",
-        [$"{nameof(IMfaService)}.{nameof(IMfaService.RegenerateTotpRecoveryCodesAsync)}"] =
+        [$"{nameof(IMfaService)}.{nameof(IMfaService.RegenerateRecoveryCodesAsync)}"] =
             "Acts on the caller's own two factor",
-        [$"{nameof(IMfaService)}.{nameof(IMfaService.GetTotpStatusAsync)}"] =
+        [$"{nameof(IMfaService)}.{nameof(IMfaService.GetSecondFactorStatusAsync)}"] =
             "Reads the caller's own two factor",
+        [$"{nameof(IMfaService)}.{nameof(IMfaService.ModifyPreferredSecondFactorAsync)}"] =
+            "Acts on the caller's own two factor",
+        [$"{nameof(IMfaService)}.{nameof(IMfaService.StartPasskeyReauthenticationAsync)}"] =
+            "Acts on the caller's own two factor",
+        [
+            $"{nameof(IRegistrationService)}.{nameof(IRegistrationService.StartPasskeyRegistrationAsync)}"
+        ] = "Acts on the caller's own credentials",
+        [$"{nameof(IRegistrationService)}.{nameof(IRegistrationService.RegisterPasskeyAsync)}"] =
+            "Acts on the caller's own credentials",
+        [$"{nameof(IRetrievalService)}.{nameof(IRetrievalService.ListPasskeysAsync)}"] =
+            "Reads the caller's own credentials",
+        [$"{nameof(IModificationService)}.{nameof(IModificationService.ModifyPasskeyAsync)}"] =
+            "Acts on the caller's own credentials",
+        [
+            $"{nameof(IDeregistrationService)}.{nameof(IDeregistrationService.DeregisterPasskeyAsync)}"
+        ] = "Acts on the caller's own credentials",
+        [
+            $"{nameof(IAuthenticationService)}.{nameof(IAuthenticationService.StartPasskeyMfaAsync)}"
+        ] = "Starts a challenge with the challenge token it is given",
         [
             $"{nameof(IPasswordRecoveryService)}.{nameof(IPasswordRecoveryService.RequestPasswordRecoveryAsync)}"
         ] = "Signed out flow keyed by email; names no account",
@@ -889,6 +908,12 @@ internal static class CrossAccountCases
                         s =>
                             Get<IPlatformService>(s)
                                 .CountSoleSignInUsersAsync(IdentityProviderType.Google),
+                        r => r.ResultCode == RetrieveResultCode.Success
+                    ),
+            [$"{nameof(IPlatformService)}.{nameof(IPlatformService.CountPasskeyOnlyUsersAsync)}"] =
+                a =>
+                    a.RefusedAsync(
+                        s => Get<IPlatformService>(s).CountPasskeyOnlyUsersAsync(),
                         r => r.ResultCode == RetrieveResultCode.Success
                     ),
             [

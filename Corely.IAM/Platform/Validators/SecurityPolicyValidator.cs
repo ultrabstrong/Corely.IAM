@@ -1,3 +1,4 @@
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Platform.Models;
 using FluentValidation;
 
@@ -64,10 +65,10 @@ internal class SecurityPolicyValidator : AbstractValidator<SecurityPolicy>
                 SecurityPolicy.API_KEY_MAX_LIFETIME_DAYS_MAX
             );
         RuleFor(m => m.ApiKeyResourceTypes).NotNull();
-        RuleFor(m => m.TotpRecoveryCodeCount)
+        RuleFor(m => m.RecoveryCodeCount)
             .InclusiveBetween(
-                SecurityPolicy.TOTP_RECOVERY_CODE_COUNT_MIN,
-                SecurityPolicy.TOTP_RECOVERY_CODE_COUNT_MAX
+                SecurityPolicy.RECOVERY_CODE_COUNT_MIN,
+                SecurityPolicy.RECOVERY_CODE_COUNT_MAX
             );
         RuleFor(m => m.EmailVerificationTtlSeconds)
             .InclusiveBetween(
@@ -79,5 +80,19 @@ internal class SecurityPolicyValidator : AbstractValidator<SecurityPolicy>
                 SecurityPolicy.EMAIL_VERIFICATION_RESEND_SECONDS_MIN,
                 SecurityPolicy.EMAIL_VERIFICATION_RESEND_SECONDS_MAX
             );
+        RuleFor(m => m.PasskeyRelyingPartyId)
+            .NotNull()
+            .MaximumLength(SecurityPolicy.PASSKEY_RELYING_PARTY_ID_MAX_LENGTH)
+            .Must(id => string.IsNullOrWhiteSpace(id) || PasskeyRelyingParty.IsValidId(id))
+            .WithMessage(
+                "The passkey relying party id must be a host name, such as example.com, with no scheme, port or path"
+            );
+        RuleFor(m => m.PasskeyRelyingPartyName)
+            .NotNull()
+            .MaximumLength(SecurityPolicy.PASSKEY_RELYING_PARTY_NAME_MAX_LENGTH);
+        RuleFor(m => m.PasskeyRelyingPartyName)
+            .NotEmpty()
+            .When(m => m.AllowsPasskeys)
+            .WithMessage("The passkey relying party name is required with a relying party id");
     }
 }

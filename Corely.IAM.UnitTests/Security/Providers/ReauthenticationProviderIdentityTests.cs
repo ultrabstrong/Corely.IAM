@@ -3,10 +3,10 @@ using Corely.IAM.BasicAuths.Entities;
 using Corely.IAM.BasicAuths.Models;
 using Corely.IAM.BasicAuths.Processors;
 using Corely.IAM.FederatedIdentities.Processors;
+using Corely.IAM.Models;
 using Corely.IAM.Security.Entities;
 using Corely.IAM.Security.Models;
 using Corely.IAM.Security.Providers;
-using Corely.IAM.TotpAuths.Processors;
 using Corely.IAM.Users.Entities;
 using Corely.IAM.Users.Models;
 using Corely.IAM.Users.Providers;
@@ -17,7 +17,7 @@ public class ReauthenticationProviderIdentityTests
 {
     private readonly ServiceFactory _serviceFactory = new();
     private readonly Mock<IBasicAuthProcessor> _basicAuthProcessorMock = new();
-    private readonly Mock<ITotpAuthProcessor> _totpAuthProcessorMock = new();
+    private readonly Mock<ISecondFactorProvider> _secondFactorProviderMock = new();
     private readonly Mock<IFederatedIdentityProcessor> _federatedIdentityProcessorMock = new();
     private readonly Mock<IUserContextProvider> _userContextProviderMock = new();
     private readonly Mock<TimeProvider> _timeProviderMock = new();
@@ -44,7 +44,7 @@ public class ReauthenticationProviderIdentityTests
         _provider = new ReauthenticationProvider(
             _serviceFactory.GetRequiredService<IRepo<UserEntity>>(),
             _basicAuthProcessorMock.Object,
-            _totpAuthProcessorMock.Object,
+            _secondFactorProviderMock.Object,
             FixedSecurityPolicyProvider.From(_securityOptions),
             _timeProviderMock.Object,
             _serviceFactory.GetRequiredService<IReadonlyRepo<BasicAuthEntity>>(),
@@ -196,16 +196,18 @@ public class ReauthenticationProviderIdentityTests
     }
 
     [Fact]
-    public async Task VerifyAccountKeyProof_ChecksTotpAfterTheProof()
+    public async Task VerifyAccountKeyProof_ChecksTheSecondFactorAfterTheProof()
     {
         await GiveUserAsync(password: true);
-        _totpAuthProcessorMock.Setup(m => m.IsTotpEnabledAsync(_userId)).ReturnsAsync(true);
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(_userId))
+            .ReturnsAsync(new SecondFactors(true, false, null));
 
         var result = await _provider.VerifyAccountKeyProofAsync(
             _userId,
             new AccountKeyProof("correct", null)
         );
 
-        Assert.Equal(ReauthenticationResultCode.TotpRequiredError, result.ResultCode);
+        Assert.Equal(ReauthenticationResultCode.SecondFactorRequiredError, result.ResultCode);
     }
 }

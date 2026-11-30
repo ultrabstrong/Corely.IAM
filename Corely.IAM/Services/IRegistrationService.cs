@@ -1,4 +1,4 @@
-﻿using Corely.IAM.Models;
+using Corely.IAM.Models;
 
 namespace Corely.IAM.Services;
 
@@ -32,4 +32,8 @@ public interface IRegistrationService
         RegisterPermissionsWithRoleRequest request
     );
     Task<RegisterPasswordResult> RegisterPasswordAsync(RegisterPasswordRequest request);
+    Task<StartPasskeyRegistrationResult> StartPasskeyRegistrationAsync(
+        StartPasskeyRegistrationRequest request
+    );
+    Task<RegisterPasskeyResult> RegisterPasskeyAsync(RegisterPasskeyRequest request);
 }

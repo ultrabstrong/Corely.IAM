@@ -7,6 +7,7 @@ using Corely.IAM.Groups.Models;
 using Corely.IAM.Invitations.Models;
 using Corely.IAM.Models;
 using Corely.IAM.Permissions.Models;
+using Corely.IAM.RecoveryCodes.Models;
 using Corely.IAM.Roles.Models;
 using Corely.IAM.Services;
 using Corely.IAM.TotpAuths.Models;
@@ -433,7 +434,7 @@ internal class Program
                 $"List Invitations (final): {JsonSerializer.Serialize(listInvitationsResult)}"
             );
 
-            var enableTotpResult = await mfaService.EnableTotpAsync();
+            var enableTotpResult = await mfaService.EnableTotpAsync(new EnableTotpRequest());
             Console.WriteLine(
                 $"Enable TOTP: ResultCode={enableTotpResult.ResultCode}, Secret={enableTotpResult.Secret}"
             );
@@ -452,9 +453,9 @@ internal class Program
             );
             Console.WriteLine($"Confirm TOTP: {confirmTotpResult.ResultCode}");
 
-            var totpStatus = await mfaService.GetTotpStatusAsync();
+            var totpStatus = await mfaService.GetSecondFactorStatusAsync();
             Console.WriteLine(
-                $"TOTP Status: Enabled={totpStatus.IsEnabled}, RemainingCodes={totpStatus.RemainingRecoveryCodes}"
+                $"Second factor status: Totp={totpStatus.TotpEnabled}, Passkeys={totpStatus.PasskeyCount}, RemainingCodes={totpStatus.RemainingRecoveryCodes}"
             );
 
             var mfaSignInResult = await authenticationService.SignInAsync(
@@ -476,7 +477,11 @@ internal class Program
                 new SwitchAccountRequest(registerAccountResult.CreatedAccountId)
             );
 
-            var regenResult = await mfaService.RegenerateTotpRecoveryCodesAsync();
+            var regenResult = await mfaService.RegenerateRecoveryCodesAsync(
+                new RegenerateRecoveryCodesRequest(
+                    totpProvider.GenerateCode(enableTotpResult.Secret!)
+                )
+            );
             Console.WriteLine($"Regenerate codes: {regenResult.ResultCode}");
             if (regenResult.RecoveryCodes != null)
             {

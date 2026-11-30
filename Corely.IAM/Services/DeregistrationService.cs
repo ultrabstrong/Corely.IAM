@@ -1,4 +1,4 @@
-﻿using Corely.Common.Extensions;
+using Corely.Common.Extensions;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.Accounts.Models.Extensions;
 using Corely.IAM.Accounts.Processors;
@@ -13,6 +13,7 @@ using Corely.IAM.Groups.Models;
 using Corely.IAM.Groups.Models.Extensions;
 using Corely.IAM.Groups.Processors;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Permissions.Models.Extensions;
 using Corely.IAM.Permissions.Processors;
@@ -45,9 +46,17 @@ internal class DeregistrationService(
     IReauthenticationProvider reauthenticationProvider,
     AuditSettingsCache auditSettingsCache,
     IAuthenticationProvider authenticationProvider,
-    IAccountClosureProcessor accountClosureProcessor
+    IAccountClosureProcessor accountClosureProcessor,
+    IPasskeyProcessor passkeyProcessor,
+    ISecondFactorProvider secondFactorProvider
 ) : IDeregistrationService
 {
+    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
+        nameof(passkeyProcessor)
+    );
+    private readonly ISecondFactorProvider _secondFactorProvider = secondFactorProvider.ThrowIfNull(
+        nameof(secondFactorProvider)
+    );
     private readonly IAccountClosureProcessor _accountClosureProcessor =
         accountClosureProcessor.ThrowIfNull(nameof(accountClosureProcessor));
     private readonly IAuthenticationProvider _authenticationProvider =
@@ -732,15 +741,15 @@ internal class DeregistrationService(
             );
         }
 
-        var totpResult = await _reauthenticationProvider.VerifyTotpCodeAsync(
+        var secondFactorResult = await _reauthenticationProvider.VerifySecondFactorAsync(
             userId,
-            request.TotpCode
+            request.SecondFactor
         );
-        if (totpResult.ResultCode != ReauthenticationResultCode.Success)
+        if (secondFactorResult.ResultCode != ReauthenticationResultCode.Success)
         {
             return new DeregisterBasicAuthResult(
-                totpResult.ResultCode.ToDeregisterBasicAuthResultCode(),
-                totpResult.Message
+                secondFactorResult.ResultCode.ToDeregisterBasicAuthResultCode(),
+                secondFactorResult.Message
             );
         }
 
@@ -751,5 +760,39 @@ internal class DeregistrationService(
             result.ResultCode.ToDeregisterBasicAuthResultCode(),
             result.Message
         );
+    }
+
+    public async Task<DeregisterPasskeyResult> DeregisterPasskeyAsync(
+        DeregisterPasskeyRequest request
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request, nameof(request));
+        var context = _userContextProvider.GetUserContext()!;
+        var userId = context.User!.Id;
+        _logger.LogInformation(
+            "Deregistering passkey {PasskeyId} for user {UserId}",
+            request.PasskeyId,
+            userId
+        );
+
+        var secondFactorResult = await _reauthenticationProvider.VerifySecondFactorAsync(
+            userId,
+            request.SecondFactor
+        );
+        if (secondFactorResult.ResultCode != ReauthenticationResultCode.Success)
+        {
+            return new DeregisterPasskeyResult(
+                secondFactorResult.ResultCode.ToDeregisterPasskeyResultCode(),
+                secondFactorResult.Message
+            );
+        }
+
+        var result = await _passkeyProcessor.DeregisterPasskeyAsync(userId, request.PasskeyId);
+        if (result.ResultCode == DeregisterPasskeyResultCode.Success)
+        {
+            await _secondFactorProvider.SettleAfterRemovalAsync(userId);
+            await _authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
+        }
+        return result;
     }
 }

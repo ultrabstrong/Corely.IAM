@@ -32,6 +32,8 @@ public class ProfileTests : TestContext
         Services.AddSingleton(_mockRetrievalService.Object);
         Services.AddSingleton(_mockModificationService.Object);
         Services.AddSingleton(new Mock<IDeregistrationService>().Object);
+        Services.AddSingleton(new Mock<IMfaService>().Object);
+        Services.AddSingleton(new Mock<IRegistrationService>().Object);
         var federatedIdentityService = new Mock<IFederatedIdentityService>();
         federatedIdentityService
             .Setup(x => x.GetAuthMethodsAsync())

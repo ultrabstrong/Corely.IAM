@@ -6,9 +6,12 @@ using Corely.IAM.EmailVerifications.Models;
 using Corely.IAM.EmailVerifications.Processors;
 using Corely.IAM.EmailVerifications.Providers;
 using Corely.IAM.FederatedIdentities.Entities;
+using Corely.IAM.Passkeys.Entities;
 using Corely.IAM.Platform.Models;
+using Corely.IAM.RecoveryCodes.Entities;
 using Corely.IAM.TotpAuths.Entities;
 using Corely.IAM.Users.Entities;
+using Corely.IAM.Users.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -309,6 +312,30 @@ public class EmailVerificationProcessorTests
                     Subject = "squatter",
                 }
             );
+        await Repo<PasskeyEntity>()
+            .CreateAsync(
+                new PasskeyEntity
+                {
+                    Id = Guid.CreateVersion7(),
+                    UserId = user.Id,
+                    CredentialId = "squatter",
+                    PublicKey = "key",
+                    Name = "Squatter",
+                }
+            );
+        await Repo<RecoveryCodeEntity>()
+            .CreateAsync(
+                new RecoveryCodeEntity
+                {
+                    Id = Guid.CreateVersion7(),
+                    UserId = user.Id,
+                    CodeHash = "hash",
+                }
+            );
+        var squatter = await Repo<UserEntity>().GetAsync(u => u.Id == user.Id);
+        squatter!.WebAuthnUserHandle = "squatter-handle";
+        squatter.PreferredSecondFactor = SecondFactor.Passkey;
+        await Repo<UserEntity>().UpdateAsync(squatter);
 
         await Processor.MarkVerifiedAsync(user.Id, (EmailProof)proof);
 
@@ -318,10 +345,14 @@ public class EmailVerificationProcessorTests
         );
         Assert.False(await Repo<TotpAuthEntity>().AnyAsync(t => t.UserId == user.Id));
         Assert.False(await Repo<FederatedIdentityEntity>().AnyAsync(f => f.UserId == user.Id));
+        Assert.False(await Repo<PasskeyEntity>().AnyAsync(p => p.UserId == user.Id));
+        Assert.False(await Repo<RecoveryCodeEntity>().AnyAsync(r => r.UserId == user.Id));
         var after = await Repo<UserEntity>()
             .GetAsync(u => u.Id == user.Id, include: q => q.Include(u => u.Accounts));
         Assert.Single(after!.Accounts!);
         Assert.NotNull(after.EmailVerifiedUtc);
+        Assert.Null(after.WebAuthnUserHandle);
+        Assert.Null(after.PreferredSecondFactor);
     }
 
     [Fact]

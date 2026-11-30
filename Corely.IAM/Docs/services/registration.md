@@ -20,6 +20,8 @@ Creates entities, establishes relationships between entities, and manages invita
 | `RegisterRolesWithApiKeyAsync` | `RegisterRolesWithApiKeyRequest` | `RegisterRolesWithApiKeyResult` |
 | `RegisterApiKeysWithGroupAsync` | `RegisterApiKeysWithGroupRequest` | `RegisterApiKeysWithGroupResult` |
 | `RegisterPasswordAsync` | `RegisterPasswordRequest` | `RegisterPasswordResult` |
+| `StartPasskeyRegistrationAsync` | *(none)* | `StartPasskeyRegistrationResult`: options for the browser |
+| `RegisterPasskeyAsync` | `RegisterPasskeyRequest` | `RegisterPasskeyResult`: recovery codes when it is the first second factor; see [Two Factor Authentication](../mfa.md#passkeys) |
 
 `RegisterUserWithAccountAsync` runs only in system context, for hosts and tools that seed accounts. Anyone else joins an account by creating it or by accepting an invitation (`IInvitationService`).
 

@@ -209,4 +209,14 @@ internal class DeregistrationServiceAuditDecorator(
             () => _inner.DeregisterBasicAuthAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
+
+    public Task<DeregisterPasskeyResult> DeregisterPasskeyAsync(DeregisterPasskeyRequest request) =>
+        _auditProvider.RecordAsync(
+            new AuditCall(SERVICE, AuthAction.Delete, User.RESOURCE_TYPE)
+            {
+                AccountId = Guid.Empty,
+            },
+            () => _inner.DeregisterPasskeyAsync(request),
+            r => AuditOutcome.Of(r.ResultCode)
+        );
 }

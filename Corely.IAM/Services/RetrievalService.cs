@@ -6,6 +6,8 @@ using Corely.IAM.ApiKeys.Processors;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Groups.Processors;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Permissions.Processors;
 using Corely.IAM.Roles.Models;
@@ -32,9 +34,13 @@ internal class RetrievalService(
     ISecurityProvider securityProvider,
     ISymmetricEncryptionProviderFactory symmetricEncryptionProviderFactory,
     IUserContextProvider userContextProvider,
-    IAccountKeyProcessor accountKeyProcessor
+    IAccountKeyProcessor accountKeyProcessor,
+    IPasskeyProcessor passkeyProcessor
 ) : IRetrievalService
 {
+    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
+        nameof(passkeyProcessor)
+    );
     private readonly IPermissionProcessor _permissionProcessor = permissionProcessor.ThrowIfNull(
         nameof(permissionProcessor)
     );
@@ -478,4 +484,9 @@ internal class RetrievalService(
             null
         );
     }
+
+    public async Task<RetrieveSingleResult<List<Passkey>>> ListPasskeysAsync() =>
+        await _passkeyProcessor.ListPasskeysAsync(
+            _userContextProvider.GetUserContext()?.User?.Id ?? Guid.Empty
+        );
 }

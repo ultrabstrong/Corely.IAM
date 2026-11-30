@@ -40,7 +40,7 @@ public class ConfiguredSecurityPolicyTests
                 new()
                 {
                     ["SecurityOptions:MaxLoginAttempts"] = "7",
-                    ["SecurityOptions:TotpRecoveryCodeCount"] = "6",
+                    ["SecurityOptions:RecoveryCodeCount"] = "6",
                     ["PasswordValidationOptions:MinimumLength"] = "5",
                     ["PasswordValidationOptions:RequireDigit"] = "false",
                 }
@@ -51,7 +51,7 @@ public class ConfiguredSecurityPolicyTests
             SecurityPolicy.Default with
             {
                 MaxLoginAttempts = 7,
-                TotpRecoveryCodeCount = 6,
+                RecoveryCodeCount = 6,
                 PasswordMinimumLength = 5,
                 RequireDigit = false,
             },

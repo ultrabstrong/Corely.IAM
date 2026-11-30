@@ -5,8 +5,10 @@ using Corely.IAM.EmailVerifications.Entities;
 using Corely.IAM.EmailVerifications.Models;
 using Corely.IAM.EmailVerifications.Providers;
 using Corely.IAM.FederatedIdentities.Entities;
+using Corely.IAM.Passkeys.Entities;
 using Corely.IAM.PasswordRecoveries.Entities;
 using Corely.IAM.Platform.Providers;
+using Corely.IAM.RecoveryCodes.Entities;
 using Corely.IAM.Security.Mappers;
 using Corely.IAM.Security.Models;
 using Corely.IAM.Security.Providers;
@@ -25,6 +27,8 @@ internal class EmailVerificationProcessor(
     IRepo<UserEntity> userRepo,
     IRepo<BasicAuthEntity> basicAuthRepo,
     IRepo<TotpAuthEntity> totpAuthRepo,
+    IRepo<PasskeyEntity> passkeyRepo,
+    IRepo<RecoveryCodeEntity> recoveryCodeRepo,
     IRepo<FederatedIdentityEntity> federatedIdentityRepo,
     IRepo<PasswordRecoveryEntity> passwordRecoveryRepo,
     IAuthenticationProvider authenticationProvider,
@@ -47,6 +51,12 @@ internal class EmailVerificationProcessor(
     );
     private readonly IRepo<TotpAuthEntity> _totpAuthRepo = totpAuthRepo.ThrowIfNull(
         nameof(totpAuthRepo)
+    );
+    private readonly IRepo<PasskeyEntity> _passkeyRepo = passkeyRepo.ThrowIfNull(
+        nameof(passkeyRepo)
+    );
+    private readonly IRepo<RecoveryCodeEntity> _recoveryCodeRepo = recoveryCodeRepo.ThrowIfNull(
+        nameof(recoveryCodeRepo)
     );
     private readonly IRepo<FederatedIdentityEntity> _federatedIdentityRepo =
         federatedIdentityRepo.ThrowIfNull(nameof(federatedIdentityRepo));
@@ -392,6 +402,10 @@ internal class EmailVerificationProcessor(
             await _basicAuthRepo.ExecuteDeleteAsync(b => b.UserId == user.Id);
 
         await _totpAuthRepo.ExecuteDeleteAsync(t => t.UserId == user.Id);
+        await _passkeyRepo.ExecuteDeleteAsync(p => p.UserId == user.Id);
+        await _recoveryCodeRepo.ExecuteDeleteAsync(r => r.UserId == user.Id);
+        user.PreferredSecondFactor = null;
+        user.WebAuthnUserHandle = null;
         await _federatedIdentityRepo.ExecuteDeleteAsync(f =>
             f.UserId == user.Id && (!keptIdentityId.HasValue || f.Id != keptIdentityId.Value)
         );

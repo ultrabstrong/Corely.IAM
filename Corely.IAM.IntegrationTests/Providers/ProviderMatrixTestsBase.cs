@@ -159,7 +159,7 @@ public abstract class ProviderMatrixTestsBase(ProviderTestHost host) : IAsyncLif
             var p = SecurityPolicy.Default;
             // The columns as they were at ApiKeys, not the current model's, which has gained more.
             return await db.Database.ExecuteSqlInterpolatedAsync(
-                $"INSERT INTO PlatformSecuritySettings (Id, ApiKeyMaxLifetimeDays, ApiKeyResourceTypes, ApiKeysEnabled, AuthSessionIdleTimeoutSeconds, AuthSessionTtlSeconds, AuthTokenTtlSeconds, LockoutCooldownSeconds, MaxLoginAttempts, MfaChallengeTimeoutSeconds, PasswordMaximumLength, PasswordMinimumLength, PlatformAccountApiKeysEnabled, RefreshReuseGraceSeconds, RequireDigit, RequireLowercase, RequireNonAlphanumeric, RequireUppercase, TotpRecoveryCodeCount) VALUES ({PlatformSecuritySettingsEntity.SINGLE_ROW_ID}, {0}, {""}, {p.ApiKeysEnabled}, {p.AuthSessionIdleTimeoutSeconds}, {p.AuthSessionTtlSeconds}, {p.AuthTokenTtlSeconds}, {p.LockoutCooldownSeconds}, {p.MaxLoginAttempts}, {p.MfaChallengeTimeoutSeconds}, {p.PasswordMaximumLength}, {p.PasswordMinimumLength}, {p.PlatformAccountApiKeysEnabled}, {p.RefreshReuseGraceSeconds}, {p.RequireDigit}, {p.RequireLowercase}, {p.RequireNonAlphanumeric}, {p.RequireUppercase}, {p.TotpRecoveryCodeCount})"
+                $"INSERT INTO PlatformSecuritySettings (Id, ApiKeyMaxLifetimeDays, ApiKeyResourceTypes, ApiKeysEnabled, AuthSessionIdleTimeoutSeconds, AuthSessionTtlSeconds, AuthTokenTtlSeconds, LockoutCooldownSeconds, MaxLoginAttempts, MfaChallengeTimeoutSeconds, PasswordMaximumLength, PasswordMinimumLength, PlatformAccountApiKeysEnabled, RefreshReuseGraceSeconds, RequireDigit, RequireLowercase, RequireNonAlphanumeric, RequireUppercase, TotpRecoveryCodeCount) VALUES ({PlatformSecuritySettingsEntity.SINGLE_ROW_ID}, {0}, {""}, {p.ApiKeysEnabled}, {p.AuthSessionIdleTimeoutSeconds}, {p.AuthSessionTtlSeconds}, {p.AuthTokenTtlSeconds}, {p.LockoutCooldownSeconds}, {p.MaxLoginAttempts}, {p.MfaChallengeTimeoutSeconds}, {p.PasswordMaximumLength}, {p.PasswordMinimumLength}, {p.PlatformAccountApiKeysEnabled}, {p.RefreshReuseGraceSeconds}, {p.RequireDigit}, {p.RequireLowercase}, {p.RequireNonAlphanumeric}, {p.RequireUppercase}, {p.RecoveryCodeCount})"
             );
         });
 
@@ -199,6 +199,34 @@ public abstract class ProviderMatrixTestsBase(ProviderTestHost host) : IAsyncLif
         Assert.Equal("google-subject", migrated.Subject);
         Assert.Equal("owner@gmail.com", migrated.Email);
         Assert.True(migrated.EmailVerified);
+    }
+
+    [RequiresDockerFact]
+    public async Task Migrate_MovesEveryTotpRecoveryCode_ToItsUser()
+    {
+        var totpAuthId = Guid.CreateVersion7();
+        var codeId = Guid.CreateVersion7();
+        var createdUtc = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var usedUtc = createdUtc.AddDays(1);
+        await Host.QueryAsync(async db =>
+        {
+            await db.GetService<IMigrator>().MigrateAsync("AddEmailVerification");
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO TotpAuths (Id, UserId, EncryptedSecret, IsEnabled, CreatedUtc) VALUES ({totpAuthId}, {_ownerUserId}, {"secret"}, {true}, {createdUtc})"
+            );
+            return await db.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO TotpRecoveryCodes (Id, TotpAuthId, CodeHash, UsedUtc, CreatedUtc) VALUES ({codeId}, {totpAuthId}, {"hash"}, {usedUtc}, {createdUtc})"
+            );
+        });
+
+        await Host.MigrateAsync();
+
+        var migrated = await Host.QueryAsync(db =>
+            db.RecoveryCodes.AsNoTracking().SingleAsync(c => c.Id == codeId)
+        );
+        Assert.Equal(_ownerUserId, migrated.UserId);
+        Assert.Equal("hash", migrated.CodeHash);
+        Assert.Equal(usedUtc, migrated.UsedUtc);
     }
 
     [RequiresDockerFact]

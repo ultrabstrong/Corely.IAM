@@ -1,5 +1,6 @@
 using Corely.DataAccess;
 using Corely.DataAccess.EntityFramework.Configurations;
+using Corely.IAM.Platform.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -31,7 +32,7 @@ internal sealed class PlatformSecuritySettingsEntityConfiguration
         builder.Property(e => e.AuthSessionIdleTimeoutSeconds).IsRequired();
         builder.Property(e => e.RefreshReuseGraceSeconds).IsRequired();
         builder.Property(e => e.MfaChallengeTimeoutSeconds).IsRequired();
-        builder.Property(e => e.TotpRecoveryCodeCount).IsRequired();
+        builder.Property(e => e.RecoveryCodeCount).IsRequired();
         builder.Property(e => e.ApiKeysEnabled).IsRequired();
         builder.Property(e => e.PlatformAccountApiKeysEnabled).IsRequired();
         builder.Property(e => e.ApiKeyMaxLifetimeDays).IsRequired();
@@ -39,5 +40,15 @@ internal sealed class PlatformSecuritySettingsEntityConfiguration
         builder.Property(e => e.RequireVerifiedEmail).IsRequired();
         builder.Property(e => e.EmailVerificationTtlSeconds).IsRequired();
         builder.Property(e => e.EmailVerificationResendSeconds).IsRequired();
+        builder
+            .Property(e => e.PasskeyRelyingPartyId)
+            .IsRequired()
+            .HasMaxLength(SecurityPolicy.PASSKEY_RELYING_PARTY_ID_MAX_LENGTH)
+            .HasDefaultValue(SecurityPolicy.PASSKEY_RELYING_PARTY_ID_DEFAULT);
+        builder
+            .Property(e => e.PasskeyRelyingPartyName)
+            .IsRequired()
+            .HasMaxLength(SecurityPolicy.PASSKEY_RELYING_PARTY_NAME_MAX_LENGTH)
+            .HasDefaultValue(SecurityPolicy.PASSKEY_RELYING_PARTY_NAME_DEFAULT);
     }
 }

@@ -54,7 +54,7 @@ public class SystemContextTests(IamScenario scenario) : IClassFixture<IamScenari
     public async Task SystemContext_IsBlockedFromSelfOperations()
     {
         var result = await scenario.AsSystemAsync(services =>
-            services.GetRequiredService<IMfaService>().EnableTotpAsync()
+            services.GetRequiredService<IMfaService>().EnableTotpAsync(new EnableTotpRequest())
         );
 
         Assert.Equal(EnableTotpResultCode.UnauthorizedError, result.ResultCode);
@@ -66,7 +66,8 @@ public class SystemContextTests(IamScenario scenario) : IClassFixture<IamScenari
         var result = await scenario.ActAsAsync(
             scenario.OutsiderUsername,
             null,
-            services => services.GetRequiredService<IMfaService>().EnableTotpAsync()
+            services =>
+                services.GetRequiredService<IMfaService>().EnableTotpAsync(new EnableTotpRequest())
         );
 
         Assert.Equal(EnableTotpResultCode.Success, result.ResultCode);

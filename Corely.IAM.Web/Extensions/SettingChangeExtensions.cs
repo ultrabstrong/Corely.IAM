@@ -69,7 +69,7 @@ internal static class SettingChangeExtensions
                     : $"A replaced refresh token reused within {Duration(Now<int>(change))} will be refused without ending its session.",
                 PlatformSetting.MfaChallengeTimeoutSeconds =>
                     $"Users will have {Duration(Now<int>(change))} to enter a code, instead of {Duration(Was<int>(change))}.",
-                PlatformSetting.TotpRecoveryCodeCount =>
+                PlatformSetting.RecoveryCodeCount =>
                     $"New sets of recovery codes will hold {Now<int>(change)} codes, instead of {Was<int>(change)}.",
                 PlatformSetting.ApiKeysEnabled => Now<bool>(change)
                     ? "Accounts can create API keys, and API keys can sign in."
@@ -90,6 +90,12 @@ internal static class SettingChangeExtensions
                     $"New confirmation links will work for {Duration(Now<int>(change))}, instead of {Duration(Was<int>(change))}.",
                 PlatformSetting.EmailVerificationResendSeconds =>
                     $"Users can ask for a new confirmation link every {Duration(Now<int>(change))}, instead of every {Duration(Was<int>(change))}.",
+                PlatformSetting.PasskeyRelyingPartyId => PasskeyDomainText(
+                    Was<string>(change),
+                    Now<string>(change)
+                ),
+                PlatformSetting.PasskeyRelyingPartyName =>
+                    $"New passkeys will show the name {Now<string>(change)} in the user's passkey list.",
                 _ => throw new ArgumentOutOfRangeException(nameof(change)),
             };
     }
@@ -107,6 +113,12 @@ internal static class SettingChangeExtensions
         now < was
             ? $"Audit entries older than {now} days will be deleted, on every account."
             : $"Accounts can keep audit entries for up to {now} days.";
+
+    private static string PasskeyDomainText(string was, string now) =>
+        string.IsNullOrWhiteSpace(now)
+            ? "Users can no longer add passkeys. Passkeys already added stop working, and users who have only a passkey must sign in with a recovery code."
+        : string.IsNullOrWhiteSpace(was) ? $"Users can add passkeys for {now}."
+        : $"Passkeys will be made for {now}. Passkeys made for {was} stop working, and users who have only a passkey must sign in with a recovery code.";
 
     private static string ResourceTypesText(ResourceTypeSet was, ResourceTypeSet now)
     {

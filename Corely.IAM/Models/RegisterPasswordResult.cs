@@ -4,8 +4,8 @@ public enum RegisterPasswordResultCode
 {
     Success,
     BasicAuthExistsError,
-    TotpRequiredError,
-    InvalidTotpCodeError,
+    SecondFactorRequiredError,
+    InvalidSecondFactorError,
     PasswordValidationError,
     ValidationError,
     UnauthorizedError,

@@ -1,4 +1,4 @@
-﻿using Corely.IAM.Models;
+using Corely.IAM.Models;
 using Corely.IAM.Users.Models;
 
 namespace Corely.IAM.Services;
@@ -6,6 +6,7 @@ namespace Corely.IAM.Services;
 public interface IAuthenticationService
 {
     Task<SignInResult> SignInAsync(SignInRequest request);
+    Task<StartPasskeyVerificationResult> StartPasskeyMfaAsync(StartPasskeyMfaRequest request);
     Task<SignInResult> VerifyMfaAsync(VerifyMfaRequest request);
     Task<SignInResult> CompleteEmailVerificationAsync(CompleteEmailVerificationRequest request);
     Task<SignInResult> SignInWithApiKeyAsync(SignInWithApiKeyRequest request);

@@ -38,36 +38,8 @@ internal class TotpAuthProcessorAuthorizationDecorator(
             ? await _inner.DisableTotpAsync(userId, code)
             : new DisableTotpResult(DisableTotpResultCode.UnauthorizedError, "Unauthorized");
 
-    public async Task<TotpStatusResult> GetTotpStatusAsync(Guid userId) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(userId)
-            ? await _inner.GetTotpStatusAsync(userId)
-            : new TotpStatusResult(
-                TotpStatusResultCode.UnauthorizedError,
-                "Unauthorized",
-                false,
-                0
-            );
+    public Task<bool> VerifyTotpCodeAsync(Guid userId, string code) =>
+        _inner.VerifyTotpCodeAsync(userId, code);
 
-    public async Task<RegenerateTotpRecoveryCodesResult> RegenerateTotpRecoveryCodesAsync(
-        Guid userId
-    ) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(userId)
-            ? await _inner.RegenerateTotpRecoveryCodesAsync(userId)
-            : new RegenerateTotpRecoveryCodesResult(
-                RegenerateTotpRecoveryCodesResultCode.UnauthorizedError,
-                "Unauthorized",
-                null
-            );
-
-    public Task<VerifyTotpOrRecoveryCodeResult> VerifyTotpOrRecoveryCodeAsync(
-        VerifyTotpOrRecoveryCodeRequest request
-    )
-    {
-        return _inner.VerifyTotpOrRecoveryCodeAsync(request);
-    }
-
-    public Task<bool> IsTotpEnabledAsync(Guid userId)
-    {
-        return _inner.IsTotpEnabledAsync(userId);
-    }
+    public Task<bool> IsTotpEnabledAsync(Guid userId) => _inner.IsTotpEnabledAsync(userId);
 }

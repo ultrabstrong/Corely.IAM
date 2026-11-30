@@ -4,8 +4,10 @@ using Corely.IAM.IdentityProviders.Models;
 using Corely.IAM.Models;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Security.Models;
+using Corely.IAM.Services;
 using Corely.IAM.Web.Components.Shared;
 using Corely.IAM.Web.Extensions;
+using Corely.IAM.Web.Services;
 using Corely.IAM.Web.UnitTests.Helpers;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +41,22 @@ public class EncryptionSigningPanelKeyCopyTests : BunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<TimeProvider>(_time);
+        Services.AddSingleton<IOperationScopes>(new InlineOperationScopes(Services));
+        var mfaService = new Mock<IMfaService>();
+        mfaService
+            .Setup(x => x.GetSecondFactorStatusAsync())
+            .ReturnsAsync(
+                new SecondFactorStatusResult(
+                    SecondFactorStatusResultCode.Success,
+                    string.Empty,
+                    true,
+                    0,
+                    null,
+                    5,
+                    false
+                )
+            );
+        Services.AddSingleton(mfaService.Object);
     }
 
     private IRenderedComponent<EncryptionSigningPanel> RenderPanel(
@@ -70,7 +88,7 @@ public class EncryptionSigningPanelKeyCopyTests : BunitContext
             {
                 p.Add(
                     x => x.RotateCompromisedKeyAsync,
-                    (keyType, password, _) =>
+                    (keyType, password, _, _) =>
                     {
                         _compromisedRotations.Add((keyType, password));
                         return Task.FromResult(_compromiseResult);
@@ -78,7 +96,7 @@ public class EncryptionSigningPanelKeyCopyTests : BunitContext
                 );
                 p.Add(
                     x => x.MarkKeyCompromisedAsync,
-                    (keyType, version, password, _) =>
+                    (keyType, version, password, _, _) =>
                     {
                         _markedVersions.Add((keyType, version, password));
                         return Task.FromResult(_compromiseResult);
@@ -86,9 +104,9 @@ public class EncryptionSigningPanelKeyCopyTests : BunitContext
                 );
                 p.Add(
                     x => x.RevealKeyAsync,
-                    (keyType, password, totpCode) =>
+                    (keyType, password, secondFactorCode, _) =>
                     {
-                        _calls.Add((keyType, password, totpCode));
+                        _calls.Add((keyType, password, secondFactorCode));
                         return Task.FromResult(_result);
                     }
                 );

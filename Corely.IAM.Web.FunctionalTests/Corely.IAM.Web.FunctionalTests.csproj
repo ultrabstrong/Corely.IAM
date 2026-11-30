@@ -43,4 +43,10 @@
     <ProjectReference Include="..\Corely.IAM.Web\Corely.IAM.Web.csproj" />
     <ProjectReference Include="..\Corely.IAM\Corely.IAM.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile
+      Include="..\Corely.IAM.UnitTests\FakeAuthenticator.cs"
+      Link="Infrastructure\FakeAuthenticator.cs"
+    />
+  </ItemGroup>
 </Project>

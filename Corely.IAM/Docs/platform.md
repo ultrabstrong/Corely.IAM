@@ -125,9 +125,10 @@ The Owner role's part is also available as `IPlatformService.CompletePlatformOwn
   system context too.
 - **There is only one,** created only by bootstrap; nothing in the API sets or clears the flag.
 - **Platform members sign in with two factor.** Entering the platform account, or entering an account
-  through platform reach, needs TOTP enabled: signing in to it, switching to it and renewing a token in
-  it return `TwoFactorRequiredError` otherwise. A member who turns TOTP off loses access at the next
-  renewal. Members of an ordinary account are unaffected.
+  through platform reach, needs a second factor: an authenticator app or a passkey. Signing in to it,
+  switching to it and renewing a token in it return `TwoFactorRequiredError` otherwise. A member who
+  removes their last second factor loses access at the next renewal. Members of an ordinary account
+  are unaffected.
 - **The Owner role keeps the usual rule:** the platform account always has at least one owner.
 - **Ordinary accounts are unaffected.** Their owners' "Account : Full Access" still means "this
   account". Only permissions held in the flagged account reach other accounts.
@@ -156,7 +157,7 @@ can read. A host or a library adds its own area as a page with its own resource 
 
 ## Where security settings come from
 
-Password rules, lockout, token lifetimes and the two factor settings come from one of two places:
+Password rules, lockout, token lifetimes, the two factor settings and the passkey domain come from one of two places:
 
 | The host has | Values come from |
 |--------------|------------------|
@@ -188,7 +189,7 @@ stricter password rule applies the next time a password is set, never to a store
 | Idle timeout | 86400 seconds | 300 to 7776000 | `SecurityOptions:AuthSessionIdleTimeoutSeconds` |
 | Refresh reuse grace | 30 seconds | 0 to 120 | `SecurityOptions:RefreshReuseGraceSeconds` |
 | Two factor prompt timeout | 300 seconds | 60 to 900 | `SecurityOptions:MfaChallengeTimeoutSeconds` |
-| Recovery codes per user | 10 | 5 to 20 | `SecurityOptions:TotpRecoveryCodeCount` |
+| Recovery codes per user | 10 | 5 to 20 | `SecurityOptions:RecoveryCodeCount` |
 | API keys | off | | `SecurityOptions:ApiKeysEnabled` |
 | API keys in the platform account | off | | `SecurityOptions:PlatformAccountApiKeysEnabled` |
 | Longest API key secret lifetime | 365 days | 1 to 3650 | `SecurityOptions:ApiKeyMaxLifetimeDays` |
@@ -196,6 +197,8 @@ stricter password rule applies the next time a password is set, never to a store
 | Require a confirmed email | on, while the host registers an `IEmailVerificationSender` | | `SecurityOptions:RequireVerifiedEmail` |
 | Confirmation link lifetime | 1800 seconds | 300 to 86400 | `SecurityOptions:EmailVerificationTtlSeconds` |
 | Wait between confirmation links | 60 seconds | 30 to 900 | `SecurityOptions:EmailVerificationResendSeconds` |
+| Passkey domain | none, so no passkeys | a host name, up to 253 characters | `SecurityOptions:PasskeyRelyingPartyId` |
+| Passkey name shown to users | none; required with a domain | up to 100 characters | `SecurityOptions:PasskeyRelyingPartyName` |
 
 A key's permissions on any type outside the last setting are ignored, so removing a type takes it
 from every key at once. A role can still grant such a type, because a role also applies to people, so
@@ -225,6 +228,7 @@ whichever place they come from.
 | `IPlatformService.GetIdentityProvidersAsync()` | Every identity provider's settings, credentials left out; needs Read on `platform_security_settings` |
 | `IPlatformService.UpdateIdentityProviderAsync(UpdateIdentityProviderRequest)` | Saves one provider, encrypting a new credential; needs Update there. `NotFoundError` without a platform account |
 | `IPlatformService.CountSoleSignInUsersAsync(IdentityProviderType)` | How many users can sign in only with that provider; needs Read there |
+| `IPlatformService.CountPasskeyOnlyUsersAsync()` | How many users have a passkey as their only second factor, so would be left with recovery codes if the passkey domain changed; needs Read there |
 | `ISecurityPolicyProvider.GetPolicyAsync()` | The security settings in force, with no permission check, for code that applies them |
 | `EffectiveRole.ViaPlatformAccount` | True when a role in effective permissions comes from the platform account |
 | `DeregisterAccountResultCode.PlatformAccountError` | Refusal to delete the platform account |

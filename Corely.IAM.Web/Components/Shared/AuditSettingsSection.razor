@@ -2,7 +2,7 @@
 
 <div class="section-divider mb-4">
     <div class="section-divider-label">
-        Audit
+        <span><i class="bi bi-journal-text me-2" aria-hidden="true"></i>Audit</span>
         @if (_settings is not null && !_isEditing)
         {
             <PermissionView Action="AuthAction.Update" Resource="@AccountAuditSettings.RESOURCE_TYPE">

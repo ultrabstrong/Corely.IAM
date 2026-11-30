@@ -78,7 +78,7 @@ public class PlatformSecuritySettingsTests : IAsyncLifetime
             PasswordMinimumLength = 12,
             RequireNonAlphanumeric = true,
             MaxLoginAttempts = 7,
-            TotpRecoveryCodeCount = 6,
+            RecoveryCodeCount = 6,
         };
 
         var saved = await SaveAsync(settings);

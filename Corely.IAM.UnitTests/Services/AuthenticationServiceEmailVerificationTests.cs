@@ -7,10 +7,10 @@ using Corely.IAM.EmailVerifications.Processors;
 using Corely.IAM.EmailVerifications.Providers;
 using Corely.IAM.MfaChallenges.Entities;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Security.Models;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.Services;
-using Corely.IAM.TotpAuths.Processors;
 using Corely.IAM.Users.Entities;
 using Corely.IAM.Users.Models;
 using Corely.IAM.Users.Providers;
@@ -25,11 +25,14 @@ public class AuthenticationServiceEmailVerificationTests
 
     private readonly ServiceFactory _serviceFactory = new();
     private readonly Mock<IEmailVerificationProcessor> _emailVerification = new();
-    private readonly Mock<ITotpAuthProcessor> _totp = new();
+    private readonly Mock<ISecondFactorProvider> _secondFactors = new();
     private readonly Mock<IAuthenticationProvider> _authenticationProvider = new();
 
     public AuthenticationServiceEmailVerificationTests()
     {
+        _secondFactors
+            .Setup(p => p.GetSecondFactorsAsync(It.IsAny<Guid>()))
+            .ReturnsAsync(SecondFactors.None);
         _emailVerification
             .Setup(p =>
                 p.CreateChallengeAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<Guid?>())
@@ -67,7 +70,8 @@ public class AuthenticationServiceEmailVerificationTests
             new Mock<IUserContextSetter>().Object,
             new Mock<IAuthorizationCacheClearer>().Object,
             basicAuth.Object,
-            _totp.Object,
+            _secondFactors.Object,
+            new Mock<IPasskeyProcessor>().Object,
             _serviceFactory.GetRequiredService<IRepo<MfaChallengeEntity>>(),
             policy,
             new Mock<IApiKeyAuthenticationProvider>().Object,
@@ -128,7 +132,9 @@ public class AuthenticationServiceEmailVerificationTests
     public async Task SignInAsync_AsksForTheCodeFirst_ForAnUnconfirmedUserWithTwoFactor()
     {
         var user = await CreateUserAsync();
-        _totp.Setup(t => t.IsTotpEnabledAsync(user.Id)).ReturnsAsync(true);
+        _secondFactors
+            .Setup(t => t.GetSecondFactorsAsync(user.Id))
+            .ReturnsAsync(new SecondFactors(true, false, null));
 
         var result = await Service().SignInAsync(new SignInRequest(user.Username, "pw", DEVICE));
 

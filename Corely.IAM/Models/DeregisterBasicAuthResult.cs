@@ -7,8 +7,8 @@ public enum DeregisterBasicAuthResultCode
     LastAuthMethodError,
     InvalidCurrentPasswordError,
     UserLockedError,
-    TotpRequiredError,
-    InvalidTotpCodeError,
+    SecondFactorRequiredError,
+    InvalidSecondFactorError,
     UnauthorizedError,
 }
 

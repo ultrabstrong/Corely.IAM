@@ -59,11 +59,7 @@ public class FederatedSignInCallbackModel(
         );
 
         if (result.ResultCode == CompleteFederatedSignInResultCode.MfaRequiredChallenge)
-        {
-            TempData["MfaChallengeToken"] = result.SignIn!.MfaChallengeToken;
-            TempData[SignInModel.RETURN_URL_TEMP_DATA_KEY] = returnUrl;
-            return Redirect(AppRoutes.VerifyMfa);
-        }
+            return VerifyMfaModel.RedirectFor(this, result.SignIn!, returnUrl);
 
         if (
             result.ResultCode

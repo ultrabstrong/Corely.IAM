@@ -1,0 +1,299 @@
+@inherits OperationComponentBase
+@inject IJSRuntime JSRuntime
+
+@if (_status is { } status && (status.PasskeysAvailable || status.PasskeyCount > 0))
+{
+    <div class="section-divider mb-4 mt-4">
+        <div class="section-divider-label"><span><i class="bi bi-fingerprint me-2" aria-hidden="true"></i>Passkeys</span></div>
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <div class="mt-2">
+                <Alert Message="@_message" Type="@_messageType" OnDismissed="() => _message = null" />
+            </div>
+        }
+        <p class="text-muted mb-2">
+            A passkey on your phone, computer or security key can be your second factor when you sign in.
+        </p>
+
+        @if (_passkeys.Count > 0)
+        {
+            <table class="table table-striped table-hover table-cards mb-3">
+                <thead class="list-head"><tr><th>Name</th><th>Added</th><th>Last used</th><th class="table-actions">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var passkey in _passkeys)
+                    {
+                        <tr>
+                            <td class="cell-title">
+                                @if (_renamingId == passkey.Id)
+                                {
+                                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                                        <label class="visually-hidden" for="passkey-rename">Passkey name</label>
+                                        <input id="passkey-rename" class="form-control form-control-sm w-auto" maxlength="@Passkey.NAME_MAX_LENGTH" @bind="_renameValue" />
+                                        <button class="btn btn-primary btn-sm" @onclick="() => RenameAsync(passkey.Id)" disabled="@_busy">Save</button>
+                                        <button class="btn btn-outline-secondary btn-sm" @onclick="() => _renamingId = null">Cancel</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-fingerprint me-1"></i>@passkey.Name
+                                }
+                            </td>
+                            <td class="cell-sub"><LocalTime Value="passkey.CreatedUtc" DateOnly="true" /></td>
+                            <td class="cell-sub"><LocalTime Value="passkey.LastUsedUtc" Empty="Never" /></td>
+                            <td class="table-actions cell-actions">
+                                <div class="row-actions">
+                                    <button class="btn btn-sm btn-outline-primary" title="Rename" @onclick="() => StartRename(passkey)" disabled="@_busy"><i class="bi bi-pencil"></i></button>
+                                    <button class="btn btn-sm btn-outline-danger" title="Remove" @onclick="() => AskToRemove(passkey)" disabled="@_busy"><i class="bi bi-trash"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        @if (status.PasskeysAvailable)
+        {
+            <button class="btn btn-outline-primary btn-sm" @onclick="AddClickedAsync" disabled="@_busy">
+                @if (_busy && _adding)
+                {
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                    <span>Waiting for your passkey…</span>
+                }
+                else
+                {
+                    <span><i class="bi bi-plus-lg me-1"></i>Add a Passkey</span>
+                }
+            </button>
+        }
+        else
+        {
+            <p class="text-muted mb-0">New passkeys cannot be added on this site right now. Your existing ones still work.</p>
+        }
+
+        @if (status.SecondFactors.HasBoth)
+        {
+            <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+                <label class="form-label mb-0" for="preferred-second-factor">Ask for this first when I sign in</label>
+                <select id="preferred-second-factor" class="form-select form-select-sm w-auto" value="@status.SecondFactors.First" @onchange="ChangePreferredAsync" disabled="@_busy">
+                    <option value="@SecondFactor.Passkey">Passkey</option>
+                    <option value="@SecondFactor.Totp">Authenticator app</option>
+                </select>
+            </div>
+        }
+    </div>
+}
+
+<SecondFactorModal @ref="_proofModal" />
+
+@code {
+    [Parameter]
+    public int Revision { get; set; }
+
+    [Parameter]
+    public EventCallback OnStatusChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<string[]> OnRecoveryCodesIssued { get; set; }
+
+    private SecondFactorModal _proofModal = null!;
+    private SecondFactorStatusResult? _status;
+    private List<Passkey> _passkeys = [];
+    private int? _loadedRevision;
+    private Guid? _renamingId;
+    private string? _renameValue;
+    private IJSObjectReference? _module;
+    private bool _busy;
+    private bool _adding;
+    private string? _message;
+    private AlertType _messageType;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedRevision == Revision)
+            return;
+
+        _loadedRevision = Revision;
+        await InOperationAsync(LoadAsync);
+    }
+
+    private async Task LoadAsync(IServiceProvider services)
+    {
+        _status = await services.GetRequiredService<IMfaService>().GetSecondFactorStatusAsync();
+        var list = await services.GetRequiredService<IRetrievalService>().ListPasskeysAsync();
+        _passkeys = list?.Item ?? [];
+    }
+
+    private async Task AddClickedAsync()
+    {
+        _renamingId = null;
+        if (_status?.SecondFactors.Any == true)
+        {
+            _proofModal.Show(
+                "Add a passkey",
+                null,
+                "Continue",
+                AddAsync);
+            return;
+        }
+
+        await AddAsync(null, null);
+    }
+
+    private async Task<string?> AddAsync(string? code, PasskeyAssertion? proof)
+    {
+        string? proofError = null;
+        _adding = true;
+        await RunAsync(async services =>
+        {
+            var registration = services.GetRequiredService<IRegistrationService>();
+            var start = await registration.StartPasskeyRegistrationAsync(
+                new StartPasskeyRegistrationRequest(code, proof));
+            if (start.ResultCode is StartPasskeyRegistrationResultCode.SecondFactorRequiredError
+                or StartPasskeyRegistrationResultCode.InvalidSecondFactorError)
+            {
+                proofError = start.Message;
+                return;
+            }
+            if (start.ResultCode != StartPasskeyRegistrationResultCode.Success)
+            {
+                SetMessage(false, start.Message);
+                return;
+            }
+
+            PasskeyAttestation attestation;
+            try
+            {
+                _module ??= await JSRuntime.InvokeAsync<IJSObjectReference>("import", SecondFactorInput.PASSKEY_SCRIPT);
+                attestation = await _module.InvokeAsync<PasskeyAttestation>("create", start.OptionsJson);
+            }
+            catch (JSException)
+            {
+                SetMessage(false, "The passkey was not created. Try again.");
+                return;
+            }
+
+            var result = await registration.RegisterPasskeyAsync(new RegisterPasskeyRequest(attestation));
+            if (result.ResultCode != RegisterPasskeyResultCode.Success)
+            {
+                SetMessage(false, result.Message);
+                return;
+            }
+
+            var issued = result.RecoveryCodes ?? [];
+            SetMessage(true, "Passkey added. Rename it from its row.");
+            if (issued.Length > 0)
+                await OnRecoveryCodesIssued.InvokeAsync(issued);
+            await ChangedAsync(services);
+        });
+        _adding = false;
+        return proofError;
+    }
+
+    private void StartRename(Passkey passkey)
+    {
+        _renamingId = passkey.Id;
+        _renameValue = passkey.Name;
+    }
+
+    private async Task RenameAsync(Guid passkeyId) =>
+        await RunAsync(async services =>
+        {
+            var result = await services.GetRequiredService<IModificationService>().ModifyPasskeyAsync(
+                new UpdatePasskeyRequest(passkeyId, _renameValue ?? string.Empty));
+            if (result.ResultCode != ModifyResultCode.Success)
+            {
+                SetMessage(false, result.Message);
+                return;
+            }
+
+            _renamingId = null;
+            await LoadAsync(services);
+        });
+
+    private void AskToRemove(Passkey passkey)
+    {
+        _renamingId = null;
+        _proofModal.Show(
+            "Remove passkey",
+            $"Remove the passkey \"{passkey.Name}\"? You can no longer sign in with it.",
+            "Remove",
+            (code, assertion) => RemoveAsync(passkey.Id, code, assertion));
+    }
+
+    private async Task<string?> RemoveAsync(Guid passkeyId, string? code, PasskeyAssertion? assertion)
+    {
+        string? proofError = null;
+        await RunAsync(async services =>
+        {
+            var result = await services.GetRequiredService<IDeregistrationService>().DeregisterPasskeyAsync(
+                new DeregisterPasskeyRequest(passkeyId, code, assertion));
+            if (result.ResultCode is DeregisterPasskeyResultCode.SecondFactorRequiredError
+                or DeregisterPasskeyResultCode.InvalidSecondFactorError)
+            {
+                proofError = result.Message;
+                return;
+            }
+            if (result.ResultCode != DeregisterPasskeyResultCode.Success)
+            {
+                SetMessage(false, result.Message);
+                return;
+            }
+
+            SetMessage(true, "Passkey removed.");
+            await ChangedAsync(services);
+        });
+        return proofError;
+    }
+
+    private async Task ChangePreferredAsync(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<SecondFactor>(e.Value?.ToString(), out var preferred))
+            return;
+
+        await RunAsync(async services =>
+        {
+            var result = await services.GetRequiredService<IMfaService>().ModifyPreferredSecondFactorAsync(
+                new UpdatePreferredSecondFactorRequest(preferred));
+            if (result.ResultCode != ModifyResultCode.Success)
+                SetMessage(false, result.Message);
+            await LoadAsync(services);
+        });
+    }
+
+    private async Task ChangedAsync(IServiceProvider services)
+    {
+        await LoadAsync(services);
+        await OnStatusChanged.InvokeAsync();
+    }
+
+    private async Task RunAsync(Func<IServiceProvider, Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await InOperationAsync(action); }
+        catch { SetMessage(false, "An unexpected error occurred."); }
+        finally { _busy = false; StateHasChanged(); }
+    }
+
+    private void SetMessage(bool success, string text)
+    {
+        _message = text;
+        _messageType = success ? AlertType.Success : AlertType.Danger;
+    }
+
+    protected override async ValueTask DisposeAsyncCore()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+        await base.DisposeAsyncCore();
+    }
+}

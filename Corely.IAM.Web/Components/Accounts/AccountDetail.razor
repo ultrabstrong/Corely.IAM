@@ -21,7 +21,7 @@ else
 
         <div class="section-divider mb-4">
             <div class="section-divider-label">
-                Details
+                <span><i class="bi bi-building me-2" aria-hidden="true"></i>Details</span>
                 @if (!_isEditing)
                 {
                     <div class="d-flex gap-2">
@@ -59,7 +59,7 @@ else
 
         <div class="section-divider mb-4">
             <div class="section-divider-label">
-                Invitations
+                <span><i class="bi bi-envelope-open me-2" aria-hidden="true"></i>Invitations</span>
                 <PermissionView Action="AuthAction.Update" Resource="@Account.RESOURCE_TYPE" ResourceIds="new[] { Id }">
                     <button class="btn btn-primary btn-sm" @onclick="ShowCreateInvitation" disabled="@_loading">Create Invitation</button>
                 </PermissionView>
@@ -159,7 +159,7 @@ else
 
         <div class="section-divider mb-4">
             <div class="section-divider-label">
-                Users
+                <span><i class="bi bi-people me-2" aria-hidden="true"></i>Users</span>
             </div>
             <table class="table table-striped table-hover table-cards mb-0">
                 <thead class="list-head"><tr><th>Name</th><th class="table-actions">Actions</th></tr></thead>
@@ -281,7 +281,7 @@ else
     private bool _canProveIdentity = true;
     private IReadOnlyList<IdentityProviderOption>? _proofProviders;
 
-    private Func<KeyType, string?, string?, Task<RevealAccountKeyResult>>? RevealKeyHandler =>
+    private Func<KeyType, string?, string?, PasskeyAssertion?, Task<RevealAccountKeyResult>>? RevealKeyHandler =>
         _canRevealKeys ? RevealKeyAsync : null;
 
     protected override async Task LoadCoreAsync(IServiceProvider services)
@@ -554,9 +554,9 @@ else
     // An operation that cannot sign in is already leaving the page; the key panel shows this until it does.
     private const string SESSION_ENDED = "Your session has ended. Sign in again.";
 
-    private async Task<RevealAccountKeyResult> RevealKeyAsync(KeyType keyType, string? currentPassword, string? totpCode) =>
+    private async Task<RevealAccountKeyResult> RevealKeyAsync(KeyType keyType, string? currentPassword, string? secondFactorCode, PasskeyAssertion? passkey) =>
         await InOperationAsync(services =>
-            services.GetRequiredService<IRetrievalService>().RevealAccountKeyAsync(new RevealAccountKeyRequest(CurrentAccountId, keyType, currentPassword, totpCode))
+            services.GetRequiredService<IRetrievalService>().RevealAccountKeyAsync(new RevealAccountKeyRequest(CurrentAccountId, keyType, currentPassword, secondFactorCode, passkey))
         ) ?? new RevealAccountKeyResult(RevealAccountKeyResultCode.UnauthorizedError, SESSION_ENDED);
 
     private async Task LoadRevealProofAsync(IServiceProvider services)
@@ -581,14 +581,14 @@ else
         return result;
     }
 
-    private Task<CompromiseAccountKeyResult> RotateCompromisedKeyAsync(KeyType keyType, string? currentPassword, string? totpCode) =>
+    private Task<CompromiseAccountKeyResult> RotateCompromisedKeyAsync(KeyType keyType, string? currentPassword, string? secondFactorCode, PasskeyAssertion? passkey) =>
         CompromiseKeyAsync(services => services.GetRequiredService<IModificationService>().RotateCompromisedAccountKeyAsync(
-            new RotateCompromisedAccountKeyRequest(Id, keyType, new AccountKeyProof(currentPassword, totpCode))
+            new RotateCompromisedAccountKeyRequest(Id, keyType, new AccountKeyProof(currentPassword, secondFactorCode, passkey))
         ));
 
-    private Task<CompromiseAccountKeyResult> MarkKeyCompromisedAsync(KeyType keyType, int version, string? currentPassword, string? totpCode) =>
+    private Task<CompromiseAccountKeyResult> MarkKeyCompromisedAsync(KeyType keyType, int version, string? currentPassword, string? secondFactorCode, PasskeyAssertion? passkey) =>
         CompromiseKeyAsync(services => services.GetRequiredService<IModificationService>().MarkAccountKeyCompromisedAsync(
-            new MarkAccountKeyCompromisedRequest(Id, keyType, version, new AccountKeyProof(currentPassword, totpCode))
+            new MarkAccountKeyCompromisedRequest(Id, keyType, version, new AccountKeyProof(currentPassword, secondFactorCode, passkey))
         ));
 
     private async Task<CompromiseAccountKeyResult> CompromiseKeyAsync(Func<IServiceProvider, Task<CompromiseAccountKeyResult>> compromise)

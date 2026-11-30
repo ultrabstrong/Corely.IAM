@@ -1,4 +1,5 @@
 using Corely.Common.Extensions;
+using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Services;
 using Corely.IAM.TotpAuths.Models;
 
@@ -8,6 +9,9 @@ internal partial class Totp : CommandBase
 {
     internal class Enable : CommandBase
     {
+        [Argument("A recovery code, when the user already has a passkey", false)]
+        private string? SecondFactorCode { get; init; }
+
         private readonly IMfaService _mfaService;
         private readonly IAuthenticationService _authenticationService;
 
@@ -25,7 +29,7 @@ internal partial class Totp : CommandBase
             if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
                 return;
 
-            var result = await _mfaService.EnableTotpAsync();
+            var result = await _mfaService.EnableTotpAsync(new EnableTotpRequest(SecondFactorCode));
 
             if (result.ResultCode == EnableTotpResultCode.Success)
             {
@@ -33,7 +37,7 @@ internal partial class Totp : CommandBase
                 Info($"Secret: {result.Secret}");
                 Info($"Setup URI: {result.SetupUri}");
                 Info("Recovery codes:");
-                foreach (var code in result.RecoveryCodes!)
+                foreach (var code in result.RecoveryCodes ?? [])
                 {
                     Info($"  {code}");
                 }

@@ -19,7 +19,7 @@ internal sealed record ConfiguredSecurityPolicy(
         nameof(SecurityOptions.AuthSessionIdleTimeoutSeconds),
         nameof(SecurityOptions.RefreshReuseGraceSeconds),
         nameof(SecurityOptions.MfaChallengeTimeoutSeconds),
-        nameof(SecurityOptions.TotpRecoveryCodeCount),
+        nameof(SecurityOptions.RecoveryCodeCount),
         nameof(SecurityOptions.ApiKeysEnabled),
         nameof(SecurityOptions.PlatformAccountApiKeysEnabled),
         nameof(SecurityOptions.ApiKeyMaxLifetimeDays),
@@ -27,6 +27,8 @@ internal sealed record ConfiguredSecurityPolicy(
         nameof(SecurityOptions.RequireVerifiedEmail),
         nameof(SecurityOptions.EmailVerificationTtlSeconds),
         nameof(SecurityOptions.EmailVerificationResendSeconds),
+        nameof(SecurityOptions.PasskeyRelyingPartyId),
+        nameof(SecurityOptions.PasskeyRelyingPartyName),
     ];
 
     public static ConfiguredSecurityPolicy From(IConfiguration configuration)

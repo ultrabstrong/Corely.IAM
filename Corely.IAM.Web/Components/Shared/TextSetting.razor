@@ -1,0 +1,45 @@
+<span class="prop-label">@Label</span>
+<div class="setting-value">
+    @if (Editing)
+    {
+        <input type="text" class="form-control form-control-sm" maxlength="@MaxLength" value="@Value" placeholder="@Placeholder" aria-label="@Label" @onchange="OnChangedAsync" />
+    }
+    else
+    {
+        <span>@(string.IsNullOrWhiteSpace(Value) ? Empty : Value)</span>
+    }
+    <span class="setting-range">Up to @MaxLength characters</span>
+</div>
+@if (!string.IsNullOrWhiteSpace(Hint))
+{
+    <div class="setting-hint">@Hint</div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = null!;
+
+    [Parameter]
+    public string Value { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter]
+    public bool Editing { get; set; }
+
+    [Parameter]
+    public int MaxLength { get; set; }
+
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    [Parameter]
+    public string Empty { get; set; } = "Not set";
+
+    [Parameter]
+    public string? Hint { get; set; }
+
+    private Task OnChangedAsync(ChangeEventArgs e) =>
+        ValueChanged.InvokeAsync(e.Value?.ToString()?.Trim() ?? string.Empty);
+}

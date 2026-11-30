@@ -40,7 +40,7 @@ graph LR
 - **System context**: headless processes (Azure Functions, background services) can call APIs without user authentication
 - **Platform account**: an optional, bootstrapped account whose members' permissions apply in every account ([docs](Corely.IAM/Docs/platform.md))
 - **Password recovery**: email-based recovery tokens for unauthenticated password reset
-- **Multi-factor authentication**: TOTP (authenticator apps) with recovery codes
+- **Multi-factor authentication**: authenticator apps (TOTP) and passkeys (WebAuthn), with recovery codes that stand in for either
 - **Federated sign-in**: sign in with Google, Microsoft, GitHub, Facebook or Amazon
 - **Invitation system**: token-based onboarding with expiry and revocation
 - **Per-entity encryption**: account and user-scoped key pairs, stored encrypted

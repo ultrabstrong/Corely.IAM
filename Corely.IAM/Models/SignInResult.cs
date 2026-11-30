@@ -27,7 +27,8 @@ public record SignInResult(
     string? MfaChallengeToken = null,
     string? RefreshToken = null,
     DateTime? RefreshExpiresUtc = null,
-    string? EmailVerificationChallengeToken = null
+    string? EmailVerificationChallengeToken = null,
+    SecondFactors? SecondFactors = null
 )
 {
     internal static SignInResult Failed(SignInResultCode resultCode, string message) =>

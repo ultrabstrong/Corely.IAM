@@ -9,13 +9,15 @@ using Corely.IAM.EmailVerifications.Processors;
 using Corely.IAM.EmailVerifications.Providers;
 using Corely.IAM.MfaChallenges.Entities;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Enums;
+using Corely.IAM.Passkeys.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Security.Models;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.Services;
-using Corely.IAM.TotpAuths.Models;
-using Corely.IAM.TotpAuths.Processors;
 using Corely.IAM.Users.Entities;
+using Corely.IAM.Users.Enums;
 using Corely.IAM.Users.Models;
 using Corely.IAM.Users.Providers;
 using Microsoft.Extensions.Logging;
@@ -28,6 +30,7 @@ public class AuthenticationServiceTests
     private const int MAX_LOGIN_ATTEMPTS = 5;
     private const int LOCKOUT_COOLDOWN_SECONDS = 900;
     private const string TEST_DEVICE_ID = "test-device";
+    private static readonly SecondFactors _totpOnly = new(true, false, null);
 
     private readonly ServiceFactory _serviceFactory = new();
     private readonly Fixture _fixture = new();
@@ -36,7 +39,8 @@ public class AuthenticationServiceTests
     private readonly Mock<IUserContextSetter> _userContextSetterMock;
     private readonly Mock<IAuthorizationCacheClearer> _authorizationCacheClearerMock;
     private readonly Mock<IBasicAuthProcessor> _basicAuthProcessorMock;
-    private readonly Mock<ITotpAuthProcessor> _totpAuthProcessorMock;
+    private readonly Mock<ISecondFactorProvider> _secondFactorProviderMock = new();
+    private readonly Mock<IPasskeyProcessor> _passkeyProcessorMock = new();
     private readonly Mock<TimeProvider> _timeProviderMock;
     private readonly Mock<IApiKeyAuthenticationProvider> _apiKeyAuthenticationProviderMock = new();
     private readonly Mock<ISessionTokenProvider> _sessionTokenProviderMock = new();
@@ -56,7 +60,9 @@ public class AuthenticationServiceTests
         _userContextSetterMock = GetMockUserContextSetter();
         _authorizationCacheClearerMock = new Mock<IAuthorizationCacheClearer>();
         _basicAuthProcessorMock = GetMockBasicAuthProcessor();
-        _totpAuthProcessorMock = new Mock<ITotpAuthProcessor>();
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(It.IsAny<Guid>()))
+            .ReturnsAsync(SecondFactors.None);
         _timeProviderMock = new Mock<TimeProvider>();
         _timeProviderMock.Setup(t => t.GetUtcNow()).Returns(DateTimeOffset.UtcNow);
         _sessionTokenProviderMock
@@ -71,7 +77,8 @@ public class AuthenticationServiceTests
             _userContextSetterMock.Object,
             _authorizationCacheClearerMock.Object,
             _basicAuthProcessorMock.Object,
-            _totpAuthProcessorMock.Object,
+            _secondFactorProviderMock.Object,
+            _passkeyProcessorMock.Object,
             _serviceFactory.GetRequiredService<IRepo<MfaChallengeEntity>>(),
             FixedSecurityPolicyProvider.From(
                 new SecurityOptions()
@@ -767,7 +774,9 @@ public class AuthenticationServiceTests
     public async Task SignIn_ReturnsMfaRequiredChallenge_WhenTotpIsEnabled()
     {
         var userEntity = await CreateTestUserAsync();
-        _totpAuthProcessorMock.Setup(m => m.IsTotpEnabledAsync(userEntity.Id)).ReturnsAsync(true);
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(_totpOnly);
 
         var request = new SignInRequest(
             userEntity.Username,
@@ -786,7 +795,9 @@ public class AuthenticationServiceTests
     public async Task SignInVerifiedUser_ReturnsSuccess_WhenNoMfa()
     {
         var userEntity = await CreateTestUserAsync();
-        _totpAuthProcessorMock.Setup(m => m.IsTotpEnabledAsync(userEntity.Id)).ReturnsAsync(false);
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(SecondFactors.None);
 
         var result = await _authenticationService.SignInVerifiedUserAsync(
             userEntity.Id,
@@ -802,7 +813,9 @@ public class AuthenticationServiceTests
     public async Task SignInVerifiedUser_ReturnsMfaRequiredChallenge_WhenTotpIsEnabled()
     {
         var userEntity = await CreateTestUserAsync();
-        _totpAuthProcessorMock.Setup(m => m.IsTotpEnabledAsync(userEntity.Id)).ReturnsAsync(true);
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(_totpOnly);
 
         var result = await _authenticationService.SignInVerifiedUserAsync(
             userEntity.Id,
@@ -832,7 +845,9 @@ public class AuthenticationServiceTests
     public async Task VerifyMfa_ReturnsSuccess_WhenTotpCodeIsValid()
     {
         var userEntity = await CreateTestUserAsync();
-        _totpAuthProcessorMock.Setup(m => m.IsTotpEnabledAsync(userEntity.Id)).ReturnsAsync(true);
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(_totpOnly);
 
         var signInRequest = new SignInRequest(
             userEntity.Username,
@@ -843,20 +858,9 @@ public class AuthenticationServiceTests
         Assert.Equal(SignInResultCode.MfaRequiredChallenge, signInResult.ResultCode);
         var challengeToken = signInResult.MfaChallengeToken!;
 
-        _totpAuthProcessorMock
-            .Setup(m =>
-                m.VerifyTotpOrRecoveryCodeAsync(
-                    It.Is<VerifyTotpOrRecoveryCodeRequest>(r =>
-                        r.UserId == userEntity.Id && r.Code == "123456"
-                    )
-                )
-            )
-            .ReturnsAsync(
-                new VerifyTotpOrRecoveryCodeResult(
-                    VerifyTotpOrRecoveryCodeResultCode.TotpCodeValid,
-                    string.Empty
-                )
-            );
+        _secondFactorProviderMock
+            .Setup(m => m.VerifyCodeAsync(userEntity.Id, "123456"))
+            .ReturnsAsync(true);
 
         var verifyRequest = new VerifyMfaRequest(challengeToken, "123456");
         var result = await _authenticationService.VerifyMfaAsync(verifyRequest);
@@ -869,7 +873,9 @@ public class AuthenticationServiceTests
     public async Task VerifyMfa_ReturnsSuccess_WhenRecoveryCodeIsValid()
     {
         var userEntity = await CreateTestUserAsync();
-        _totpAuthProcessorMock.Setup(m => m.IsTotpEnabledAsync(userEntity.Id)).ReturnsAsync(true);
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(_totpOnly);
 
         var signInRequest = new SignInRequest(
             userEntity.Username,
@@ -879,20 +885,9 @@ public class AuthenticationServiceTests
         var signInResult = await _authenticationService.SignInAsync(signInRequest);
         var challengeToken = signInResult.MfaChallengeToken!;
 
-        _totpAuthProcessorMock
-            .Setup(m =>
-                m.VerifyTotpOrRecoveryCodeAsync(
-                    It.Is<VerifyTotpOrRecoveryCodeRequest>(r =>
-                        r.UserId == userEntity.Id && r.Code == "ABCD-1234"
-                    )
-                )
-            )
-            .ReturnsAsync(
-                new VerifyTotpOrRecoveryCodeResult(
-                    VerifyTotpOrRecoveryCodeResultCode.RecoveryCodeValid,
-                    string.Empty
-                )
-            );
+        _secondFactorProviderMock
+            .Setup(m => m.VerifyCodeAsync(userEntity.Id, "ABCD-1234"))
+            .ReturnsAsync(true);
 
         var verifyRequest = new VerifyMfaRequest(challengeToken, "ABCD-1234");
         var result = await _authenticationService.VerifyMfaAsync(verifyRequest);
@@ -905,7 +900,9 @@ public class AuthenticationServiceTests
     public async Task VerifyMfa_ReturnsInvalidMfaCodeError_WhenCodeIsInvalid()
     {
         var userEntity = await CreateTestUserAsync();
-        _totpAuthProcessorMock.Setup(m => m.IsTotpEnabledAsync(userEntity.Id)).ReturnsAsync(true);
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(_totpOnly);
 
         var signInRequest = new SignInRequest(
             userEntity.Username,
@@ -915,16 +912,9 @@ public class AuthenticationServiceTests
         var signInResult = await _authenticationService.SignInAsync(signInRequest);
         var challengeToken = signInResult.MfaChallengeToken!;
 
-        _totpAuthProcessorMock
-            .Setup(m =>
-                m.VerifyTotpOrRecoveryCodeAsync(It.IsAny<VerifyTotpOrRecoveryCodeRequest>())
-            )
-            .ReturnsAsync(
-                new VerifyTotpOrRecoveryCodeResult(
-                    VerifyTotpOrRecoveryCodeResultCode.InvalidCodeError,
-                    "Invalid TOTP or recovery code"
-                )
-            );
+        _secondFactorProviderMock
+            .Setup(m => m.VerifyCodeAsync(It.IsAny<Guid>(), It.IsAny<string>()))
+            .ReturnsAsync(false);
 
         var verifyRequest = new VerifyMfaRequest(challengeToken, "000000");
         var result = await _authenticationService.VerifyMfaAsync(verifyRequest);
@@ -940,7 +930,9 @@ public class AuthenticationServiceTests
         _timeProviderMock.Setup(t => t.GetUtcNow()).Returns(now);
 
         var userEntity = await CreateTestUserAsync();
-        _totpAuthProcessorMock.Setup(m => m.IsTotpEnabledAsync(userEntity.Id)).ReturnsAsync(true);
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(_totpOnly);
 
         var signInRequest = new SignInRequest(
             userEntity.Username,
@@ -974,17 +966,12 @@ public class AuthenticationServiceTests
     public async Task VerifyMfa_ReturnsMfaChallengeExpiredError_WhenChallengeAlreadyCompleted()
     {
         var userEntity = await CreateTestUserAsync();
-        _totpAuthProcessorMock.Setup(m => m.IsTotpEnabledAsync(userEntity.Id)).ReturnsAsync(true);
-        _totpAuthProcessorMock
-            .Setup(m =>
-                m.VerifyTotpOrRecoveryCodeAsync(It.IsAny<VerifyTotpOrRecoveryCodeRequest>())
-            )
-            .ReturnsAsync(
-                new VerifyTotpOrRecoveryCodeResult(
-                    VerifyTotpOrRecoveryCodeResultCode.TotpCodeValid,
-                    string.Empty
-                )
-            );
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(_totpOnly);
+        _secondFactorProviderMock
+            .Setup(m => m.VerifyCodeAsync(It.IsAny<Guid>(), It.IsAny<string>()))
+            .ReturnsAsync(true);
 
         var signInRequest = new SignInRequest(
             userEntity.Username,
@@ -1001,6 +988,150 @@ public class AuthenticationServiceTests
 
         Assert.Equal(SignInResultCode.MfaChallengeExpiredError, result.ResultCode);
         Assert.Null(result.AuthToken);
+    }
+
+    [Fact]
+    public async Task SignIn_CarriesTheUsersSecondFactors_OnTheChallenge()
+    {
+        var userEntity = await CreateTestUserAsync();
+        var factors = new SecondFactors(true, true, SecondFactor.Totp);
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(factors);
+
+        var result = await _authenticationService.SignInAsync(
+            new SignInRequest(userEntity.Username, _fixture.Create<string>(), TEST_DEVICE_ID)
+        );
+
+        Assert.Equal(SignInResultCode.MfaRequiredChallenge, result.ResultCode);
+        Assert.Equal(factors, result.SecondFactors);
+    }
+
+    [Fact]
+    public async Task SignIn_ReturnsMfaRequiredChallenge_WhenOnlyAPasskeyIsRegistered()
+    {
+        var userEntity = await CreateTestUserAsync();
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(new SecondFactors(false, true, null));
+
+        var result = await _authenticationService.SignInAsync(
+            new SignInRequest(userEntity.Username, _fixture.Create<string>(), TEST_DEVICE_ID)
+        );
+
+        Assert.Equal(SignInResultCode.MfaRequiredChallenge, result.ResultCode);
+        Assert.Null(result.AuthToken);
+    }
+
+    [Fact]
+    public async Task VerifyMfa_ChecksThePasskeyAgainstTheChallenge_AndSignsIn()
+    {
+        var userEntity = await CreateTestUserAsync();
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(new SecondFactors(false, true, null));
+        var signInResult = await _authenticationService.SignInAsync(
+            new SignInRequest(userEntity.Username, _fixture.Create<string>(), TEST_DEVICE_ID)
+        );
+        var challenge = await _serviceFactory
+            .GetRequiredService<IRepo<MfaChallengeEntity>>()
+            .GetAsync(c => c.ChallengeToken == signInResult.MfaChallengeToken);
+        var assertion = new PasskeyAssertion("id", "data", "client", "signature", null);
+        _secondFactorProviderMock
+            .Setup(m =>
+                m.VerifyPasskeyAsync(
+                    userEntity.Id,
+                    assertion,
+                    PasskeyChallengePurpose.SignIn,
+                    challenge!.Id
+                )
+            )
+            .ReturnsAsync(true);
+
+        var result = await _authenticationService.VerifyMfaAsync(
+            new VerifyMfaRequest(signInResult.MfaChallengeToken!, null, assertion)
+        );
+
+        Assert.Equal(SignInResultCode.Success, result.ResultCode);
+        _secondFactorProviderMock.Verify(
+            m => m.VerifyCodeAsync(It.IsAny<Guid>(), It.IsAny<string>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task VerifyMfa_CountsAFailedPasskey_AsAFailedAttempt()
+    {
+        var userEntity = await CreateTestUserAsync();
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(new SecondFactors(false, true, null));
+        var signInResult = await _authenticationService.SignInAsync(
+            new SignInRequest(userEntity.Username, _fixture.Create<string>(), TEST_DEVICE_ID)
+        );
+
+        var result = await _authenticationService.VerifyMfaAsync(
+            new VerifyMfaRequest(
+                signInResult.MfaChallengeToken!,
+                null,
+                new PasskeyAssertion("id", "data", "client", "signature", null)
+            )
+        );
+
+        Assert.Equal(SignInResultCode.InvalidMfaCodeError, result.ResultCode);
+        var challenge = await _serviceFactory
+            .GetRequiredService<IRepo<MfaChallengeEntity>>()
+            .GetAsync(c => c.ChallengeToken == signInResult.MfaChallengeToken);
+        Assert.Equal(1, challenge!.FailedAttempts);
+    }
+
+    [Fact]
+    public async Task StartPasskeyMfa_StartsASignInChallengeTiedToTheMfaChallenge()
+    {
+        var userEntity = await CreateTestUserAsync();
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(userEntity.Id))
+            .ReturnsAsync(new SecondFactors(false, true, null));
+        var signInResult = await _authenticationService.SignInAsync(
+            new SignInRequest(userEntity.Username, _fixture.Create<string>(), TEST_DEVICE_ID)
+        );
+        var challenge = await _serviceFactory
+            .GetRequiredService<IRepo<MfaChallengeEntity>>()
+            .GetAsync(c => c.ChallengeToken == signInResult.MfaChallengeToken);
+        var started = new StartPasskeyVerificationResult(
+            StartPasskeyVerificationResultCode.Success,
+            string.Empty,
+            "{}"
+        );
+        _passkeyProcessorMock
+            .Setup(m =>
+                m.StartPasskeyVerificationAsync(
+                    userEntity.Id,
+                    PasskeyChallengePurpose.SignIn,
+                    challenge!.Id
+                )
+            )
+            .ReturnsAsync(started);
+
+        var result = await _authenticationService.StartPasskeyMfaAsync(
+            new StartPasskeyMfaRequest(signInResult.MfaChallengeToken!)
+        );
+
+        Assert.Equal(started, result);
+    }
+
+    [Fact]
+    public async Task StartPasskeyMfa_RefusesAnUnknownChallenge()
+    {
+        var result = await _authenticationService.StartPasskeyMfaAsync(
+            new StartPasskeyMfaRequest("nonexistent-token")
+        );
+
+        Assert.Equal(
+            StartPasskeyVerificationResultCode.MfaChallengeExpiredError,
+            result.ResultCode
+        );
+        _passkeyProcessorMock.VerifyNoOtherCalls();
     }
 
     [Fact]

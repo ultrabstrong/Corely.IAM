@@ -19,7 +19,7 @@ public class TotpAuthProcessorTelemetryDecoratorTests
     }
 
     [Fact]
-    public async Task EnableTotpAsync_DelegatesToInnerAndLogsResult()
+    public async Task EnableTotpAsync_DelegatesToInner_WithoutLoggingTheSecret()
     {
         var userId = Guid.CreateVersion7();
         var expected = new EnableTotpResult(
@@ -36,7 +36,7 @@ public class TotpAuthProcessorTelemetryDecoratorTests
         var result = await _decorator.EnableTotpAsync(userId, "issuer", "label");
 
         Assert.Equal(expected, result);
-        VerifyLoggedWithResult();
+        VerifyLoggedWithResult(Times.Never());
     }
 
     [Fact]
@@ -66,52 +66,14 @@ public class TotpAuthProcessorTelemetryDecoratorTests
     }
 
     [Fact]
-    public async Task GetTotpStatusAsync_DelegatesToInnerAndLogsResult()
+    public async Task VerifyTotpCodeAsync_DelegatesToInnerAndLogsResult()
     {
         var userId = Guid.CreateVersion7();
-        var expected = new TotpStatusResult(TotpStatusResultCode.Success, string.Empty, true, 10);
-        _mockInnerProcessor.Setup(x => x.GetTotpStatusAsync(userId)).ReturnsAsync(expected);
+        _mockInnerProcessor.Setup(x => x.VerifyTotpCodeAsync(userId, "123456")).ReturnsAsync(true);
 
-        var result = await _decorator.GetTotpStatusAsync(userId);
+        var result = await _decorator.VerifyTotpCodeAsync(userId, "123456");
 
-        Assert.Equal(expected, result);
-        VerifyLoggedWithResult();
-    }
-
-    [Fact]
-    public async Task RegenerateTotpRecoveryCodesAsync_DelegatesToInnerAndLogsResult()
-    {
-        var userId = Guid.CreateVersion7();
-        var expected = new RegenerateTotpRecoveryCodesResult(
-            RegenerateTotpRecoveryCodesResultCode.Success,
-            string.Empty,
-            ["ABCD-EFGH"]
-        );
-        _mockInnerProcessor
-            .Setup(x => x.RegenerateTotpRecoveryCodesAsync(userId))
-            .ReturnsAsync(expected);
-
-        var result = await _decorator.RegenerateTotpRecoveryCodesAsync(userId);
-
-        Assert.Equal(expected, result);
-        VerifyLoggedWithResult();
-    }
-
-    [Fact]
-    public async Task VerifyTotpOrRecoveryCodeAsync_DelegatesToInnerAndLogsResult()
-    {
-        var request = new VerifyTotpOrRecoveryCodeRequest(Guid.CreateVersion7(), "123456");
-        var expected = new VerifyTotpOrRecoveryCodeResult(
-            VerifyTotpOrRecoveryCodeResultCode.TotpCodeValid,
-            string.Empty
-        );
-        _mockInnerProcessor
-            .Setup(x => x.VerifyTotpOrRecoveryCodeAsync(request))
-            .ReturnsAsync(expected);
-
-        var result = await _decorator.VerifyTotpOrRecoveryCodeAsync(request);
-
-        Assert.Equal(expected, result);
+        Assert.True(result);
         VerifyLoggedWithResult();
     }
 
@@ -139,7 +101,7 @@ public class TotpAuthProcessorTelemetryDecoratorTests
             new TotpAuthProcessorTelemetryDecorator(_mockInnerProcessor.Object, null!)
         );
 
-    private void VerifyLoggedWithResult() =>
+    private void VerifyLoggedWithResult(Times? times = null) =>
         _mockLogger.Verify(
             x =>
                 x.Log(
@@ -149,6 +111,6 @@ public class TotpAuthProcessorTelemetryDecoratorTests
                     It.IsAny<Exception>(),
                     It.IsAny<Func<It.IsAnyType, Exception?, string>>()
                 ),
-            Times.Once
+            times ?? Times.Once()
         );
 }

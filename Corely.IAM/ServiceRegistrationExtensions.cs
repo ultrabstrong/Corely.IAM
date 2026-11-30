@@ -15,6 +15,8 @@ using Corely.IAM.IdentityProviders.Models;
 using Corely.IAM.IdentityProviders.Providers;
 using Corely.IAM.IdentityProviders.Types;
 using Corely.IAM.Invitations.Processors;
+using Corely.IAM.Passkeys.Processors;
+using Corely.IAM.Passkeys.Providers;
 using Corely.IAM.PasswordRecoveries.Entities;
 using Corely.IAM.PasswordRecoveries.Processors;
 using Corely.IAM.Permissions;
@@ -23,6 +25,7 @@ using Corely.IAM.Permissions.Providers;
 using Corely.IAM.Platform;
 using Corely.IAM.Platform.Models;
 using Corely.IAM.Platform.Providers;
+using Corely.IAM.RecoveryCodes.Processors;
 using Corely.IAM.Roles.Processors;
 using Corely.IAM.Security.Models;
 using Corely.IAM.Security.Processors;
@@ -375,6 +378,22 @@ public static class ServiceRegistrationExtensions
                 TotpAuthProcessorAuthorizationDecorator
             >();
             serviceCollection.Decorate<ITotpAuthProcessor, TotpAuthProcessorTelemetryDecorator>();
+
+            serviceCollection.AddScoped<IRecoveryCodeProcessor, RecoveryCodeProcessor>();
+            serviceCollection.Decorate<
+                IRecoveryCodeProcessor,
+                RecoveryCodeProcessorAuthorizationDecorator
+            >();
+            serviceCollection.Decorate<
+                IRecoveryCodeProcessor,
+                RecoveryCodeProcessorTelemetryDecorator
+            >();
+
+            serviceCollection.AddSingleton<IWebAuthnProvider, WebAuthnProvider>();
+            serviceCollection.AddScoped<IPasskeyProcessor, PasskeyProcessor>();
+            serviceCollection.Decorate<IPasskeyProcessor, PasskeyProcessorAuthorizationDecorator>();
+            serviceCollection.Decorate<IPasskeyProcessor, PasskeyProcessorTelemetryDecorator>();
+            serviceCollection.AddScoped<ISecondFactorProvider, SecondFactorProvider>();
 
             serviceCollection.TryAddSingleton(_ => FederationHttp.Create());
             serviceCollection.AddSingleton<IFederationClient, FederationClient>();

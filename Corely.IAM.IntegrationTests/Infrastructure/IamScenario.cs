@@ -149,7 +149,7 @@ public sealed class IamScenario : IAsyncLifetime
             async services =>
             {
                 var mfa = services.GetRequiredService<IMfaService>();
-                var enable = await mfa.EnableTotpAsync();
+                var enable = await mfa.EnableTotpAsync(new EnableTotpRequest());
                 Assert.Equal(EnableTotpResultCode.Success, enable.ResultCode);
                 var confirm = await mfa.ConfirmTotpAsync(
                     new ConfirmTotpRequest(

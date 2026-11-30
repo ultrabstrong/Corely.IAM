@@ -46,14 +46,19 @@ Rotation is covered in [Key Management](../security/key-management.md#rotation).
 ## Password Changes
 
 A signed in session alone cannot change or remove a password. `ModifyPasswordAsync` and
-`IDeregistrationService.DeregisterBasicAuthAsync` take the current password, and when the user has
-TOTP enabled, a TOTP or recovery code. `IRegistrationService.RegisterPasswordAsync`, which adds a
-first password, takes the code too. A recovery code is consumed, as at sign in.
+`IDeregistrationService.DeregisterBasicAuthAsync` take the current password, and when the user has a
+second factor, a code, a recovery code or a passkey assertion. `IRegistrationService.RegisterPasswordAsync`,
+which adds a first password, takes the second factor too. A recovery code is consumed, as at sign in.
 
 ```csharp
 var result = await modificationService.ModifyPasswordAsync(
-    new ModifyPasswordRequest(currentPassword, newPassword, totpCode));
+    new ModifyPasswordRequest(currentPassword, newPassword, SecondFactorCode: code));
 ```
+
+## Passkeys
+
+`ModifyPasskeyAsync(UpdatePasskeyRequest)` renames one of the caller's passkeys. See
+[Two Factor Authentication](../mfa.md#passkeys).
 
 A wrong current password counts toward `MaxLoginAttempts` like a failed sign in, and a locked out user
 gets `UserLockedError` until `LockoutCooldownSeconds` passes.

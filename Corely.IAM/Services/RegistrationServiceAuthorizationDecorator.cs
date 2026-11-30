@@ -75,4 +75,25 @@ internal class RegistrationServiceAuthorizationDecorator(
                 RegisterPasswordResultCode.UnauthorizedError,
                 "Unauthorized"
             );
+
+    public async Task<StartPasskeyRegistrationResult> StartPasskeyRegistrationAsync(
+        StartPasskeyRegistrationRequest request
+    ) =>
+        _authorizationProvider.IsNonSystemUserContext()
+            ? await _inner.StartPasskeyRegistrationAsync(request)
+            : new StartPasskeyRegistrationResult(
+                StartPasskeyRegistrationResultCode.UnauthorizedError,
+                "Unauthorized",
+                null
+            );
+
+    public async Task<RegisterPasskeyResult> RegisterPasskeyAsync(RegisterPasskeyRequest request) =>
+        _authorizationProvider.IsNonSystemUserContext()
+            ? await _inner.RegisterPasskeyAsync(request)
+            : new RegisterPasskeyResult(
+                RegisterPasskeyResultCode.UnauthorizedError,
+                "Unauthorized",
+                Guid.Empty,
+                null
+            );
 }

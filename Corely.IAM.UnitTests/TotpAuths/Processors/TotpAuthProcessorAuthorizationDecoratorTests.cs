@@ -85,46 +85,14 @@ public class TotpAuthProcessorAuthorizationDecoratorTests
     }
 
     [Fact]
-    public async Task GetTotpStatusAsync_ReturnsUnauthorized_WhenNotAuthorizedForOwnUser()
+    public async Task VerifyTotpCodeAsync_BypassesAuthorization_AndDelegates()
     {
         var userId = Guid.CreateVersion7();
-        _mockAuthorizationProvider
-            .Setup(x => x.IsAuthorizedForOwnUser(userId, It.IsAny<bool>()))
-            .Returns(false);
+        _mockInnerProcessor.Setup(x => x.VerifyTotpCodeAsync(userId, "123456")).ReturnsAsync(true);
 
-        var result = await _decorator.GetTotpStatusAsync(userId);
+        var result = await _decorator.VerifyTotpCodeAsync(userId, "123456");
 
-        Assert.Equal(TotpStatusResultCode.UnauthorizedError, result.ResultCode);
-    }
-
-    [Fact]
-    public async Task RegenerateTotpRecoveryCodesAsync_ReturnsUnauthorized_WhenNotAuthorizedForOwnUser()
-    {
-        var userId = Guid.CreateVersion7();
-        _mockAuthorizationProvider
-            .Setup(x => x.IsAuthorizedForOwnUser(userId, It.IsAny<bool>()))
-            .Returns(false);
-
-        var result = await _decorator.RegenerateTotpRecoveryCodesAsync(userId);
-
-        Assert.Equal(RegenerateTotpRecoveryCodesResultCode.UnauthorizedError, result.ResultCode);
-    }
-
-    [Fact]
-    public async Task VerifyTotpOrRecoveryCodeAsync_BypassesAuthorization_AndDelegates()
-    {
-        var request = new VerifyTotpOrRecoveryCodeRequest(Guid.CreateVersion7(), "123456");
-        var expected = new VerifyTotpOrRecoveryCodeResult(
-            VerifyTotpOrRecoveryCodeResultCode.TotpCodeValid,
-            string.Empty
-        );
-        _mockInnerProcessor
-            .Setup(x => x.VerifyTotpOrRecoveryCodeAsync(request))
-            .ReturnsAsync(expected);
-
-        var result = await _decorator.VerifyTotpOrRecoveryCodeAsync(request);
-
-        Assert.Equal(expected, result);
+        Assert.True(result);
         _mockAuthorizationProvider.Verify(
             x => x.IsAuthorizedForOwnUser(It.IsAny<Guid>(), It.IsAny<bool>()),
             Times.Never

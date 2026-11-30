@@ -6,8 +6,8 @@ internal enum ReauthenticationResultCode
     BasicAuthNotFoundError,
     InvalidCurrentPasswordError,
     UserLockedError,
-    TotpRequiredError,
-    InvalidTotpCodeError,
+    SecondFactorRequiredError,
+    InvalidSecondFactorError,
     FederatedSignInRequiredError,
     NoReauthenticationMethodError,
 }

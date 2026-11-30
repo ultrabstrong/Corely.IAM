@@ -19,8 +19,7 @@ public class SecurityOptions
         SecurityPolicy.REFRESH_REUSE_GRACE_SECONDS_DEFAULT;
     public int MfaChallengeTimeoutSeconds { get; set; } =
         SecurityPolicy.MFA_CHALLENGE_TIMEOUT_SECONDS_DEFAULT;
-    public int TotpRecoveryCodeCount { get; set; } =
-        SecurityPolicy.TOTP_RECOVERY_CODE_COUNT_DEFAULT;
+    public int RecoveryCodeCount { get; set; } = SecurityPolicy.RECOVERY_CODE_COUNT_DEFAULT;
     public bool ApiKeysEnabled { get; set; } = SecurityPolicy.API_KEYS_ENABLED_DEFAULT;
     public bool PlatformAccountApiKeysEnabled { get; set; } =
         SecurityPolicy.PLATFORM_ACCOUNT_API_KEYS_ENABLED_DEFAULT;
@@ -32,6 +31,10 @@ public class SecurityOptions
         SecurityPolicy.EMAIL_VERIFICATION_TTL_SECONDS_DEFAULT;
     public int EmailVerificationResendSeconds { get; set; } =
         SecurityPolicy.EMAIL_VERIFICATION_RESEND_SECONDS_DEFAULT;
+    public string PasskeyRelyingPartyId { get; set; } =
+        SecurityPolicy.PASSKEY_RELYING_PARTY_ID_DEFAULT;
+    public string PasskeyRelyingPartyName { get; set; } =
+        SecurityPolicy.PASSKEY_RELYING_PARTY_NAME_DEFAULT;
 
     public int PermissionCacheTtlSeconds { get; set; } = 30;
     public Dictionary<string, IdentityProviderOptions> IdentityProviders { get; set; } = [];
@@ -51,13 +54,15 @@ public class SecurityOptions
             AuthSessionIdleTimeoutSeconds,
             RefreshReuseGraceSeconds,
             MfaChallengeTimeoutSeconds,
-            TotpRecoveryCodeCount,
+            RecoveryCodeCount,
             ApiKeysEnabled,
             PlatformAccountApiKeysEnabled,
             ApiKeyMaxLifetimeDays,
             new ResourceTypeSet(ApiKeyResourceTypes),
             RequireVerifiedEmail,
             EmailVerificationTtlSeconds,
-            EmailVerificationResendSeconds
+            EmailVerificationResendSeconds,
+            PasskeyRelyingPartyId,
+            PasskeyRelyingPartyName
         );
 }

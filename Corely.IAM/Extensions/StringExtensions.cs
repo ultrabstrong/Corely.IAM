@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 
 namespace Corely.IAM.Extensions;
@@ -38,6 +39,18 @@ internal static class StringExtensions
             }
 
             return output;
+        }
+
+        public byte[]? FromBase64Url()
+        {
+            try
+            {
+                return Base64Url.DecodeFromChars(value);
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
         }
 
         public string ToDisplayRecoveryCode() => $"{value[..4]}-{value[4..]}";

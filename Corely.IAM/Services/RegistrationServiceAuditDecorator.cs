@@ -194,4 +194,26 @@ internal class RegistrationServiceAuditDecorator(
             () => _inner.RegisterPasswordAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
+
+    public Task<StartPasskeyRegistrationResult> StartPasskeyRegistrationAsync(
+        StartPasskeyRegistrationRequest request
+    ) =>
+        _auditProvider.RecordAsync(
+            new AuditCall(SERVICE, AuthAction.Create, User.RESOURCE_TYPE)
+            {
+                AccountId = Guid.Empty,
+            },
+            () => _inner.StartPasskeyRegistrationAsync(request),
+            r => AuditOutcome.Of(r.ResultCode)
+        );
+
+    public Task<RegisterPasskeyResult> RegisterPasskeyAsync(RegisterPasskeyRequest request) =>
+        _auditProvider.RecordAsync(
+            new AuditCall(SERVICE, AuthAction.Create, User.RESOURCE_TYPE)
+            {
+                AccountId = Guid.Empty,
+            },
+            () => _inner.RegisterPasskeyAsync(request),
+            r => AuditOutcome.Of(r.ResultCode)
+        );
 }

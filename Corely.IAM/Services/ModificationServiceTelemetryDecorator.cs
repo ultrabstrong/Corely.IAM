@@ -4,6 +4,7 @@ using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Extensions;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Roles.Models;
 using Corely.IAM.Security.Enums;
@@ -125,6 +126,14 @@ internal class ModificationServiceTelemetryDecorator(
         await _logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             () => _inner.ModifyPasswordAsync(request),
+            logResult: true
+        );
+
+    public async Task<ModifyResult> ModifyPasskeyAsync(UpdatePasskeyRequest request) =>
+        await _logger.ExecuteWithLoggingAsync(
+            nameof(ModificationService),
+            request,
+            () => _inner.ModifyPasskeyAsync(request),
             logResult: true
         );
 }

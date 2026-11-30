@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AutoFixture;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
+using Corely.IAM.Passkeys.Entities;
 using Corely.IAM.Platform.Models;
 using Corely.IAM.Platform.Providers;
 using Corely.IAM.Security.Entities;
@@ -52,6 +53,7 @@ public class AuthenticationProviderTests
             _serviceFactory.GetRequiredService<IRepo<UserEntity>>(),
             _serviceFactory.GetRequiredService<IReadonlyRepo<AccountEntity>>(),
             _serviceFactory.GetRequiredService<IReadonlyRepo<TotpAuthEntity>>(),
+            _serviceFactory.GetRequiredService<IReadonlyRepo<PasskeyEntity>>(),
             _serviceFactory.GetRequiredService<IPlatformAccessProvider>(),
             CreateSessionTokenProvider(timeProvider, securityOptions),
             _serviceFactory.GetRequiredService<ILogger<AuthenticationProvider>>(),

@@ -5,6 +5,7 @@ using Corely.IAM.Audits.Providers;
 using Corely.IAM.IdentityProviders.Enums;
 using Corely.IAM.IdentityProviders.Models;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Platform.Models;
 using Corely.IAM.Security.Enums;
 
@@ -62,6 +63,13 @@ internal class PlatformServiceAuditDecorator(IPlatformService inner, IAuditProvi
         _auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Update, SecurityPolicy.RESOURCE_TYPE),
             () => _inner.UpdateIdentityProviderAsync(request),
+            r => AuditOutcome.Of(r.ResultCode)
+        );
+
+    public Task<CountPasskeyOnlyUsersResult> CountPasskeyOnlyUsersAsync() =>
+        _auditProvider.RecordAsync(
+            new AuditCall(SERVICE, AuthAction.Read, SecurityPolicy.RESOURCE_TYPE),
+            () => _inner.CountPasskeyOnlyUsersAsync(),
             r => AuditOutcome.Of(r.ResultCode)
         );
 

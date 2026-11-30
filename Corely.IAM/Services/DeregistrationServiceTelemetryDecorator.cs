@@ -155,4 +155,13 @@ internal class DeregistrationServiceTelemetryDecorator(
             () => _inner.DeregisterBasicAuthAsync(request),
             logResult: true
         );
+
+    public async Task<DeregisterPasskeyResult> DeregisterPasskeyAsync(
+        DeregisterPasskeyRequest request
+    ) =>
+        await _logger.ExecuteWithLoggingAsync(
+            nameof(DeregistrationService),
+            () => _inner.DeregisterPasskeyAsync(request),
+            logResult: true
+        );
 }

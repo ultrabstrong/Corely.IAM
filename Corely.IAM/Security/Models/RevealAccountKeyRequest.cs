@@ -1,3 +1,4 @@
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Security.Enums;
 
 namespace Corely.IAM.Security.Models;
@@ -6,13 +7,13 @@ public sealed class RevealAccountKeyRequest(
     Guid accountId,
     KeyType keyType,
     string? currentPassword,
-    string? totpCode
+    string? secondFactorCode,
+    PasskeyAssertion? passkeyAssertion = null
 )
 {
     public Guid AccountId { get; } = accountId;
     public KeyType KeyType { get; } = keyType;
 
-    internal string? CurrentPassword { get; } = currentPassword;
-    internal string? TotpCode { get; } = totpCode;
-    internal AccountKeyProof Proof => new(CurrentPassword, TotpCode);
+    internal AccountKeyProof Proof { get; } =
+        new(currentPassword, secondFactorCode, passkeyAssertion);
 }

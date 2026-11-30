@@ -37,15 +37,16 @@ Pre-authentication pages are Razor Pages (server-rendered, no Blazor dependency)
 
 ## MFA Verification Flow
 
-When TOTP is enabled for a user, sign-in (password or identity provider) returns `MfaRequiredChallenge` instead of a JWT:
+When a user has a second factor, sign-in (password or identity provider) returns `MfaRequiredChallenge` instead of a JWT:
 
 1. Sign-in succeeds at credential level, but `SignInResult.ResultCode == MfaRequiredChallenge`
-2. The MFA challenge token is stored in `TempData` and the user is redirected to `/verify-mfa`
-3. User enters a 6-digit TOTP code or a recovery code (`XXXX-XXXX` format)
-4. `IAuthenticationService.VerifyMfaAsync()` validates the code
-5. On success: cookies are set and the user proceeds as in the sign-in flow, return URL included
-6. On expired challenge: redirect back to `/signin`
-7. On invalid code: error message displayed, user can retry
+2. The MFA challenge token, and whether the user has a passkey and prefers it, are stored in `TempData` and the user is redirected to `/verify-mfa`
+3. The user enters a 6-digit TOTP code or a recovery code (`XXXX-XXXX` format), or uses a passkey, which the page offers first when it is the preferred factor
+4. For a passkey, `passkey.js` posts to `/verify-mfa?handler=PasskeyOptions` with the antiforgery token (never a GET), runs the browser prompt, and posts the assertion back with the form
+5. `IAuthenticationService.VerifyMfaAsync()` validates the code or the assertion
+6. On success: cookies are set and the user proceeds as in the sign-in flow, return URL included
+7. On expired challenge: redirect back to `/signin`
+8. On an invalid code or passkey: error message displayed, user can retry
 
 ## Email Confirmation Flow
 
@@ -103,7 +104,7 @@ antiforgery already requires.
 3. `AuthCookieManager.SetAuthCookies()` replaces the existing cookies
 4. Redirect to its `returnUrl` when local, otherwise `HomePath`
 
-The select-account page supports search by account name and pagination (10 per page). A member of the [platform account](../../Corely.IAM/Docs/platform.md) holding Account Read there sees every account, and can switch into one they don't belong to.
+The select-account page lists accounts in the same `table-cards` list as the management pages, with search by account name in the header, a copyable id under each name, and pagination (10 per page). A member of the [platform account](../../Corely.IAM/Docs/platform.md) holding Account Read there sees every account, and can switch into one they don't belong to.
 
 ## Return URLs
 

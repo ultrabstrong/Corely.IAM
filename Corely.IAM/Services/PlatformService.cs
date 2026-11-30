@@ -12,6 +12,8 @@ using Corely.IAM.IdentityProviders.Models;
 using Corely.IAM.IdentityProviders.Providers;
 using Corely.IAM.IdentityProviders.Types;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Permissions;
 using Corely.IAM.Permissions.Entities;
 using Corely.IAM.Permissions.Providers;
@@ -54,9 +56,13 @@ internal class PlatformService(
     IFederatedIdentityProcessor federatedIdentityProcessor,
     PlatformSupportDefaults platformSupportDefaults,
     IEmailVerificationProcessor emailVerificationProcessor,
-    ILogger<PlatformService> logger
+    ILogger<PlatformService> logger,
+    IPasskeyProcessor passkeyProcessor
 ) : IPlatformService
 {
+    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
+        nameof(passkeyProcessor)
+    );
     private readonly IEmailVerificationProcessor _emailVerificationProcessor =
         emailVerificationProcessor.ThrowIfNull(nameof(emailVerificationProcessor));
     private readonly IRepo<IdentityProviderEntity> _identityProviderRepo =
@@ -155,7 +161,7 @@ internal class PlatformService(
                 return Failed(BootstrapPlatformResultCode.AccountCreationError, account.Message);
             }
 
-            var totp = await _mfaService.EnableTotpAsync();
+            var totp = await _mfaService.EnableTotpAsync(new EnableTotpRequest());
             if (totp.ResultCode != EnableTotpResultCode.Success)
             {
                 return Failed(BootstrapPlatformResultCode.TwoFactorEnrollmentError, totp.Message);
@@ -432,6 +438,13 @@ internal class PlatformService(
             RetrieveResultCode.Success,
             string.Empty,
             await _federatedIdentityProcessor.CountSoleSignInUsersAsync(type)
+        );
+
+    public async Task<CountPasskeyOnlyUsersResult> CountPasskeyOnlyUsersAsync() =>
+        new(
+            RetrieveResultCode.Success,
+            string.Empty,
+            await _passkeyProcessor.CountPasskeyOnlyUsersAsync()
         );
 
     private static (string? Value, string? Thumbprint, string? Error) ReadCredential(

@@ -3,6 +3,7 @@ using Corely.IAM.Accounts.Models;
 using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Roles.Models;
 using Corely.IAM.Security.Enums;
@@ -61,4 +62,9 @@ internal class ModificationServiceAuthorizationDecorator(
         _authorizationProvider.IsNonSystemUserContext()
             ? await _inner.ModifyPasswordAsync(request)
             : new ModifyPasswordResult(ModifyPasswordResultCode.UnauthorizedError, "Unauthorized");
+
+    public async Task<ModifyResult> ModifyPasskeyAsync(UpdatePasskeyRequest request) =>
+        _authorizationProvider.IsNonSystemUserContext()
+            ? await _inner.ModifyPasskeyAsync(request)
+            : new ModifyResult(ModifyResultCode.UnauthorizedError, "Unauthorized");
 }

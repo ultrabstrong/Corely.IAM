@@ -8,8 +8,8 @@ public enum RevealAccountKeyResultCode
     BasicAuthNotFoundError,
     InvalidCurrentPasswordError,
     UserLockedError,
-    TotpRequiredError,
-    InvalidTotpCodeError,
+    SecondFactorRequiredError,
+    InvalidSecondFactorError,
     FederatedSignInRequiredError,
     NoReauthenticationMethodError,
 }

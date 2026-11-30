@@ -3,6 +3,7 @@ using Corely.IAM.Audits.Providers;
 using Corely.IAM.IdentityProviders.Enums;
 using Corely.IAM.IdentityProviders.Models;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Platform.Models;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Users.Providers;
@@ -81,6 +82,15 @@ internal class PlatformServiceAuthorizationDecorator(
         await HoldsSecuritySettingsAsync(AuthAction.Read)
             ? await _inner.CountSoleSignInUsersAsync(type)
             : new CountSoleSignInUsersResult(RetrieveResultCode.UnauthorizedError, UNAUTHORIZED, 0);
+
+    public async Task<CountPasskeyOnlyUsersResult> CountPasskeyOnlyUsersAsync() =>
+        await HoldsSecuritySettingsAsync(AuthAction.Read)
+            ? await _inner.CountPasskeyOnlyUsersAsync()
+            : new CountPasskeyOnlyUsersResult(
+                RetrieveResultCode.UnauthorizedError,
+                UNAUTHORIZED,
+                0
+            );
 
     private Task<bool> HoldsSecuritySettingsAsync(AuthAction action) =>
         _auditAccessProvider.HoldsInPlatformAccountAsync(action, SecurityPolicy.RESOURCE_TYPE);

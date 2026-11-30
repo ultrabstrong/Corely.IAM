@@ -1,5 +1,6 @@
 @page "/select-account"
 @model Corely.IAM.Web.Pages.Authentication.SelectAccountModel
+@using Corely.IAM.Web.Pages.Authentication
 @using Microsoft.Extensions.DependencyInjection
 @inject IServiceProvider Services
 @{
@@ -16,62 +17,76 @@
         <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
     }
 
-    <form method="get">
-        <div class="input-group mb-3">
-            <input type="text" class="form-control" name="Search" value="@Model.Search"
-                   placeholder="Search by name..." autocomplete="off" autofocus />
-            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
-            <button class="btn btn-outline-secondary" type="submit">
-                <i class="bi bi-search"></i>
-            </button>
-            @if (!string.IsNullOrWhiteSpace(Model.Search))
-            {
-                <a href="@Url.Page("SelectAccount", new { Model.ReturnUrl })" class="btn btn-outline-secondary">
-                    <i class="bi bi-x-lg"></i>
-                </a>
-            }
-        </div>
+    <form method="get" id="account-search">
+        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
     </form>
 
-    <div class="list-group">
-        @foreach (var account in Model.Accounts)
-        {
-            <form method="post" class="d-inline">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="AccountId" value="@account.Id" />
-                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
-                <button type="submit" class="list-group-item list-group-item-action">
-                    <div class="fw-semibold">@account.AccountName</div>
-                    <small class="text-muted font-monospace">@account.Id</small>
-                </button>
-            </form>
-        }
-        @if (Model.Accounts.Count == 0)
-        {
-            <div class="list-group-item text-muted text-center">
-                @(string.IsNullOrWhiteSpace(Model.Search) ? "No accounts found." : "No accounts match your search.")
-            </div>
-        }
-    </div>
+    <table class="table table-striped table-hover table-cards">
+        <thead class="list-head">
+            <tr>
+                <th>
+                    <span>Name</span>
+                    <div class="th-search">
+                        <input type="text" class="form-control" name="Search" value="@Model.Search" form="account-search"
+                               placeholder="Search..." aria-label="Search accounts by name" autocomplete="off" autofocus />
+                    </div>
+                </th>
+                <th class="table-actions">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Accounts.Count == 0)
+            {
+                <tr>
+                    <td colspan="2" class="text-muted text-center">
+                        @(string.IsNullOrWhiteSpace(Model.Search) ? "No accounts found" : "No accounts match your search")
+                    </td>
+                </tr>
+            }
+            @foreach (var account in Model.Accounts)
+            {
+                <tr>
+                    <td class="cell-title">
+                        @account.AccountName
+                        <br /><span class="copyable-id"><small class="guid-text">@account.Id</small><button type="button" class="copy-btn" title="Copy" aria-label="Copy @account.Id" data-copy-value="@account.Id"><i class="bi bi-copy" aria-hidden="true"></i></button></span>
+                    </td>
+                    <td class="table-actions cell-actions">
+                        <div class="row-actions">
+                            <form method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="AccountId" value="@account.Id" />
+                                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+                                <button type="submit" class="btn btn-sm btn-outline-primary" title="Open @account.AccountName" data-busy-spinner>
+                                    <i class="bi bi-box-arrow-in-right"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
 
     @if (Model.TotalPages > 1)
     {
-        <nav class="mt-3">
-            <ul class="pagination pagination-sm justify-content-center mb-0">
+        var shownFrom = (Model.PageNumber - 1) * SelectAccountModel.PAGE_SIZE + 1;
+        var shownTo = Math.Min(Model.PageNumber * SelectAccountModel.PAGE_SIZE, Model.TotalCount);
+        <nav aria-label="Page navigation" class="mt-3">
+            <ul class="pagination justify-content-center">
                 <li class="page-item @(Model.PageNumber <= 1 ? "disabled" : "")">
-                    <a class="page-link" href="@Url.Page("SelectAccount", new { PageNumber = Model.PageNumber - 1, Search = Model.Search, Model.ReturnUrl })">
-                        <i class="bi bi-chevron-left"></i>
-                    </a>
+                    <a class="page-link" href="@Url.Page("SelectAccount", new { PageNumber = Model.PageNumber - 1, Model.Search, Model.ReturnUrl })">Previous</a>
                 </li>
-                <li class="page-item disabled">
-                    <span class="page-link">@Model.PageNumber / @Model.TotalPages</span>
-                </li>
+                @for (var pageNumber = 1; pageNumber <= Model.TotalPages && pageNumber <= 10; pageNumber++)
+                {
+                    <li class="page-item @(pageNumber == Model.PageNumber ? "active" : "")">
+                        <a class="page-link" href="@Url.Page("SelectAccount", new { PageNumber = pageNumber, Model.Search, Model.ReturnUrl })">@pageNumber</a>
+                    </li>
+                }
                 <li class="page-item @(Model.PageNumber >= Model.TotalPages ? "disabled" : "")">
-                    <a class="page-link" href="@Url.Page("SelectAccount", new { PageNumber = Model.PageNumber + 1, Search = Model.Search, Model.ReturnUrl })">
-                        <i class="bi bi-chevron-right"></i>
-                    </a>
+                    <a class="page-link" href="@Url.Page("SelectAccount", new { PageNumber = Model.PageNumber + 1, Model.Search, Model.ReturnUrl })">Next</a>
                 </li>
             </ul>
+            <p class="text-center text-muted small">Showing @shownFrom–@shownTo of @Model.TotalCount</p>
         </nav>
     }
 
@@ -88,3 +103,7 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/_content/Corely.IAM.Web/js/copyable-id.js"></script>
+}

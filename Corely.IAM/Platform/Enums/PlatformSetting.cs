@@ -20,7 +20,7 @@ public enum PlatformSetting
     AuthSessionIdleTimeoutSeconds,
     RefreshReuseGraceSeconds,
     MfaChallengeTimeoutSeconds,
-    TotpRecoveryCodeCount,
+    RecoveryCodeCount,
     ApiKeysEnabled,
     PlatformAccountApiKeysEnabled,
     ApiKeyMaxLifetimeDays,
@@ -28,4 +28,6 @@ public enum PlatformSetting
     RequireVerifiedEmail,
     EmailVerificationTtlSeconds,
     EmailVerificationResendSeconds,
+    PasskeyRelyingPartyId,
+    PasskeyRelyingPartyName,
 }

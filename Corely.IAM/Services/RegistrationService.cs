@@ -15,6 +15,7 @@ using Corely.IAM.Extensions;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Groups.Processors;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Permissions.Processors;
 using Corely.IAM.Roles.Models;
@@ -46,9 +47,17 @@ internal class RegistrationService(
     IUnitOfWorkProvider uowProvider,
     IAuthenticationProvider authenticationProvider,
     IEmailVerificationProcessor emailVerificationProcessor,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    IPasskeyProcessor passkeyProcessor,
+    ISecondFactorProvider secondFactorProvider
 ) : IRegistrationService
 {
+    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
+        nameof(passkeyProcessor)
+    );
+    private readonly ISecondFactorProvider _secondFactorProvider = secondFactorProvider.ThrowIfNull(
+        nameof(secondFactorProvider)
+    );
     private readonly IEmailVerificationProcessor _emailVerificationProcessor =
         emailVerificationProcessor.ThrowIfNull(nameof(emailVerificationProcessor));
     private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
@@ -716,15 +725,15 @@ internal class RegistrationService(
         var userId = context.User!.Id;
         _logger.LogInformation("Registering password for user {UserId}", userId);
 
-        var totpResult = await _reauthenticationProvider.VerifyTotpCodeAsync(
+        var secondFactorResult = await _reauthenticationProvider.VerifySecondFactorAsync(
             userId,
-            request.TotpCode
+            request.SecondFactor
         );
-        if (totpResult.ResultCode != ReauthenticationResultCode.Success)
+        if (secondFactorResult.ResultCode != ReauthenticationResultCode.Success)
         {
             return new RegisterPasswordResult(
-                totpResult.ResultCode.ToRegisterPasswordResultCode(),
-                totpResult.Message
+                secondFactorResult.ResultCode.ToRegisterPasswordResultCode(),
+                secondFactorResult.Message
             );
         }
 
@@ -737,5 +746,48 @@ internal class RegistrationService(
             createResult.ResultCode.ToRegisterPasswordResultCode(),
             createResult.Message
         );
+    }
+
+    public async Task<StartPasskeyRegistrationResult> StartPasskeyRegistrationAsync(
+        StartPasskeyRegistrationRequest request
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request, nameof(request));
+        var userId = _userContextProvider.GetUserContext()!.User!.Id;
+
+        var proof = await _reauthenticationProvider.VerifySecondFactorAsync(
+            userId,
+            request.SecondFactor
+        );
+        if (proof.ResultCode != ReauthenticationResultCode.Success)
+        {
+            return new StartPasskeyRegistrationResult(
+                proof.ResultCode.ToStartPasskeyRegistrationResultCode(),
+                proof.Message,
+                null
+            );
+        }
+
+        return await _passkeyProcessor.StartPasskeyRegistrationAsync(userId);
+    }
+
+    public async Task<RegisterPasskeyResult> RegisterPasskeyAsync(RegisterPasskeyRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request, nameof(request));
+        var context = _userContextProvider.GetUserContext()!;
+        var userId = context.User!.Id;
+        _logger.LogInformation("Registering passkey for user {UserId}", userId);
+
+        var before = await _secondFactorProvider.GetSecondFactorsAsync(userId);
+        var result = await _passkeyProcessor.RegisterPasskeyAsync(userId, request);
+        if (result.ResultCode != RegisterPasskeyResultCode.Success)
+            return result;
+
+        var recoveryCodes = await _secondFactorProvider.IssueRecoveryCodesIfFirstAsync(
+            userId,
+            before
+        );
+        await _authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
+        return result with { RecoveryCodes = recoveryCodes };
     }
 }

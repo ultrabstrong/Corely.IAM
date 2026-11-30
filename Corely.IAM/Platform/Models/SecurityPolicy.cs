@@ -1,3 +1,4 @@
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Platform.Enums;
 using Corely.Security.PasswordValidation.Models;
 using Corely.Security.PasswordValidation.Providers;
@@ -19,14 +20,16 @@ public record SecurityPolicy(
     int AuthSessionIdleTimeoutSeconds,
     int RefreshReuseGraceSeconds,
     int MfaChallengeTimeoutSeconds,
-    int TotpRecoveryCodeCount,
+    int RecoveryCodeCount,
     bool ApiKeysEnabled,
     bool PlatformAccountApiKeysEnabled,
     int ApiKeyMaxLifetimeDays,
     ResourceTypeSet ApiKeyResourceTypes,
     bool RequireVerifiedEmail,
     int EmailVerificationTtlSeconds,
-    int EmailVerificationResendSeconds
+    int EmailVerificationResendSeconds,
+    string PasskeyRelyingPartyId,
+    string PasskeyRelyingPartyName
 )
 {
     public const string RESOURCE_TYPE = "platform_security_settings";
@@ -73,9 +76,9 @@ public record SecurityPolicy(
     public const int MFA_CHALLENGE_TIMEOUT_SECONDS_MIN = 60;
     public const int MFA_CHALLENGE_TIMEOUT_SECONDS_MAX = 900;
 
-    public const int TOTP_RECOVERY_CODE_COUNT_DEFAULT = 10;
-    public const int TOTP_RECOVERY_CODE_COUNT_MIN = 5;
-    public const int TOTP_RECOVERY_CODE_COUNT_MAX = 20;
+    public const int RECOVERY_CODE_COUNT_DEFAULT = 10;
+    public const int RECOVERY_CODE_COUNT_MIN = 5;
+    public const int RECOVERY_CODE_COUNT_MAX = 20;
 
     public const bool API_KEYS_ENABLED_DEFAULT = false;
     public const bool PLATFORM_ACCOUNT_API_KEYS_ENABLED_DEFAULT = false;
@@ -94,6 +97,12 @@ public record SecurityPolicy(
     public const int EMAIL_VERIFICATION_RESEND_SECONDS_MIN = 30;
     public const int EMAIL_VERIFICATION_RESEND_SECONDS_MAX = 900;
 
+    public const string PASSKEY_RELYING_PARTY_ID_DEFAULT = "";
+    public const int PASSKEY_RELYING_PARTY_ID_MAX_LENGTH = 253;
+
+    public const string PASSKEY_RELYING_PARTY_NAME_DEFAULT = "";
+    public const int PASSKEY_RELYING_PARTY_NAME_MAX_LENGTH = 100;
+
     public static SecurityPolicy Default { get; } =
         new(
             PASSWORD_MINIMUM_LENGTH_DEFAULT,
@@ -109,15 +118,22 @@ public record SecurityPolicy(
             AUTH_SESSION_IDLE_TIMEOUT_SECONDS_DEFAULT,
             REFRESH_REUSE_GRACE_SECONDS_DEFAULT,
             MFA_CHALLENGE_TIMEOUT_SECONDS_DEFAULT,
-            TOTP_RECOVERY_CODE_COUNT_DEFAULT,
+            RECOVERY_CODE_COUNT_DEFAULT,
             API_KEYS_ENABLED_DEFAULT,
             PLATFORM_ACCOUNT_API_KEYS_ENABLED_DEFAULT,
             API_KEY_MAX_LIFETIME_DAYS_DEFAULT,
             ResourceTypeSet.Empty,
             REQUIRE_VERIFIED_EMAIL_DEFAULT,
             EMAIL_VERIFICATION_TTL_SECONDS_DEFAULT,
-            EMAIL_VERIFICATION_RESEND_SECONDS_DEFAULT
+            EMAIL_VERIFICATION_RESEND_SECONDS_DEFAULT,
+            PASSKEY_RELYING_PARTY_ID_DEFAULT,
+            PASSKEY_RELYING_PARTY_NAME_DEFAULT
         );
+
+    internal bool AllowsPasskeys => !string.IsNullOrWhiteSpace(PasskeyRelyingPartyId);
+
+    internal PasskeyRelyingParty? PasskeyRelyingParty =>
+        AllowsPasskeys ? new(PasskeyRelyingPartyId, PasskeyRelyingPartyName) : null;
 
     public bool AllowsApiKeysIn(bool isPlatformAccount) =>
         ApiKeysEnabled && (!isPlatformAccount || PlatformAccountApiKeysEnabled);
@@ -210,9 +226,9 @@ public record SecurityPolicy(
                 false
             ),
             SettingChange.Between(
-                PlatformSetting.TotpRecoveryCodeCount,
-                TotpRecoveryCodeCount,
-                updated.TotpRecoveryCodeCount,
+                PlatformSetting.RecoveryCodeCount,
+                RecoveryCodeCount,
+                updated.RecoveryCodeCount,
                 false
             ),
             SettingChange.Between(
@@ -256,6 +272,18 @@ public record SecurityPolicy(
                 EmailVerificationResendSeconds,
                 updated.EmailVerificationResendSeconds,
                 updated.EmailVerificationResendSeconds < EmailVerificationResendSeconds
+            ),
+            SettingChange.Between(
+                PlatformSetting.PasskeyRelyingPartyId,
+                PasskeyRelyingPartyId,
+                updated.PasskeyRelyingPartyId,
+                AllowsPasskeys && updated.PasskeyRelyingPartyId != PasskeyRelyingPartyId
+            ),
+            SettingChange.Between(
+                PlatformSetting.PasskeyRelyingPartyName,
+                PasskeyRelyingPartyName,
+                updated.PasskeyRelyingPartyName,
+                false
             ),
         }
             .OfType<SettingChange>()

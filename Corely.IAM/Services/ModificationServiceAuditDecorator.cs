@@ -5,6 +5,7 @@ using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Roles.Models;
 using Corely.IAM.Security.Enums;
@@ -118,6 +119,16 @@ internal class ModificationServiceAuditDecorator(
                 AccountId = Guid.Empty,
             },
             () => _inner.ModifyPasswordAsync(request),
+            r => AuditOutcome.Of(r.ResultCode)
+        );
+
+    public Task<ModifyResult> ModifyPasskeyAsync(UpdatePasskeyRequest request) =>
+        _auditProvider.RecordAsync(
+            new AuditCall(SERVICE, AuthAction.Update, User.RESOURCE_TYPE)
+            {
+                AccountId = Guid.Empty,
+            },
+            () => _inner.ModifyPasskeyAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 

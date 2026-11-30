@@ -21,6 +21,7 @@ Deletes entities and removes relationships between entities.
 | `DeregisterApiKeysFromGroupAsync` | `DeregisterApiKeysFromGroupRequest` | `DeregisterApiKeysFromGroupResult` |
 | `DeregisterPermissionsFromRoleAsync` | `DeregisterPermissionsFromRoleRequest` | `DeregisterPermissionsFromRoleResult` |
 | `DeregisterBasicAuthAsync` | `DeregisterBasicAuthRequest` | `DeregisterBasicAuthResult` |
+| `DeregisterPasskeyAsync` | `DeregisterPasskeyRequest` | `DeregisterPasskeyResult`: needs a second factor; see [Two Factor Authentication](../mfa.md#passkeys) |
 
 > **Note:** unlinking an identity provider is on `IFederatedIdentityService`. See [Federated Sign-In](../federated-sign-in.md).
 

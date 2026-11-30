@@ -9,6 +9,8 @@ using Corely.IAM.EmailVerifications.Processors;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Groups.Processors;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
+using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Permissions.Processors;
 using Corely.IAM.Roles.Models;
@@ -26,6 +28,8 @@ namespace Corely.IAM.UnitTests.Services;
 
 public class RegistrationServiceTests
 {
+    private readonly Mock<ISecondFactorProvider> _secondFactorProviderMock = new();
+    private readonly Mock<IPasskeyProcessor> _passkeyProcessorMock = new();
     private readonly Mock<IAuthenticationProvider> _mockAuthenticationProvider = new();
     private readonly ServiceFactory _serviceFactory = new();
     private readonly Fixture _fixture = new();
@@ -109,7 +113,9 @@ public class RegistrationServiceTests
             _unitOfWorkProviderMock.Object,
             _mockAuthenticationProvider.Object,
             _emailVerificationProcessorMock.Object,
-            TimeProvider.System
+            TimeProvider.System,
+            _passkeyProcessorMock.Object,
+            _secondFactorProviderMock.Object
         );
     }
 
@@ -781,7 +787,11 @@ public class RegistrationServiceTests
 
         Assert.Equal(expected, result.ResultCode);
         _reauthenticationProviderMock.Verify(
-            m => m.VerifyTotpCodeAsync(It.IsAny<Guid>(), "123456"),
+            m =>
+                m.VerifySecondFactorAsync(
+                    It.IsAny<Guid>(),
+                    It.Is<SecondFactorProof>(p => p.Code == "123456")
+                ),
             Times.Once
         );
         _mockAuthenticationProvider.Verify(
@@ -793,15 +803,15 @@ public class RegistrationServiceTests
     [Fact]
     public Task RegisterPassword_DoesNotCreate_WhenTotpCodeMissing() =>
         AssertRegisterPasswordRefusedByTotpCheck(
-            ReauthenticationResultCode.TotpRequiredError,
-            RegisterPasswordResultCode.TotpRequiredError
+            ReauthenticationResultCode.SecondFactorRequiredError,
+            RegisterPasswordResultCode.SecondFactorRequiredError
         );
 
     [Fact]
     public Task RegisterPassword_DoesNotCreate_WhenTotpCodeInvalid() =>
         AssertRegisterPasswordRefusedByTotpCheck(
-            ReauthenticationResultCode.InvalidTotpCodeError,
-            RegisterPasswordResultCode.InvalidTotpCodeError
+            ReauthenticationResultCode.InvalidSecondFactorError,
+            RegisterPasswordResultCode.InvalidSecondFactorError
         );
 
     private async Task AssertRegisterPasswordRefusedByTotpCheck(
@@ -833,6 +843,130 @@ public class RegistrationServiceTests
 
     private void SetupTotpCheck(ReauthenticationResult result) =>
         _reauthenticationProviderMock
-            .Setup(m => m.VerifyTotpCodeAsync(It.IsAny<Guid>(), It.IsAny<string?>()))
+            .Setup(m => m.VerifySecondFactorAsync(It.IsAny<Guid>(), It.IsAny<SecondFactorProof>()))
             .ReturnsAsync(result);
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task RegisterPasskey_IssuesRecoveryCodes_OnlyForTheFirstSecondFactor(
+        bool hadFactor,
+        bool expectsCodes
+    )
+    {
+        SetupTotpCheck(ReauthenticationResult.Succeeded);
+        var before = hadFactor ? new SecondFactors(true, false, null) : SecondFactors.None;
+        var request = new RegisterPasskeyRequest(Name: "Laptop", Attestation: null!);
+        _secondFactorProviderMock
+            .Setup(x => x.GetSecondFactorsAsync(It.IsAny<Guid>()))
+            .ReturnsAsync(before);
+        _secondFactorProviderMock
+            .Setup(x => x.IssueRecoveryCodesIfFirstAsync(It.IsAny<Guid>(), before))
+            .ReturnsAsync(expectsCodes ? ["ABCD-EFGH"] : null);
+        _passkeyProcessorMock
+            .Setup(x => x.RegisterPasskeyAsync(It.IsAny<Guid>(), request))
+            .ReturnsAsync(
+                new RegisterPasskeyResult(
+                    RegisterPasskeyResultCode.Success,
+                    "",
+                    Guid.CreateVersion7(),
+                    null
+                )
+            );
+
+        var result = await _registrationService.RegisterPasskeyAsync(request);
+
+        Assert.Equal(RegisterPasskeyResultCode.Success, result.ResultCode);
+        Assert.Equal(expectsCodes, result.RecoveryCodes != null);
+        _mockAuthenticationProvider.Verify(
+            m => m.RevokeAllUserAuthTokensAsync(It.IsAny<Guid>(), It.IsAny<Guid?>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task RegisterPasskey_IssuesNoCodes_AndKeepsSessions_WhenItFails()
+    {
+        SetupTotpCheck(ReauthenticationResult.Succeeded);
+        _secondFactorProviderMock
+            .Setup(x => x.GetSecondFactorsAsync(It.IsAny<Guid>()))
+            .ReturnsAsync(SecondFactors.None);
+        _passkeyProcessorMock
+            .Setup(x =>
+                x.RegisterPasskeyAsync(It.IsAny<Guid>(), It.IsAny<RegisterPasskeyRequest>())
+            )
+            .ReturnsAsync(
+                new RegisterPasskeyResult(
+                    RegisterPasskeyResultCode.InvalidAttestationError,
+                    "no",
+                    Guid.Empty,
+                    null
+                )
+            );
+
+        var result = await _registrationService.RegisterPasskeyAsync(new(null!, "Laptop"));
+
+        Assert.Equal(RegisterPasskeyResultCode.InvalidAttestationError, result.ResultCode);
+        _secondFactorProviderMock.Verify(
+            x => x.IssueRecoveryCodesIfFirstAsync(It.IsAny<Guid>(), It.IsAny<SecondFactors>()),
+            Times.Never
+        );
+        _mockAuthenticationProvider.Verify(
+            m => m.RevokeAllUserAuthTokensAsync(It.IsAny<Guid>(), It.IsAny<Guid?>()),
+            Times.Never
+        );
+    }
+
+    [Theory]
+    [InlineData(
+        ReauthenticationResultCode.SecondFactorRequiredError,
+        StartPasskeyRegistrationResultCode.SecondFactorRequiredError
+    )]
+    [InlineData(
+        ReauthenticationResultCode.InvalidSecondFactorError,
+        StartPasskeyRegistrationResultCode.InvalidSecondFactorError
+    )]
+    public async Task StartPasskeyRegistration_IssuesNoChallenge_WithoutProofOfTheExistingFactor(
+        Enum proofCode,
+        StartPasskeyRegistrationResultCode expected
+    )
+    {
+        SetupTotpCheck(new ReauthenticationResult((ReauthenticationResultCode)proofCode, "no"));
+
+        var result = await _registrationService.StartPasskeyRegistrationAsync(
+            new StartPasskeyRegistrationRequest("bad")
+        );
+
+        Assert.Equal(expected, result.ResultCode);
+        Assert.Null(result.OptionsJson);
+        _passkeyProcessorMock.Verify(
+            x => x.StartPasskeyRegistrationAsync(It.IsAny<Guid>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task StartPasskeyRegistration_ChecksTheProofItWasGiven_ThenStarts()
+    {
+        SetupTotpCheck(ReauthenticationResult.Succeeded);
+        var assertion = new PasskeyAssertion("cred", "data", "client", "sig", null);
+        _passkeyProcessorMock
+            .Setup(x => x.StartPasskeyRegistrationAsync(It.IsAny<Guid>()))
+            .ReturnsAsync(
+                new StartPasskeyRegistrationResult(
+                    StartPasskeyRegistrationResultCode.Success,
+                    string.Empty,
+                    "{}"
+                )
+            );
+
+        var result = await _registrationService.StartPasskeyRegistrationAsync(
+            new StartPasskeyRegistrationRequest("123456", assertion)
+        );
+
+        Assert.Equal(StartPasskeyRegistrationResultCode.Success, result.ResultCode);
+        _reauthenticationProviderMock.Verify(x =>
+            x.VerifySecondFactorAsync(It.IsAny<Guid>(), new SecondFactorProof("123456", assertion))
+        );
+    }
 }

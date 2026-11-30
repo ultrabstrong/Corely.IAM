@@ -22,13 +22,13 @@ public class SelectAccountModel(
     IOptions<IAMWebOptions> iamWebOptions
 ) : PageModel
 {
-    private const int PageSize = 10;
+    internal const int PAGE_SIZE = 10;
 
     public List<Account> Accounts { get; set; } = [];
 
     public int TotalCount { get; set; }
 
-    public int TotalPages => (int)Math.Ceiling((double)TotalCount / PageSize);
+    public int TotalPages => (int)Math.Ceiling((double)TotalCount / PAGE_SIZE);
 
     [BindProperty(SupportsGet = true)]
     public string? Search { get; set; }
@@ -91,7 +91,7 @@ public class SelectAccountModel(
         var order = Order.For<Account>().By(a => a.AccountName, SortDirection.Ascending);
 
         var result = await retrievalService.ListAccountsAsync(
-            new ListAccountsRequest(filter, order, (PageNumber - 1) * PageSize, PageSize)
+            new ListAccountsRequest(filter, order, (PageNumber - 1) * PAGE_SIZE, PAGE_SIZE)
         );
 
         if (result.ResultCode == RetrieveResultCode.Success && result.Data != null)

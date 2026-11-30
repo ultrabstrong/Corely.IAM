@@ -90,13 +90,20 @@ CSS is auto-served from `_content/Corely.IAM.Web/`. Reference it in your layout:
   },
   "SecurityOptions": {
     "AuthTokenTtlSeconds": 3600,
-    "AuthSessionTtlSeconds": 604800
+    "AuthSessionTtlSeconds": 604800,
+    "PasskeyRelyingPartyId": "example.com",
+    "PasskeyRelyingPartyName": "Example"
   },
   "Database": {
     "Provider": "mssql"
   }
 }
 ```
+
+Passkeys need `PasskeyRelyingPartyId`, the site's host name (or a parent of it), and a name users
+see in their passkey list. Leave them out and the passkey sections stay hidden. With a platform
+account the two come from its Security page instead, like every security setting. See
+[Two Factor Authentication](../../Corely.IAM/Docs/mfa.md#passkeys).
 
 ## Your Own Blazor Pages
 
@@ -129,12 +136,14 @@ renders no component that links to another IAM page.
 **Or compose your own profile page.** The `Profile` component needs links; its sections do not:
 
 ```razor
-<TotpSection />
-<PasswordSection HasBasicAuth="_hasBasicAuth" HasLinkedIdentity="_linkedIdentities.Count > 0" OnStatusChanged="ReloadAsync" />
+<TotpSection Revision="_revision" OnStatusChanged="ReloadAsync" OnRecoveryCodesIssued="codes => _issuedCodes = codes" />
+<PasskeySection Revision="_revision" OnStatusChanged="ReloadAsync" OnRecoveryCodesIssued="codes => _issuedCodes = codes" />
+<RecoveryCodesSection Revision="_revision" IssuedCodes="_issuedCodes" OnStatusChanged="ReloadAsync" />
+<PasswordSection HasBasicAuth="_hasBasicAuth" HasLinkedIdentity="_linkedIdentities.Count > 0" Revision="_revision" OnStatusChanged="ReloadAsync" />
 <LinkedIdentitiesSection LinkedIdentities="_linkedIdentities" OnStatusChanged="ReloadAsync" />
 ```
 
-`IFederatedIdentityService.GetAuthMethodsAsync()` supplies the values.
+`IFederatedIdentityService.GetAuthMethodsAsync()` supplies the values. `ReloadAsync` bumps `_revision` so the second factor sections reload after any change, and `_issuedCodes` carries the recovery codes issued with a first second factor to the section that shows them.
 
 **Replace the sign-in layout.** The pages render inside `Pages/Shared/_AuthLayout.cshtml`, which
 carries this package's name and a Create Account link. An app file at the same path takes

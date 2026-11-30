@@ -5,6 +5,7 @@ using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Roles.Models;
 using Corely.IAM.Security.Enums;
@@ -243,6 +244,13 @@ internal class RetrievalServiceAuditDecorator(IRetrievalService inner, IAuditPro
             AccountId = accountId,
             ResourceIds = [accountId],
         };
+
+    public Task<RetrieveSingleResult<List<Passkey>>> ListPasskeysAsync() =>
+        _auditProvider.RecordAsync(
+            OwnUser(),
+            () => _inner.ListPasskeysAsync(),
+            r => AuditOutcome.Of(r.ResultCode)
+        );
 
     private static AuditCall OwnUser() => Read(User.RESOURCE_TYPE) with { AccountId = Guid.Empty };
 }

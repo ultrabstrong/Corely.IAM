@@ -4,6 +4,7 @@ using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Extensions;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Roles.Models;
 using Corely.IAM.Security.Models;
@@ -217,6 +218,14 @@ internal class RetrievalServiceTelemetryDecorator(
             nameof(RetrievalService),
             new { },
             () => _inner.GetUserAsymmetricSignatureProviderAsync(),
+            logResult: true
+        );
+
+    public async Task<RetrieveSingleResult<List<Passkey>>> ListPasskeysAsync() =>
+        await _logger.ExecuteWithLoggingAsync(
+            nameof(RetrievalService),
+            new { },
+            () => _inner.ListPasskeysAsync(),
             logResult: true
         );
 }

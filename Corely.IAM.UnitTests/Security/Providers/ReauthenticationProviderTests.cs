@@ -3,11 +3,12 @@ using Corely.IAM.BasicAuths.Entities;
 using Corely.IAM.BasicAuths.Models;
 using Corely.IAM.BasicAuths.Processors;
 using Corely.IAM.FederatedIdentities.Processors;
+using Corely.IAM.Models;
+using Corely.IAM.Passkeys.Enums;
+using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Security.Entities;
 using Corely.IAM.Security.Models;
 using Corely.IAM.Security.Providers;
-using Corely.IAM.TotpAuths.Models;
-using Corely.IAM.TotpAuths.Processors;
 using Corely.IAM.Users.Entities;
 using Corely.IAM.Users.Providers;
 using Microsoft.Extensions.Options;
@@ -23,7 +24,7 @@ public class ReauthenticationProviderTests
     private readonly ServiceFactory _serviceFactory = new();
     private readonly IRepo<UserEntity> _userRepo;
     private readonly Mock<IBasicAuthProcessor> _basicAuthProcessorMock = new();
-    private readonly Mock<ITotpAuthProcessor> _totpAuthProcessorMock = new();
+    private readonly Mock<ISecondFactorProvider> _secondFactorProviderMock = new();
     private readonly Mock<TimeProvider> _timeProviderMock = new();
     private readonly SecurityOptions _securityOptions = new()
     {
@@ -58,7 +59,7 @@ public class ReauthenticationProviderTests
         _provider = new ReauthenticationProvider(
             _userRepo,
             _basicAuthProcessorMock.Object,
-            _totpAuthProcessorMock.Object,
+            _secondFactorProviderMock.Object,
             FixedSecurityPolicyProvider.From(_securityOptions),
             _timeProviderMock.Object,
             _serviceFactory.GetRequiredService<IReadonlyRepo<BasicAuthEntity>>(),
@@ -184,13 +185,14 @@ public class ReauthenticationProviderTests
     }
 
     [Fact]
-    public async Task VerifyTotpCode_Succeeds_WhenTotpIsNotEnabled()
+    public async Task VerifySecondFactor_Succeeds_WhenTheUserHasNoSecondFactor()
     {
-        _totpAuthProcessorMock
-            .Setup(m => m.IsTotpEnabledAsync(It.IsAny<Guid>()))
-            .ReturnsAsync(false);
+        SetupFactors(SecondFactors.None);
 
-        var result = await _provider.VerifyTotpCodeAsync(Guid.CreateVersion7(), null);
+        var result = await _provider.VerifySecondFactorAsync(
+            Guid.CreateVersion7(),
+            new SecondFactorProof(null, null)
+        );
 
         Assert.Equal(ReauthenticationResultCode.Success, result.ResultCode);
     }
@@ -198,56 +200,72 @@ public class ReauthenticationProviderTests
     [Theory]
     [InlineData(null)]
     [InlineData(" ")]
-    public async Task VerifyTotpCode_RequiresACode_WhenTotpIsEnabled(string? code)
+    public async Task VerifySecondFactor_RequiresProof_WhenTheUserHasASecondFactor(string? code)
     {
-        _totpAuthProcessorMock
-            .Setup(m => m.IsTotpEnabledAsync(It.IsAny<Guid>()))
-            .ReturnsAsync(true);
+        SetupFactors(new SecondFactors(true, false, null));
 
-        var result = await _provider.VerifyTotpCodeAsync(Guid.CreateVersion7(), code);
+        var result = await _provider.VerifySecondFactorAsync(
+            Guid.CreateVersion7(),
+            new SecondFactorProof(code, null)
+        );
 
-        Assert.Equal(ReauthenticationResultCode.TotpRequiredError, result.ResultCode);
+        Assert.Equal(ReauthenticationResultCode.SecondFactorRequiredError, result.ResultCode);
     }
 
-    [Fact]
-    public async Task VerifyTotpCode_Refuses_WhenTheCodeIsWrong()
+    [Theory]
+    [InlineData(true, ReauthenticationResultCode.Success)]
+    [InlineData(false, ReauthenticationResultCode.InvalidSecondFactorError)]
+    public async Task VerifySecondFactor_ChecksTheCode(bool valid, Enum expected)
     {
-        SetupEnabledTotp(VerifyTotpOrRecoveryCodeResultCode.InvalidCodeError);
+        SetupFactors(new SecondFactors(true, false, null));
+        _secondFactorProviderMock
+            .Setup(m => m.VerifyCodeAsync(It.IsAny<Guid>(), "123456"))
+            .ReturnsAsync(valid);
 
-        var result = await _provider.VerifyTotpCodeAsync(Guid.CreateVersion7(), "000000");
+        var result = await _provider.VerifySecondFactorAsync(
+            Guid.CreateVersion7(),
+            new SecondFactorProof("123456", null)
+        );
 
-        Assert.Equal(ReauthenticationResultCode.InvalidTotpCodeError, result.ResultCode);
+        Assert.Equal((ReauthenticationResultCode)expected, result.ResultCode);
     }
 
-    [Fact]
-    public async Task VerifyTotpCode_Succeeds_WithAValidTotpCode()
+    [Theory]
+    [InlineData(true, ReauthenticationResultCode.Success)]
+    [InlineData(false, ReauthenticationResultCode.InvalidSecondFactorError)]
+    public async Task VerifySecondFactor_ChecksThePasskeyForReauthentication(
+        bool valid,
+        Enum expected
+    )
     {
-        SetupEnabledTotp(VerifyTotpOrRecoveryCodeResultCode.TotpCodeValid);
-
-        var result = await _provider.VerifyTotpCodeAsync(Guid.CreateVersion7(), "123456");
-
-        Assert.Equal(ReauthenticationResultCode.Success, result.ResultCode);
-    }
-
-    [Fact]
-    public async Task VerifyTotpCode_Succeeds_WithARecoveryCode()
-    {
-        SetupEnabledTotp(VerifyTotpOrRecoveryCodeResultCode.RecoveryCodeValid);
-
-        var result = await _provider.VerifyTotpCodeAsync(Guid.CreateVersion7(), "ABCD-EFGH");
-
-        Assert.Equal(ReauthenticationResultCode.Success, result.ResultCode);
-    }
-
-    private void SetupEnabledTotp(VerifyTotpOrRecoveryCodeResultCode verifyResultCode)
-    {
-        _totpAuthProcessorMock
-            .Setup(m => m.IsTotpEnabledAsync(It.IsAny<Guid>()))
-            .ReturnsAsync(true);
-        _totpAuthProcessorMock
+        var userId = Guid.CreateVersion7();
+        var assertion = new PasskeyAssertion("id", "data", "client", "signature", null);
+        SetupFactors(new SecondFactors(false, true, null));
+        _secondFactorProviderMock
             .Setup(m =>
-                m.VerifyTotpOrRecoveryCodeAsync(It.IsAny<VerifyTotpOrRecoveryCodeRequest>())
+                m.VerifyPasskeyAsync(
+                    userId,
+                    assertion,
+                    PasskeyChallengePurpose.Reauthenticate,
+                    null
+                )
             )
-            .ReturnsAsync(new VerifyTotpOrRecoveryCodeResult(verifyResultCode, string.Empty));
+            .ReturnsAsync(valid);
+
+        var result = await _provider.VerifySecondFactorAsync(
+            userId,
+            new SecondFactorProof("ignored", assertion)
+        );
+
+        Assert.Equal((ReauthenticationResultCode)expected, result.ResultCode);
+        _secondFactorProviderMock.Verify(
+            m => m.VerifyCodeAsync(It.IsAny<Guid>(), It.IsAny<string>()),
+            Times.Never
+        );
     }
+
+    private void SetupFactors(SecondFactors factors) =>
+        _secondFactorProviderMock
+            .Setup(m => m.GetSecondFactorsAsync(It.IsAny<Guid>()))
+            .ReturnsAsync(factors);
 }

@@ -20,7 +20,7 @@ internal class PlatformSecuritySettingsEntity : IHasCreatedUtc, IHasModifiedUtc
     public int AuthSessionIdleTimeoutSeconds { get; set; }
     public int RefreshReuseGraceSeconds { get; set; }
     public int MfaChallengeTimeoutSeconds { get; set; }
-    public int TotpRecoveryCodeCount { get; set; }
+    public int RecoveryCodeCount { get; set; }
     public bool ApiKeysEnabled { get; set; }
     public bool PlatformAccountApiKeysEnabled { get; set; }
     public int ApiKeyMaxLifetimeDays { get; set; }
@@ -28,6 +28,8 @@ internal class PlatformSecuritySettingsEntity : IHasCreatedUtc, IHasModifiedUtc
     public bool RequireVerifiedEmail { get; set; }
     public int EmailVerificationTtlSeconds { get; set; }
     public int EmailVerificationResendSeconds { get; set; }
+    public string PasskeyRelyingPartyId { get; set; } = string.Empty;
+    public string PasskeyRelyingPartyName { get; set; } = string.Empty;
     public DateTime CreatedUtc { get; set; }
     public DateTime? ModifiedUtc { get; set; }
 }

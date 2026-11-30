@@ -204,7 +204,7 @@ public class SettingChangeExtensionsTests
         "Users will have 90 seconds to enter a code, instead of 5 minutes."
     )]
     [InlineData(
-        PlatformSetting.TotpRecoveryCodeCount,
+        PlatformSetting.RecoveryCodeCount,
         10,
         20,
         "New sets of recovery codes will hold 20 codes, instead of 10."
@@ -213,6 +213,28 @@ public class SettingChangeExtensionsTests
     {
         Assert.Equal(expected, Consequence(setting, was, now));
     }
+
+    [Theory]
+    [InlineData("", "example.com", "Users can add passkeys for example.com.")]
+    [InlineData(
+        "example.com",
+        "",
+        "Users can no longer add passkeys. Passkeys already added stop working, and users who have only a passkey must sign in with a recovery code."
+    )]
+    [InlineData(
+        "example.com",
+        "other.com",
+        "Passkeys will be made for other.com. Passkeys made for example.com stop working, and users who have only a passkey must sign in with a recovery code."
+    )]
+    public void Consequence_PasskeyDomain(string was, string now, string expected) =>
+        Assert.Equal(expected, Consequence(PlatformSetting.PasskeyRelyingPartyId, was, now));
+
+    [Fact]
+    public void Consequence_PasskeyName() =>
+        Assert.Equal(
+            "New passkeys will show the name Example in the user's passkey list.",
+            Consequence(PlatformSetting.PasskeyRelyingPartyName, "", "Example")
+        );
 
     [Theory]
     [InlineData(

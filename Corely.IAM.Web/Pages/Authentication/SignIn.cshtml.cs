@@ -60,11 +60,7 @@ public class SignInModel(
         );
 
         if (result.ResultCode == SignInResultCode.MfaRequiredChallenge)
-        {
-            TempData["MfaChallengeToken"] = result.MfaChallengeToken;
-            TempData[RETURN_URL_TEMP_DATA_KEY] = ReturnUrl;
-            return Redirect(AppRoutes.VerifyMfa);
-        }
+            return VerifyMfaModel.RedirectFor(this, result, ReturnUrl);
 
         if (result.ResultCode == SignInResultCode.EmailVerificationRequiredChallenge)
             return VerifyEmailModel.RedirectFor(this, result, ReturnUrl);

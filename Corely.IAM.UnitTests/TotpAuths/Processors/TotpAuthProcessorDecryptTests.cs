@@ -1,13 +1,10 @@
 using Corely.DataAccess.Interfaces.Repos;
-using Corely.IAM.Platform.Models;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.TotpAuths.Entities;
-using Corely.IAM.TotpAuths.Models;
 using Corely.IAM.TotpAuths.Processors;
 using Corely.IAM.TotpAuths.Providers;
 using Corely.Security.Encryption;
 using Corely.Security.Encryption.Factories;
-using Corely.Security.Hashing.Factories;
 using Microsoft.Extensions.Logging;
 
 namespace Corely.IAM.UnitTests.TotpAuths.Processors;
@@ -27,18 +24,11 @@ public class TotpAuthProcessorDecryptTests
         _totpProvider = _serviceFactory.GetRequiredService<ITotpProvider>();
         _securityConfig = _serviceFactory.GetRequiredService<ISecurityConfigurationProvider>();
 
-        var timeProvider = new Mock<TimeProvider>();
-        timeProvider.Setup(x => x.GetUtcNow()).Returns(DateTimeOffset.UtcNow);
-
         _processor = new TotpAuthProcessor(
             _serviceFactory.GetRequiredService<IRepo<TotpAuthEntity>>(),
-            _serviceFactory.GetRequiredService<IRepo<TotpRecoveryCodeEntity>>(),
             _totpProvider,
             _securityConfig,
             new SymmetricEncryptionProviderFactory(CURRENT_DEFAULT_PROVIDER),
-            _serviceFactory.GetRequiredService<IHashProviderFactory>(),
-            new FixedSecurityPolicyProvider(SecurityPolicy.Default),
-            timeProvider.Object,
             _serviceFactory.GetRequiredService<ILogger<TotpAuthProcessor>>()
         );
     }
@@ -63,14 +53,14 @@ public class TotpAuthProcessorDecryptTests
                 UserId = userId,
                 EncryptedSecret = encryptedSecret,
                 IsEnabled = true,
-                RecoveryCodes = [],
             }
         );
 
-        var result = await _processor.VerifyTotpOrRecoveryCodeAsync(
-            new VerifyTotpOrRecoveryCodeRequest(userId, _totpProvider.GenerateCode(secret))
+        var result = await _processor.VerifyTotpCodeAsync(
+            userId,
+            _totpProvider.GenerateCode(secret)
         );
 
-        Assert.Equal(VerifyTotpOrRecoveryCodeResultCode.TotpCodeValid, result.ResultCode);
+        Assert.True(result);
     }
 }

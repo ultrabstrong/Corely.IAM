@@ -171,10 +171,10 @@ Complete reference of all result code enums across Corely.IAM.
 | `SignatureKeyNotFoundError` | User signature key missing |
 | `AccountNotFoundError` | Target account not found |
 | `InvalidAuthTokenError` | Token generation failed |
-| `MfaRequiredChallenge` | TOTP is enabled; MFA challenge issued |
-| `InvalidMfaCodeError` | TOTP or recovery code is invalid |
+| `MfaRequiredChallenge` | The user has a second factor; a challenge was issued, with `SecondFactors` saying which kinds |
+| `InvalidMfaCodeError` | The code, recovery code or passkey did not check out |
 | `MfaChallengeExpiredError` | MFA challenge expired or already used |
-| `TwoFactorRequiredError` | A platform member without TOTP enabled tried to enter the platform account or an account they do not belong to |
+| `TwoFactorRequiredError` | A platform member with no second factor tried to enter the platform account or an account they do not belong to |
 
 ### UserAuthTokenValidationResultCode
 
@@ -196,7 +196,7 @@ Complete reference of all result code enums across Corely.IAM.
 | `SignatureKeyNotFoundError` | User signature key missing |
 | `AccountNotFoundError` | The session's account is no longer reachable |
 | `SessionExpiredError` | Idle timeout or session lifetime passed |
-| `TwoFactorRequiredError` | A platform member lost TOTP while in an account they do not belong to |
+| `TwoFactorRequiredError` | A platform member removed their last second factor while in an account they do not belong to |
 | `RefreshTokenReusedError` | A spent refresh token came back after the reuse grace; the session was ended |
 | `RefreshTokenAlreadyRotatedError` | Another renewal spent the token moments ago; the session continues |
 
@@ -248,8 +248,10 @@ Complete reference of all result code enums across Corely.IAM.
 
 | Code | Meaning |
 |------|---------|
-| `Success` | TOTP setup initiated, secret and recovery codes returned |
+| `Success` | TOTP setup initiated; the secret is returned, and recovery codes when this is the first second factor |
 | `AlreadyEnabledError` | TOTP is already enabled for this user |
+| `SecondFactorRequiredError` | The user has a second factor and none was given |
+| `InvalidSecondFactorError` | The code, recovery code or passkey did not check out |
 | `UnauthorizedError` | No authenticated user context (system context not allowed) |
 
 ### ConfirmTotpResultCode
@@ -266,35 +268,72 @@ Complete reference of all result code enums across Corely.IAM.
 
 | Code | Meaning |
 |------|---------|
-| `Success` | TOTP disabled and removed |
+| `Success` | TOTP disabled and removed; recovery codes go too when no second factor remains |
 | `NotFoundError` | TOTP is not enabled |
 | `InvalidCodeError` | TOTP code does not match |
 | `UnauthorizedError` | No authenticated user context (system context not allowed) |
 
-### TotpStatusResultCode
+### SecondFactorStatusResultCode
 
 | Code | Meaning |
 |------|---------|
 | `Success` | Status retrieved |
 | `UnauthorizedError` | No authenticated user context (system context not allowed) |
 
-### RegenerateTotpRecoveryCodesResultCode
+### RegenerateRecoveryCodesResultCode
 
 | Code | Meaning |
 |------|---------|
-| `Success` | New recovery codes generated |
-| `NotFoundError` | No TOTP setup found |
-| `NotEnabledError` | TOTP is not yet enabled |
+| `Success` | New recovery codes generated; the old set no longer works |
+| `NoSecondFactorError` | The user has no second factor for recovery codes to back up |
+| `SecondFactorRequiredError` | The user has a second factor and none was given |
+| `InvalidSecondFactorError` | The code, recovery code or passkey did not check out |
 | `UnauthorizedError` | No authenticated user context (system context not allowed) |
 
-### VerifyTotpOrRecoveryCodeResultCode
+## Passkey Result Codes
+
+### StartPasskeyRegistrationResultCode
 
 | Code | Meaning |
 |------|---------|
-| `TotpCodeValid` | TOTP code verified |
-| `RecoveryCodeValid` | Recovery code verified (now consumed) |
-| `NotFoundError` | TOTP is not enabled |
-| `InvalidCodeError` | Neither TOTP nor recovery code matched |
+| `Success` | Creation options returned |
+| `PasskeysNotConfiguredError` | No passkey domain is set |
+| `UserNotFoundError` | The user no longer exists |
+| `SecondFactorRequiredError` | The user has a second factor and none was given |
+| `InvalidSecondFactorError` | The code, recovery code or passkey did not check out |
+| `UnauthorizedError` | No authenticated user context (system context not allowed) |
+
+### RegisterPasskeyResultCode
+
+| Code | Meaning |
+|------|---------|
+| `Success` | Passkey stored; recovery codes returned when it is the first second factor |
+| `PasskeysNotConfiguredError` | No passkey domain is set |
+| `ChallengeNotFoundError` | The challenge is unknown, expired, used or someone else's |
+| `InvalidAttestationError` | The browser's response did not check out |
+| `CredentialExistsError` | This passkey is already registered |
+| `ValidationError` | Overlong name |
+| `UnauthorizedError` | No authenticated user context (system context not allowed) |
+
+### DeregisterPasskeyResultCode
+
+| Code | Meaning |
+|------|---------|
+| `Success` | Passkey removed |
+| `NotFoundError` | No such passkey belongs to the user |
+| `SecondFactorRequiredError` | No second factor was given |
+| `InvalidSecondFactorError` | The code, recovery code or passkey did not check out |
+| `UnauthorizedError` | No authenticated user context (system context not allowed) |
+
+### StartPasskeyVerificationResultCode
+
+| Code | Meaning |
+|------|---------|
+| `Success` | Request options returned |
+| `PasskeysNotConfiguredError` | No passkey domain is set |
+| `NoPasskeysError` | The user has no passkey |
+| `MfaChallengeExpiredError` | The sign in challenge is unknown, expired, used or out of attempts |
+| `UnauthorizedError` | No authenticated user context (system context not allowed) |
 
 ## Federated Identity Result Codes
 
@@ -323,8 +362,8 @@ Complete reference of all result code enums across Corely.IAM.
 |------|---------|
 | `Success` | Password added |
 | `BasicAuthExistsError` | User already has a password; change it with `ModifyPasswordAsync` |
-| `TotpRequiredError` | TOTP is enabled and no code was given |
-| `InvalidTotpCodeError` | The TOTP or recovery code is wrong |
+| `SecondFactorRequiredError` | The user has a second factor and none was given |
+| `InvalidSecondFactorError` | The code, recovery code or passkey did not check out |
 | `PasswordValidationError` | Password doesn't meet requirements |
 | `ValidationError` | Input validation failed |
 | `UnauthorizedError` | No user context, or system context |
@@ -339,8 +378,8 @@ Complete reference of all result code enums across Corely.IAM.
 | `BasicAuthNotFoundError` | User has no password; add one with `RegisterPasswordAsync` |
 | `InvalidCurrentPasswordError` | Current password missing or wrong. A wrong one counts toward the sign in lockout |
 | `UserLockedError` | User is locked out after too many failed attempts |
-| `TotpRequiredError` | TOTP is enabled and no code was given |
-| `InvalidTotpCodeError` | The TOTP or recovery code is wrong |
+| `SecondFactorRequiredError` | The user has a second factor and none was given |
+| `InvalidSecondFactorError` | The code, recovery code or passkey did not check out |
 | `PasswordValidationError` | New password doesn't meet requirements |
 | `ValidationError` | Input validation failed |
 | `UnauthorizedError` | No user context, or system context |
@@ -354,6 +393,6 @@ Complete reference of all result code enums across Corely.IAM.
 | `LastAuthMethodError` | Cannot remove the only authentication method |
 | `InvalidCurrentPasswordError` | Current password missing or wrong. A wrong one counts toward the sign in lockout |
 | `UserLockedError` | User is locked out after too many failed attempts |
-| `TotpRequiredError` | TOTP is enabled and no code was given |
-| `InvalidTotpCodeError` | The TOTP or recovery code is wrong |
+| `SecondFactorRequiredError` | The user has a second factor and none was given |
+| `InvalidSecondFactorError` | The code, recovery code or passkey did not check out |
 | `UnauthorizedError` | No user context, or system context |

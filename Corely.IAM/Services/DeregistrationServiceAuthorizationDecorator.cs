@@ -90,4 +90,14 @@ internal class DeregistrationServiceAuthorizationDecorator(
                     "Unauthorized"
                 )
             );
+
+    public Task<DeregisterPasskeyResult> DeregisterPasskeyAsync(DeregisterPasskeyRequest request) =>
+        _authorizationProvider.IsNonSystemUserContext()
+            ? _inner.DeregisterPasskeyAsync(request)
+            : Task.FromResult(
+                new DeregisterPasskeyResult(
+                    DeregisterPasskeyResultCode.UnauthorizedError,
+                    "Unauthorized"
+                )
+            );
 }

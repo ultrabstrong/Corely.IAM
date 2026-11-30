@@ -4,6 +4,8 @@ public enum EnableTotpResultCode
 {
     Success,
     AlreadyEnabledError,
+    SecondFactorRequiredError,
+    InvalidSecondFactorError,
     UnauthorizedError,
 }
 

@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 
 <div class="section-divider mb-4">
-    <div class="section-divider-label">Encryption &amp; Signing</div>
+    <div class="section-divider-label"><span><i class="bi bi-file-earmark-lock me-2" aria-hidden="true"></i>Encryption &amp; Signing</span></div>
     <p class="text-muted mb-3">
         @DescriptionText Keys are provisioned automatically and stored encrypted - use the tools
         below to encrypt, decrypt and sign messages with them.
@@ -234,10 +234,7 @@
             </div>
         </div>
     }
-    <div class="mb-1">
-        <label class="form-label">Authenticator or recovery code, if you use two factor</label>
-        <input type="text" class="form-control form-control-sm" autocomplete="one-time-code" @bind="_revealTotpCode" />
-    </div>
+    <SecondFactorInput @bind-Code="_revealSecondFactorCode" OnPasskeyAssertion="SubmitProofWithPasskeyAsync" Label="Your second factor, if you use one" />
 </FormModal>
 
 @RevealedKeyModal
@@ -260,13 +257,13 @@
     public Func<KeyType, Task<ModifyResult>>? RotateKeyAsync { get; set; }
 
     [Parameter]
-    public Func<KeyType, string?, string?, Task<CompromiseAccountKeyResult>>? RotateCompromisedKeyAsync { get; set; }
+    public Func<KeyType, string?, string?, PasskeyAssertion?, Task<CompromiseAccountKeyResult>>? RotateCompromisedKeyAsync { get; set; }
 
     [Parameter]
-    public Func<KeyType, int, string?, string?, Task<CompromiseAccountKeyResult>>? MarkKeyCompromisedAsync { get; set; }
+    public Func<KeyType, int, string?, string?, PasskeyAssertion?, Task<CompromiseAccountKeyResult>>? MarkKeyCompromisedAsync { get; set; }
 
     [Parameter]
-    public Func<KeyType, string?, string?, Task<RevealAccountKeyResult>>? RevealKeyAsync { get; set; }
+    public Func<KeyType, string?, string?, PasskeyAssertion?, Task<RevealAccountKeyResult>>? RevealKeyAsync { get; set; }
 
     [Parameter]
     public bool ShowKeyVersions { get; set; }
@@ -296,9 +293,9 @@
     private string _proofTitle = string.Empty;
     private string _proofConfirmText = string.Empty;
     private RenderFragment? _proofWarning;
-    private Func<string?, string?, Task>? _proofAction;
+    private Func<string?, string?, PasskeyAssertion?, Task>? _proofAction;
     private string _revealPassword = string.Empty;
-    private string? _revealTotpCode;
+    private string? _revealSecondFactorCode;
     private string? _proofReturnQuery;
     private bool _resumeProof = true;
     private string? _revealError;
@@ -480,7 +477,7 @@
             keyType.CopyKeyLabel(),
             "Show key",
             KeyWarning(keyType),
-            (password, totpCode) => RevealAsync(keyType, password, totpCode),
+            (password, code, passkey) => RevealAsync(keyType, password, code, passkey),
             $"{PROOF_ACTION_QUERY_KEY}=reveal&{PROOF_KEY_QUERY_KEY}={keyType}"
         );
 
@@ -489,13 +486,13 @@
             $"Mark version {version} compromised",
             "Mark compromised",
             CompromiseWarning(keyType),
-            (password, totpCode) => MarkVersionAsync(keyType, version, password, totpCode),
+            (password, code, passkey) => MarkVersionAsync(keyType, version, password, code, passkey),
             $"{PROOF_ACTION_QUERY_KEY}=mark&{PROOF_KEY_QUERY_KEY}={keyType}&{PROOF_VERSION_QUERY_KEY}={version}"
         );
 
     private bool ReturnedFromProof { get; set; }
 
-    private void AskForProof(string title, string confirmText, RenderFragment warning, Func<string?, string?, Task> action, string returnQuery, bool returnedFromProof = false)
+    private void AskForProof(string title, string confirmText, RenderFragment warning, Func<string?, string?, PasskeyAssertion?, Task> action, string returnQuery, bool returnedFromProof = false)
     {
         _proofTitle = title;
         _proofConfirmText = confirmText;
@@ -504,7 +501,7 @@
         _proofReturnQuery = returnQuery;
         ReturnedFromProof = returnedFromProof;
         _revealPassword = string.Empty;
-        _revealTotpCode = null;
+        _revealSecondFactorCode = null;
         _revealError = null;
         ClearRevealedKey();
         if (!CanProveIdentity)
@@ -537,14 +534,14 @@
         switch (query[PROOF_ACTION_QUERY_KEY].ToString())
         {
             case "reveal" when RevealKeyAsync != null:
-                AskForProof(keyType.CopyKeyLabel(), "Show key", KeyWarning(keyType), (password, totpCode) => RevealAsync(keyType, password, totpCode), $"{PROOF_ACTION_QUERY_KEY}=reveal&{PROOF_KEY_QUERY_KEY}={keyType}", true);
+                AskForProof(keyType.CopyKeyLabel(), "Show key", KeyWarning(keyType), (password, code, passkey) => RevealAsync(keyType, password, code, passkey), $"{PROOF_ACTION_QUERY_KEY}=reveal&{PROOF_KEY_QUERY_KEY}={keyType}", true);
                 break;
             case "mark" when MarkKeyCompromisedAsync != null && int.TryParse(query[PROOF_VERSION_QUERY_KEY], out var version):
-                AskForProof($"Mark version {version} compromised", "Mark compromised", CompromiseWarning(keyType), (password, totpCode) => MarkVersionAsync(keyType, version, password, totpCode), $"{PROOF_ACTION_QUERY_KEY}=mark&{PROOF_KEY_QUERY_KEY}={keyType}&{PROOF_VERSION_QUERY_KEY}={version}", true);
+                AskForProof($"Mark version {version} compromised", "Mark compromised", CompromiseWarning(keyType), (password, code, passkey) => MarkVersionAsync(keyType, version, password, code, passkey), $"{PROOF_ACTION_QUERY_KEY}=mark&{PROOF_KEY_QUERY_KEY}={keyType}&{PROOF_VERSION_QUERY_KEY}={version}", true);
                 break;
             case "rotate" when RotateCompromisedKeyAsync != null:
                 _rotateKeyType = keyType;
-                AskForProof("Rotate and mark compromised", "Rotate and mark compromised", CompromiseWarning(keyType), (password, totpCode) => RotateCompromisedAsync(keyType, password, totpCode), $"{PROOF_ACTION_QUERY_KEY}=rotate&{PROOF_KEY_QUERY_KEY}={keyType}", true);
+                AskForProof("Rotate and mark compromised", "Rotate and mark compromised", CompromiseWarning(keyType), (password, code, passkey) => RotateCompromisedAsync(keyType, password, code, passkey), $"{PROOF_ACTION_QUERY_KEY}=rotate&{PROOF_KEY_QUERY_KEY}={keyType}", true);
                 break;
             default:
                 return;
@@ -552,23 +549,27 @@
         StateHasChanged();
     }
 
-    private async Task SubmitProofAsync()
+    private Task SubmitProofAsync() => SubmitProofWithPasskeyAsync(null);
+
+    private async Task SubmitProofWithPasskeyAsync(PasskeyAssertion? passkey)
     {
         if (_proofAction == null) return;
         var action = _proofAction;
         var password = _revealPassword;
-        var totpCode = _revealTotpCode;
+        var code = _revealSecondFactorCode;
         _revealPassword = string.Empty;
-        _revealTotpCode = null;
+        _revealSecondFactorCode = null;
         _proofAction = null;
         ReturnedFromProof = false;
-        await action(password, totpCode);
+        if (passkey != null)
+            _proofModal.Hide();
+        await action(password, code, passkey);
     }
 
-    private async Task RevealAsync(KeyType keyType, string? password, string? totpCode)
+    private async Task RevealAsync(KeyType keyType, string? password, string? code, PasskeyAssertion? passkey)
     {
         if (RevealKeyAsync == null) return;
-        var result = await RevealKeyAsync(keyType, password, totpCode);
+        var result = await RevealKeyAsync(keyType, password, code, passkey);
         if (result.ResultCode != RevealAccountKeyResultCode.Success)
         {
             _revealError = result.Message;
@@ -641,7 +642,7 @@
                 "Rotate and mark compromised",
                 "Rotate and mark compromised",
                 CompromiseWarning(keyType),
-                (password, totpCode) => RotateCompromisedAsync(keyType, password, totpCode),
+                (password, code, passkey) => RotateCompromisedAsync(keyType, password, code, passkey),
                 $"{PROOF_ACTION_QUERY_KEY}=rotate&{PROOF_KEY_QUERY_KEY}={keyType}"
             );
             return;
@@ -655,20 +656,20 @@
             : "Key rotated. Everything below now uses the new key.";
     }
 
-    private async Task RotateCompromisedAsync(KeyType keyType, string? password, string? totpCode)
+    private async Task RotateCompromisedAsync(KeyType keyType, string? password, string? code, PasskeyAssertion? passkey)
     {
         if (RotateCompromisedKeyAsync == null) return;
         ReportCompromise(
-            await RotateCompromisedKeyAsync(keyType, password, totpCode),
+            await RotateCompromisedKeyAsync(keyType, password, code, passkey),
             "Key rotated and the old key marked compromised. Everything below now uses the new key."
         );
     }
 
-    private async Task MarkVersionAsync(KeyType keyType, int version, string? password, string? totpCode)
+    private async Task MarkVersionAsync(KeyType keyType, int version, string? password, string? code, PasskeyAssertion? passkey)
     {
         if (MarkKeyCompromisedAsync == null) return;
         ReportCompromise(
-            await MarkKeyCompromisedAsync(keyType, version, password, totpCode),
+            await MarkKeyCompromisedAsync(keyType, version, password, code, passkey),
             $"Version {version} marked compromised."
         );
     }

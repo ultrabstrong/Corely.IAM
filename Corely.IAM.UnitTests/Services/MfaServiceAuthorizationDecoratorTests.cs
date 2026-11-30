@@ -1,6 +1,10 @@
+using Corely.IAM.Models;
+using Corely.IAM.RecoveryCodes.Models;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.Services;
 using Corely.IAM.TotpAuths.Models;
+using Corely.IAM.Users.Enums;
+using Corely.IAM.Users.Models;
 
 namespace Corely.IAM.UnitTests.Services;
 
@@ -31,12 +35,14 @@ public class MfaServiceAuthorizationDecoratorTests
             ["code1"]
         );
         _mockAuthorizationProvider.Setup(x => x.IsNonSystemUserContext()).Returns(true);
-        _mockInnerService.Setup(x => x.EnableTotpAsync()).ReturnsAsync(expectedResult);
+        _mockInnerService
+            .Setup(x => x.EnableTotpAsync(It.IsAny<EnableTotpRequest>()))
+            .ReturnsAsync(expectedResult);
 
-        var result = await _decorator.EnableTotpAsync();
+        var result = await _decorator.EnableTotpAsync(new EnableTotpRequest());
 
         Assert.Equal(expectedResult, result);
-        _mockInnerService.Verify(x => x.EnableTotpAsync(), Times.Once);
+        _mockInnerService.Verify(x => x.EnableTotpAsync(It.IsAny<EnableTotpRequest>()), Times.Once);
     }
 
     [Fact]
@@ -44,10 +50,13 @@ public class MfaServiceAuthorizationDecoratorTests
     {
         _mockAuthorizationProvider.Setup(x => x.IsNonSystemUserContext()).Returns(false);
 
-        var result = await _decorator.EnableTotpAsync();
+        var result = await _decorator.EnableTotpAsync(new EnableTotpRequest());
 
         Assert.Equal(EnableTotpResultCode.UnauthorizedError, result.ResultCode);
-        _mockInnerService.Verify(x => x.EnableTotpAsync(), Times.Never);
+        _mockInnerService.Verify(
+            x => x.EnableTotpAsync(It.IsAny<EnableTotpRequest>()),
+            Times.Never
+        );
     }
 
     #endregion
@@ -118,64 +127,145 @@ public class MfaServiceAuthorizationDecoratorTests
 
     #endregion
 
-    #region RegenerateTotpRecoveryCodesAsync
+    #region RegenerateRecoveryCodesAsync
 
     [Fact]
-    public async Task RegenerateTotpRecoveryCodes_DelegatesToInner_WhenHasUserContext()
+    public async Task RegenerateRecoveryCodes_DelegatesToInner_WhenHasUserContext()
     {
-        var expectedResult = new RegenerateTotpRecoveryCodesResult(
-            RegenerateTotpRecoveryCodesResultCode.Success,
+        var expectedResult = new RegenerateRecoveryCodesResult(
+            RegenerateRecoveryCodesResultCode.Success,
             "",
             ["code1", "code2"]
         );
         _mockAuthorizationProvider.Setup(x => x.IsNonSystemUserContext()).Returns(true);
         _mockInnerService
-            .Setup(x => x.RegenerateTotpRecoveryCodesAsync())
+            .Setup(x => x.RegenerateRecoveryCodesAsync(It.IsAny<RegenerateRecoveryCodesRequest>()))
             .ReturnsAsync(expectedResult);
 
-        var result = await _decorator.RegenerateTotpRecoveryCodesAsync();
+        var result = await _decorator.RegenerateRecoveryCodesAsync(
+            new RegenerateRecoveryCodesRequest()
+        );
 
         Assert.Equal(expectedResult, result);
-        _mockInnerService.Verify(x => x.RegenerateTotpRecoveryCodesAsync(), Times.Once);
     }
 
     [Fact]
-    public async Task RegenerateTotpRecoveryCodes_ReturnsUnauthorized_WhenNoUserContext()
+    public async Task RegenerateRecoveryCodes_ReturnsUnauthorized_WhenNoUserContext()
     {
         _mockAuthorizationProvider.Setup(x => x.IsNonSystemUserContext()).Returns(false);
 
-        var result = await _decorator.RegenerateTotpRecoveryCodesAsync();
+        var result = await _decorator.RegenerateRecoveryCodesAsync(
+            new RegenerateRecoveryCodesRequest()
+        );
 
-        Assert.Equal(RegenerateTotpRecoveryCodesResultCode.UnauthorizedError, result.ResultCode);
-        _mockInnerService.Verify(x => x.RegenerateTotpRecoveryCodesAsync(), Times.Never);
+        Assert.Equal(RegenerateRecoveryCodesResultCode.UnauthorizedError, result.ResultCode);
+        _mockInnerService.Verify(
+            x => x.RegenerateRecoveryCodesAsync(It.IsAny<RegenerateRecoveryCodesRequest>()),
+            Times.Never
+        );
     }
 
     #endregion
 
-    #region GetTotpStatusAsync
+    #region GetSecondFactorStatusAsync
 
     [Fact]
-    public async Task GetTotpStatus_DelegatesToInner_WhenHasUserContext()
+    public async Task GetSecondFactorStatus_DelegatesToInner_WhenHasUserContext()
     {
-        var expectedResult = new TotpStatusResult(TotpStatusResultCode.Success, "", true, 5);
+        var expectedResult = new SecondFactorStatusResult(
+            SecondFactorStatusResultCode.Success,
+            "",
+            true,
+            2,
+            SecondFactor.Passkey,
+            5,
+            true
+        );
         _mockAuthorizationProvider.Setup(x => x.IsNonSystemUserContext()).Returns(true);
-        _mockInnerService.Setup(x => x.GetTotpStatusAsync()).ReturnsAsync(expectedResult);
+        _mockInnerService.Setup(x => x.GetSecondFactorStatusAsync()).ReturnsAsync(expectedResult);
 
-        var result = await _decorator.GetTotpStatusAsync();
+        var result = await _decorator.GetSecondFactorStatusAsync();
 
         Assert.Equal(expectedResult, result);
-        _mockInnerService.Verify(x => x.GetTotpStatusAsync(), Times.Once);
     }
 
     [Fact]
-    public async Task GetTotpStatus_ReturnsUnauthorized_WhenNoUserContext()
+    public async Task GetSecondFactorStatus_ReturnsUnauthorized_WhenNoUserContext()
     {
         _mockAuthorizationProvider.Setup(x => x.IsNonSystemUserContext()).Returns(false);
 
-        var result = await _decorator.GetTotpStatusAsync();
+        var result = await _decorator.GetSecondFactorStatusAsync();
 
-        Assert.Equal(TotpStatusResultCode.UnauthorizedError, result.ResultCode);
-        _mockInnerService.Verify(x => x.GetTotpStatusAsync(), Times.Never);
+        Assert.Equal(SecondFactorStatusResultCode.UnauthorizedError, result.ResultCode);
+        _mockInnerService.Verify(x => x.GetSecondFactorStatusAsync(), Times.Never);
+    }
+
+    #endregion
+
+    #region ModifyPreferredSecondFactorAsync
+
+    [Fact]
+    public async Task ModifyPreferredSecondFactor_DelegatesToInner_WhenHasUserContext()
+    {
+        var request = new UpdatePreferredSecondFactorRequest(SecondFactor.Totp);
+        var expectedResult = new ModifyResult(ModifyResultCode.Success, "");
+        _mockAuthorizationProvider.Setup(x => x.IsNonSystemUserContext()).Returns(true);
+        _mockInnerService
+            .Setup(x => x.ModifyPreferredSecondFactorAsync(request))
+            .ReturnsAsync(expectedResult);
+
+        var result = await _decorator.ModifyPreferredSecondFactorAsync(request);
+
+        Assert.Equal(expectedResult, result);
+    }
+
+    [Fact]
+    public async Task ModifyPreferredSecondFactor_ReturnsUnauthorized_WhenNoUserContext()
+    {
+        _mockAuthorizationProvider.Setup(x => x.IsNonSystemUserContext()).Returns(false);
+
+        var result = await _decorator.ModifyPreferredSecondFactorAsync(
+            new UpdatePreferredSecondFactorRequest(SecondFactor.Totp)
+        );
+
+        Assert.Equal(ModifyResultCode.UnauthorizedError, result.ResultCode);
+        _mockInnerService.Verify(
+            x => x.ModifyPreferredSecondFactorAsync(It.IsAny<UpdatePreferredSecondFactorRequest>()),
+            Times.Never
+        );
+    }
+
+    #endregion
+
+    #region StartPasskeyReauthenticationAsync
+
+    [Fact]
+    public async Task StartPasskeyReauthentication_DelegatesToInner_WhenHasUserContext()
+    {
+        var expectedResult = new StartPasskeyVerificationResult(
+            StartPasskeyVerificationResultCode.Success,
+            "",
+            "{}"
+        );
+        _mockAuthorizationProvider.Setup(x => x.IsNonSystemUserContext()).Returns(true);
+        _mockInnerService
+            .Setup(x => x.StartPasskeyReauthenticationAsync())
+            .ReturnsAsync(expectedResult);
+
+        var result = await _decorator.StartPasskeyReauthenticationAsync();
+
+        Assert.Equal(expectedResult, result);
+    }
+
+    [Fact]
+    public async Task StartPasskeyReauthentication_ReturnsUnauthorized_WhenNoUserContext()
+    {
+        _mockAuthorizationProvider.Setup(x => x.IsNonSystemUserContext()).Returns(false);
+
+        var result = await _decorator.StartPasskeyReauthenticationAsync();
+
+        Assert.Equal(StartPasskeyVerificationResultCode.UnauthorizedError, result.ResultCode);
+        _mockInnerService.Verify(x => x.StartPasskeyReauthenticationAsync(), Times.Never);
     }
 
     #endregion

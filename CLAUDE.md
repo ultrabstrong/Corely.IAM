@@ -185,7 +185,7 @@ git push origin Corely.IAM-v2.3.2
 - **The one exception is a file in `Plans/InProgress/`.** Before tagging, list that folder. If it is
   empty, nothing holds the release. If it has a plan, finish it or move it back to `Plans/New/` first.
   That folder check is the whole rule. Nothing else holds a release:
-  - not a plan in `Plans/New/`, however related, however soon it will be picked up;
+  - not a plan in `Plans/New/` or `Plans/Backlog/`, however related, however soon it will be picked up;
   - not `Plans/Feature-Ideas.md`;
   - not a plan being written or discussed in this session: writing a plan does not put it in progress,
     only moving its file into `Plans/InProgress/` does.

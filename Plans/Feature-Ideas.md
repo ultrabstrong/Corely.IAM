@@ -66,12 +66,6 @@ How long a browser session lasts is fixed today: the refresh cookie lives until 
 - [ ] Checked: the session may use a longer lifetime, a second setting on `SecurityPolicy` with its range
 - Useful on shared computers; unrelated to API keys and native clients
 
-### Passwordless sign in with a passkey
-Sign in with a passkey alone, no password first. Builds on `Plans/Completed/passkeys.md`, which added passkeys as a second factor and already creates them discoverable, with a user handle and the user verified flag stored.
-- [ ] A "Sign in with a passkey" button and browser autofill on the sign in page, finding the user by the user handle the passkey returns
-- [ ] A sign in path that skips the second factor step when the assertion reports user verification, since the passkey is then two factors itself
-- [ ] Decide whether such a sign in satisfies the platform member two factor rule on its own
-
 ### Native app sign in through the browser
 A first party native or desktop app with no browser of its own signs a user in by opening IAM's sign in page in the system browser, so the pages, their bot check and MFA all apply. Authorization code with PKCE.
 - [ ] Session delegation: issue a separate token pair for an already signed in user and another device, with its own device id, so it lists and revokes on its own. IAM has no public way to do this today

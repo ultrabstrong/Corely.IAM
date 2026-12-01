@@ -32,7 +32,7 @@ Self-service user profile page. No permission gates: any authenticated user can 
 - A `table-cards` list of the user's passkeys: name, added, last used, with rename and remove
 - **Add**: straight to the browser's passkey prompt through `passkey.js`; the passkey is named "Passkey 1" (the lowest free number) and renamed from its row. A user who already has a second factor proves it in `SecondFactorModal` first
 - **Remove**: asks for a second factor in `SecondFactorModal` (a code, a recovery code or a passkey)
-- **Preferred factor**: when the user has both an authenticator app and a passkey, which one sign in offers first
+- **Default factor**: with both an authenticator app and a passkey, each card's header shows `DefaultSecondFactor`: a "Default 2FA" badge on the one sign in offers first, and "Set as default 2FA" on the other
 - Uses `IRegistrationService`, `IRetrievalService`, `IModificationService`, `IDeregistrationService` and `IMfaService`
 
 ### Recovery Codes Section (`RecoveryCodesSection`)
@@ -57,6 +57,10 @@ Self-service user profile page. No permission gates: any authenticated user can 
 - User's asymmetric encryption provider
 - User's asymmetric signature provider
 - **Rotate key** on each tab calls `RotateCurrentUserKeyAsync(keyType)` and reloads the providers
+
+### Default Second Factor (`DefaultSecondFactor`)
+- In the authenticator app and passkey card headers; shows nothing unless the user has both
+- The default shows a badge; the other a "Set as default 2FA" button, which saves the choice through `IMfaService.ModifyPreferredSecondFactorAsync`
 
 ### Second Factor Modal (`SecondFactorModal`)
 - Opened by an action that needs the second factor again (`Show(title, message, confirmText, proceed)`): the passkey, authenticator app and recovery code sections

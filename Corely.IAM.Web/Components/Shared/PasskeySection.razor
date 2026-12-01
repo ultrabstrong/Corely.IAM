@@ -4,7 +4,7 @@
 @if (_status is { } status && (status.PasskeysAvailable || status.PasskeyCount > 0))
 {
     <div class="section-divider mb-4 mt-4">
-        <div class="section-divider-label"><span><i class="bi bi-fingerprint me-2" aria-hidden="true"></i>Passkeys</span></div>
+        <div class="section-divider-label"><span><i class="bi bi-fingerprint me-2" aria-hidden="true"></i>Passkeys</span><DefaultSecondFactor Factor="SecondFactor.Passkey" Status="status" OnChanged="OnStatusChanged" OnError="error => SetMessage(false, error)" /></div>
         @if (!string.IsNullOrWhiteSpace(_message))
         {
             <div class="mt-2">
@@ -17,7 +17,8 @@
 
         @if (_passkeys.Count > 0)
         {
-            <table class="table table-striped table-hover table-cards mb-3">
+            <div class="mb-3">
+            <table class="table table-striped table-hover table-cards mb-0">
                 <thead class="list-head"><tr><th>Name</th><th>Added</th><th>Last used</th><th class="table-actions">Actions</th></tr></thead>
                 <tbody>
                     @foreach (var passkey in _passkeys)
@@ -50,6 +51,7 @@
                     }
                 </tbody>
             </table>
+            </div>
         }
 
         @if (status.PasskeysAvailable)
@@ -69,17 +71,6 @@
         else
         {
             <p class="text-muted mb-0">New passkeys cannot be added on this site right now. Your existing ones still work.</p>
-        }
-
-        @if (status.SecondFactors.HasBoth)
-        {
-            <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
-                <label class="form-label mb-0" for="preferred-second-factor">Ask for this first when I sign in</label>
-                <select id="preferred-second-factor" class="form-select form-select-sm w-auto" value="@status.SecondFactors.First" @onchange="ChangePreferredAsync" disabled="@_busy">
-                    <option value="@SecondFactor.Passkey">Passkey</option>
-                    <option value="@SecondFactor.Totp">Authenticator app</option>
-                </select>
-            </div>
         }
     </div>
 }
@@ -244,21 +235,6 @@
             await ChangedAsync(services);
         });
         return proofError;
-    }
-
-    private async Task ChangePreferredAsync(ChangeEventArgs e)
-    {
-        if (!Enum.TryParse<SecondFactor>(e.Value?.ToString(), out var preferred))
-            return;
-
-        await RunAsync(async services =>
-        {
-            var result = await services.GetRequiredService<IMfaService>().ModifyPreferredSecondFactorAsync(
-                new UpdatePreferredSecondFactorRequest(preferred));
-            if (result.ResultCode != ModifyResultCode.Success)
-                SetMessage(false, result.Message);
-            await LoadAsync(services);
-        });
     }
 
     private async Task ChangedAsync(IServiceProvider services)

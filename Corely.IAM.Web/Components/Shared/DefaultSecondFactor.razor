@@ -1,0 +1,51 @@
+@inherits OperationComponentBase
+
+@if (Status is { } status && status.SecondFactors.HasBoth)
+{
+    @if (status.SecondFactors.First == Factor)
+    {
+        <span class="badge text-bg-success">Default 2FA</span>
+    }
+    else
+    {
+        <button type="button" class="btn btn-outline-primary btn-sm" @onclick="SetAsDefaultAsync" disabled="@_busy">Set as default 2FA</button>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public SecondFactor Factor { get; set; }
+
+    [Parameter]
+    public SecondFactorStatusResult? Status { get; set; }
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<string> OnError { get; set; }
+
+    private bool _busy;
+
+    private async Task SetAsDefaultAsync()
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        try
+        {
+            var result = await InOperationAsync(services =>
+                services.GetRequiredService<IMfaService>().ModifyPreferredSecondFactorAsync(
+                    new UpdatePreferredSecondFactorRequest(Factor)));
+            if (result?.ResultCode == ModifyResultCode.Success)
+                await OnChanged.InvokeAsync();
+            else
+                await OnError.InvokeAsync(result?.Message ?? "The default could not be changed.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

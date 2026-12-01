@@ -149,35 +149,35 @@ public class PasskeySectionTests : TestContext
     }
 
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    public void PreferredFactor_IsOffered_OnlyWithBothFactors(bool totp, bool offered)
+    [InlineData(true, "Default 2FA")]
+    [InlineData(false, null)]
+    public void Header_ShowsTheDefaultFactor_OnlyWithBothFactors(bool totp, string? shown)
     {
         Arrange(totp, available: true, _passkey);
 
         var cut = Render<PasskeySection>();
 
-        Assert.Equal(offered, cut.FindAll("#preferred-second-factor").Count == 1);
+        var header = cut.Find(".section-divider-label").TextContent;
+        if (shown is null)
+        {
+            Assert.DoesNotContain("Default 2FA", header);
+            Assert.DoesNotContain("Set as default 2FA", header);
+        }
+        else
+        {
+            Assert.Contains(shown, header);
+        }
+        Assert.Empty(cut.FindAll("select"));
     }
 
     [Fact]
-    public void PreferredFactor_SavesTheChoice()
+    public void Table_SitsInsideTheCardsMargins()
     {
-        Arrange(totp: true, available: true, _passkey);
-        _mfaService
-            .Setup(x =>
-                x.ModifyPreferredSecondFactorAsync(It.IsAny<UpdatePreferredSecondFactorRequest>())
-            )
-            .ReturnsAsync(new ModifyResult(ModifyResultCode.Success, string.Empty));
+        Arrange(totp: false, available: true, _passkey);
+
         var cut = Render<PasskeySection>();
 
-        cut.Find("#preferred-second-factor").Change(SecondFactor.Totp.ToString());
-
-        _mfaService.Verify(x =>
-            x.ModifyPreferredSecondFactorAsync(
-                new UpdatePreferredSecondFactorRequest(SecondFactor.Totp)
-            )
-        );
+        Assert.Equal("DIV", cut.Find("table").ParentElement!.TagName);
     }
 
     [Fact]

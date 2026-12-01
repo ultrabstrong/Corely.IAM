@@ -2,7 +2,7 @@
 @inject IJSRuntime JSRuntime
 
 <div class="section-divider mb-4 mt-4">
-    <div class="section-divider-label"><span><i class="bi bi-phone me-2" aria-hidden="true"></i>Authenticator App</span></div>
+    <div class="section-divider-label"><span><i class="bi bi-phone me-2" aria-hidden="true"></i>Authenticator App</span><DefaultSecondFactor Factor="SecondFactor.Totp" Status="_status" OnChanged="OnStatusChanged" OnError="error => SetMessage(false, error)" /></div>
     @if (!string.IsNullOrWhiteSpace(_message))
     {
         <div class="mt-2">
@@ -102,6 +102,7 @@
 
     private bool _enabled;
     private bool _hasOtherFactor;
+    private SecondFactorStatusResult? _status;
     private SecondFactorModal _proofModal = null!;
     private int? _loadedRevision;
     private bool _setupPhase;
@@ -180,6 +181,7 @@
         var status = await services.GetRequiredService<IMfaService>().GetSecondFactorStatusAsync();
         if (status.ResultCode == SecondFactorStatusResultCode.Success)
         {
+            _status = status;
             _enabled = status.TotpEnabled;
             _hasOtherFactor = status.SecondFactors.Any;
         }

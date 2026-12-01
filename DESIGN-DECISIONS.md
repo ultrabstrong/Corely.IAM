@@ -89,4 +89,4 @@ A user's token sent as a bearer header is still accepted; the tokens just come f
 pages.
 
 **Revisit if** a first party native client needs users to sign in. The answer then is the browser
-hand off in `Plans/Feature-Ideas.md` (authorization code with PKCE), not a password endpoint.
+hand off in `Plans/New/openid-provider.md` (authorization code with PKCE), not a password endpoint.

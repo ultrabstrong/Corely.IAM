@@ -203,6 +203,11 @@ h1[tabindex="-1"]:focus {
     width: 8rem;
 }
 
+.settings-grid .setting-value .form-control.setting-text {
+    width: 22rem;
+    max-width: 100%;
+}
+
 .settings-grid .setting-range {
     font-size: 0.8rem;
     font-weight: 400;

@@ -2,7 +2,7 @@
 <div class="setting-value">
     @if (Editing)
     {
-        <input type="text" class="form-control form-control-sm" maxlength="@MaxLength" value="@Value" placeholder="@Placeholder" aria-label="@Label" @onchange="OnChangedAsync" />
+        <input type="text" class="form-control form-control-sm setting-text" maxlength="@MaxLength" value="@Value" placeholder="@Placeholder" aria-label="@Label" @onchange="OnChangedAsync" />
     }
     else
     {

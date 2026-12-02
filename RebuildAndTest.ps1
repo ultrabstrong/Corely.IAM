@@ -25,7 +25,7 @@ $projects = dotnet sln Corely.IAM.slnx list |
 $failed = @()
 foreach ($project in $projects) {
     Wait-FreeMemory
-    dotnet test --project $project --no-build --coverage
+    dotnet test --project $project --no-build --coverage --ignore-exit-code 8
     if ($LASTEXITCODE -ne 0) { $failed += $project }
 }
 

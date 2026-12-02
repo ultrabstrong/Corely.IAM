@@ -1,0 +1,48 @@
+@page "/oauth/authorize"
+@model Corely.IAM.Web.Pages.Authentication.AuthorizeModel
+@using Corely.IAM.Web.Pages.Authentication
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = Model.AppName is null ? "Sign In" : $"Sign in to {Model.AppName}";
+}
+
+<div class="auth-card">
+    @switch (Model.View)
+    {
+        case AuthorizeView.Confirm:
+            <h4 class="mb-3">Continue to @Model.AppName?</h4>
+            <p>You are signed in as <strong>@Model.Username</strong>@(Model.AccountName is null ? "" : ", in ")<strong>@Model.AccountName</strong>.</p>
+            <form method="post" action="@(Corely.IAM.Web.AppRoutes.Authorize)?handler=Confirm" class="mb-2">
+                @Html.AntiForgeryToken()
+                <button type="submit" data-busy-spinner class="btn btn-primary w-100">Continue</button>
+            </form>
+            <div class="d-flex justify-content-between">
+                <a href="@Model.SwitchAccountUrl" class="btn btn-link px-0">Switch account</a>
+                <form method="post" action="@(Corely.IAM.Web.AppRoutes.Authorize)?handler=SignInAgain">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-link px-0">Not you?</button>
+                </form>
+            </div>
+            break;
+        case AuthorizeView.SignInAgain:
+            <h4 class="mb-3">Sign in again</h4>
+            <p>@Model.AppName asks you to sign in again before it continues.</p>
+            <form method="post" action="@(Corely.IAM.Web.AppRoutes.Authorize)?handler=SignInAgain">
+                @Html.AntiForgeryToken()
+                <button type="submit" data-busy-spinner class="btn btn-primary w-100">Sign in again</button>
+            </form>
+            break;
+        case AuthorizeView.Return:
+            <h4 class="mb-3">Returning you to @Model.AppName</h4>
+            <p class="text-muted">If nothing happens, open the app yourself.</p>
+            <a href="@Model.ReturnUri" class="btn btn-primary w-100" data-oauth-return>Open @Model.AppName</a>
+            break;
+        default:
+            <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+            break;
+    }
+</div>
+
+@section Scripts {
+    <script src="~/_content/Corely.IAM.Web/js/oauth-return.js"></script>
+}

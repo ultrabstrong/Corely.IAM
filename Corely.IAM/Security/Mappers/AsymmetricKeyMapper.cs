@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Corely.IAM.Accounts.Entities;
+using Corely.IAM.Security.Entities;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Security.Models;
 using Corely.IAM.Users.Entities;
@@ -12,7 +13,6 @@ namespace Corely.IAM.Security.Mappers;
 
 internal static class AsymmetricKeyMapper
 {
-    private const string RS256 = "RS256";
     private const string RSA_OAEP_256 = "RSA-OAEP-256";
     private const string ES256 = "ES256";
     private const string P_256 = "P-256";
@@ -34,6 +34,19 @@ internal static class AsymmetricKeyMapper
                 ModifiedUtc = asymmetricKey.ModifiedUtc,
             };
         }
+
+        public IssuerAsymmetricKeyEntity ToIssuerEntity() =>
+            new()
+            {
+                Id = asymmetricKey.Id,
+                KeyUsedFor = asymmetricKey.KeyUsedFor,
+                ProviderName = asymmetricKey.ProviderName,
+                Version = asymmetricKey.Version,
+                PublicKey = asymmetricKey.PublicKey,
+                EncryptedPrivateKey = asymmetricKey.PrivateKey.ToEncryptedString()!,
+                CreatedUtc = asymmetricKey.CreatedUtc,
+                ModifiedUtc = asymmetricKey.ModifiedUtc,
+            };
 
         public AccountAsymmetricKeyEntity ToAccountEntity(Guid accountId)
         {
@@ -76,6 +89,55 @@ internal static class AsymmetricKeyMapper
             [.. keys.Versions(keyUsedFor).Where(k => k.CompromisedUtc is null)];
     }
 
+    extension(IEnumerable<IssuerAsymmetricKeyEntity>? keys)
+    {
+        public List<IssuerAsymmetricKeyEntity> TrustedVersions(KeyUsedFor keyUsedFor) =>
+            [.. keys.Versions(keyUsedFor).Where(k => k.CompromisedUtc is null)];
+    }
+
+    extension(IssuerAsymmetricKeyEntity entity)
+    {
+        public AccountJsonWebKey? ToIssuerJsonWebKey() =>
+            entity.ToJsonWebKey(AccountJsonWebKey.IssuerKeyIdFor(entity.Version));
+    }
+
+    extension(AsymmetricKeyEntity entity)
+    {
+        public AccountJsonWebKey? ToJsonWebKey(string keyId)
+        {
+            var use =
+                entity.KeyUsedFor == KeyUsedFor.Signature
+                    ? AccountJsonWebKey.USE_SIGNATURE
+                    : AccountJsonWebKey.USE_ENCRYPTION;
+            var publicKey = Convert.FromBase64String(entity.PublicKey);
+
+            return entity.ProviderName switch
+            {
+                AsymmetricSignatureConstants.RSA_SHA256_CODE
+                or AsymmetricSignatureConstants.LEGACY_RSA_SHA256_CODE => RsaJsonWebKey(
+                    publicKey,
+                    use,
+                    keyId,
+                    AccountJsonWebKey.ALGORITHM_RS256
+                ),
+                AsymmetricEncryptionConstants.RSA_CODE
+                or AsymmetricEncryptionConstants.LEGACY_RSA_CODE => RsaJsonWebKey(
+                    publicKey,
+                    use,
+                    keyId,
+                    RSA_OAEP_256
+                ),
+                AsymmetricSignatureConstants.ECDSA_SHA256_CODE
+                or AsymmetricSignatureConstants.LEGACY_ECDSA_SHA256_CODE => EcJsonWebKey(
+                    publicKey,
+                    use,
+                    keyId
+                ),
+                _ => null,
+            };
+        }
+    }
+
     extension(AccountAsymmetricKeyEntity entity)
     {
         public AsymmetricKey ToModel(ISymmetricEncryptionProviderFactory encryptionProviderFactory)
@@ -94,40 +156,16 @@ internal static class AsymmetricKeyMapper
             };
         }
 
-        public AccountJsonWebKey? ToAccountJsonWebKey(Guid accountId)
-        {
-            var use =
-                entity.KeyUsedFor == KeyUsedFor.Signature
-                    ? AccountJsonWebKey.USE_SIGNATURE
-                    : AccountJsonWebKey.USE_ENCRYPTION;
-            var keyId = AccountJsonWebKey.KeyIdFor(accountId, use, entity.Version);
-            var publicKey = Convert.FromBase64String(entity.PublicKey);
-
-            return entity.ProviderName switch
-            {
-                AsymmetricSignatureConstants.RSA_SHA256_CODE
-                or AsymmetricSignatureConstants.LEGACY_RSA_SHA256_CODE => RsaJsonWebKey(
-                    publicKey,
-                    use,
-                    keyId,
-                    RS256
-                ),
-                AsymmetricEncryptionConstants.RSA_CODE
-                or AsymmetricEncryptionConstants.LEGACY_RSA_CODE => RsaJsonWebKey(
-                    publicKey,
-                    use,
-                    keyId,
-                    RSA_OAEP_256
-                ),
-                AsymmetricSignatureConstants.ECDSA_SHA256_CODE
-                or AsymmetricSignatureConstants.LEGACY_ECDSA_SHA256_CODE => EcJsonWebKey(
-                    publicKey,
-                    use,
-                    keyId
-                ),
-                _ => null,
-            };
-        }
+        public AccountJsonWebKey? ToAccountJsonWebKey(Guid accountId) =>
+            entity.ToJsonWebKey(
+                AccountJsonWebKey.KeyIdFor(
+                    accountId,
+                    entity.KeyUsedFor == KeyUsedFor.Signature
+                        ? AccountJsonWebKey.USE_SIGNATURE
+                        : AccountJsonWebKey.USE_ENCRYPTION,
+                    entity.Version
+                )
+            );
     }
 
     private static AccountJsonWebKey RsaJsonWebKey(

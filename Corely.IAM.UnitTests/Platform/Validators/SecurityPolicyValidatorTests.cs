@@ -41,6 +41,16 @@ public class SecurityPolicyValidatorTests
                 SecurityPolicy.AUTH_SESSION_TTL_SECONDS_MAX
             },
             {
+                nameof(SecurityPolicy.NativeSessionTtlSeconds),
+                SecurityPolicy.NATIVE_SESSION_TTL_SECONDS_MIN,
+                SecurityPolicy.NATIVE_SESSION_TTL_SECONDS_MAX
+            },
+            {
+                nameof(SecurityPolicy.NativeSessionIdleTimeoutSeconds),
+                SecurityPolicy.NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_MIN,
+                SecurityPolicy.NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_MAX
+            },
+            {
                 nameof(SecurityPolicy.AuthSessionIdleTimeoutSeconds),
                 SecurityPolicy.AUTH_SESSION_IDLE_TIMEOUT_SECONDS_MIN,
                 SecurityPolicy.AUTH_SESSION_IDLE_TIMEOUT_SECONDS_MAX
@@ -104,6 +114,18 @@ public class SecurityPolicyValidatorTests
                 AuthTokenTtlSeconds = SecurityPolicy.AUTH_TOKEN_TTL_SECONDS_MIN,
                 AuthSessionIdleTimeoutSeconds = value,
             },
+            nameof(SecurityPolicy.NativeSessionTtlSeconds) => policy with
+            {
+                AuthTokenTtlSeconds = SecurityPolicy.AUTH_TOKEN_TTL_SECONDS_MIN,
+                NativeSessionIdleTimeoutSeconds =
+                    SecurityPolicy.NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_MIN,
+                NativeSessionTtlSeconds = value,
+            },
+            nameof(SecurityPolicy.NativeSessionIdleTimeoutSeconds) => policy with
+            {
+                AuthTokenTtlSeconds = SecurityPolicy.AUTH_TOKEN_TTL_SECONDS_MIN,
+                NativeSessionIdleTimeoutSeconds = value,
+            },
             nameof(SecurityPolicy.RefreshReuseGraceSeconds) => policy with
             {
                 RefreshReuseGraceSeconds = value,
@@ -145,6 +167,35 @@ public class SecurityPolicyValidatorTests
     public void PasswordLengthRanges_NeverLetTheMinimumExceedTheMaximum() =>
         Assert.True(
             SecurityPolicy.PASSWORD_MINIMUM_LENGTH_MAX <= SecurityPolicy.PASSWORD_MAXIMUM_LENGTH_MIN
+        );
+
+    [Fact]
+    public void NativeIdleTimeout_CannotExceedTheNativeSessionLifetime() =>
+        Assert.False(
+            _validator
+                .Validate(
+                    SecurityPolicy.Default with
+                    {
+                        NativeSessionTtlSeconds = 86400,
+                        NativeSessionIdleTimeoutSeconds = 86401,
+                    }
+                )
+                .IsValid
+        );
+
+    [Fact]
+    public void TokenLifetime_CannotExceedTheNativeIdleTimeout() =>
+        Assert.False(
+            _validator
+                .Validate(
+                    SecurityPolicy.Default with
+                    {
+                        AuthTokenTtlSeconds = 3600,
+                        AuthSessionIdleTimeoutSeconds = 3600,
+                        NativeSessionIdleTimeoutSeconds = 1800,
+                    }
+                )
+                .IsValid
         );
 
     [Fact]

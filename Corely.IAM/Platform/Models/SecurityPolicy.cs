@@ -29,7 +29,10 @@ public record SecurityPolicy(
     int EmailVerificationTtlSeconds,
     int EmailVerificationResendSeconds,
     string PasskeyRelyingPartyId,
-    string PasskeyRelyingPartyName
+    string PasskeyRelyingPartyName,
+    int NativeSessionTtlSeconds,
+    int NativeSessionIdleTimeoutSeconds,
+    bool RecordSessionIpAddress
 )
 {
     public const string RESOURCE_TYPE = "platform_security_settings";
@@ -103,6 +106,18 @@ public record SecurityPolicy(
     public const string PASSKEY_RELYING_PARTY_NAME_DEFAULT = "";
     public const int PASSKEY_RELYING_PARTY_NAME_MAX_LENGTH = 100;
 
+    public const int NATIVE_SESSION_TTL_SECONDS_DEFAULT = 7776000;
+    public const int NATIVE_SESSION_TTL_SECONDS_MIN = AUTH_SESSION_TTL_SECONDS_MIN;
+    public const int NATIVE_SESSION_TTL_SECONDS_MAX = 31536000;
+
+    public const int NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_DEFAULT = 2592000;
+    public const int NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_MIN =
+        AUTH_SESSION_IDLE_TIMEOUT_SECONDS_MIN;
+    public const int NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_MAX =
+        AUTH_SESSION_IDLE_TIMEOUT_SECONDS_MAX;
+
+    public const bool RECORD_SESSION_IP_ADDRESS_DEFAULT = true;
+
     public static SecurityPolicy Default { get; } =
         new(
             PASSWORD_MINIMUM_LENGTH_DEFAULT,
@@ -127,7 +142,10 @@ public record SecurityPolicy(
             EMAIL_VERIFICATION_TTL_SECONDS_DEFAULT,
             EMAIL_VERIFICATION_RESEND_SECONDS_DEFAULT,
             PASSKEY_RELYING_PARTY_ID_DEFAULT,
-            PASSKEY_RELYING_PARTY_NAME_DEFAULT
+            PASSKEY_RELYING_PARTY_NAME_DEFAULT,
+            NATIVE_SESSION_TTL_SECONDS_DEFAULT,
+            NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_DEFAULT,
+            RECORD_SESSION_IP_ADDRESS_DEFAULT
         );
 
     internal bool AllowsPasskeys => !string.IsNullOrWhiteSpace(PasskeyRelyingPartyId);
@@ -285,17 +303,44 @@ public record SecurityPolicy(
                 updated.PasskeyRelyingPartyName,
                 false
             ),
+            SettingChange.Between(
+                PlatformSetting.NativeSessionTtlSeconds,
+                NativeSessionTtlSeconds,
+                updated.NativeSessionTtlSeconds,
+                updated.NativeSessionTtlSeconds > NativeSessionTtlSeconds
+            ),
+            SettingChange.Between(
+                PlatformSetting.NativeSessionIdleTimeoutSeconds,
+                NativeSessionIdleTimeoutSeconds,
+                updated.NativeSessionIdleTimeoutSeconds,
+                updated.NativeSessionIdleTimeoutSeconds > NativeSessionIdleTimeoutSeconds
+            ),
+            SettingChange.Between(
+                PlatformSetting.RecordSessionIpAddress,
+                RecordSessionIpAddress,
+                updated.RecordSessionIpAddress,
+                false
+            ),
         }
             .OfType<SettingChange>()
             .OrderByDescending(change => change.Weakens)
             .ToList();
 
-    internal DateTime RefreshExpiresUtc(DateTime sessionStartedUtc, DateTime now)
+    internal DateTime RefreshExpiresUtc(
+        DateTime sessionStartedUtc,
+        DateTime now,
+        bool isNativeSession
+    )
     {
-        var idleExpiresUtc = now.AddSeconds(AuthSessionIdleTimeoutSeconds);
-        var sessionExpiresUtc = sessionStartedUtc.AddSeconds(AuthSessionTtlSeconds);
+        var idleExpiresUtc = now.AddSeconds(
+            isNativeSession ? NativeSessionIdleTimeoutSeconds : AuthSessionIdleTimeoutSeconds
+        );
+        var sessionExpiresUtc = sessionStartedUtc.AddSeconds(SessionTtlSeconds(isNativeSession));
         return idleExpiresUtc < sessionExpiresUtc ? idleExpiresUtc : sessionExpiresUtc;
     }
+
+    internal int SessionTtlSeconds(bool isNativeSession) =>
+        isNativeSession ? NativeSessionTtlSeconds : AuthSessionTtlSeconds;
 
     internal DateTime AccessTokenExpiresUtc(DateTime refreshExpiresUtc, DateTime now)
     {

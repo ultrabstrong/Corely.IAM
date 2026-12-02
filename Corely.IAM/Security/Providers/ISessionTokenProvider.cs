@@ -11,7 +11,8 @@ internal interface ISessionTokenProvider
         SessionTokenSubject subject,
         Guid tokenId,
         Guid sessionId,
-        DateTime sessionStartedUtc
+        DateTime sessionStartedUtc,
+        AuthTokenEntity? replacing = null
     );
     SessionTokenClaims? ReadClaims(string authToken, out UserAuthTokenValidationResultCode failure);
     Task<bool> IsActiveAsync(SessionTokenClaims claims);

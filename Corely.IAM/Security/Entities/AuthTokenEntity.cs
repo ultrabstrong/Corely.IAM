@@ -8,6 +8,7 @@ namespace Corely.IAM.Security.Entities;
 internal class AuthTokenEntity : IHasCreatedUtc
 {
     public const int REFRESH_SECRET_HASH_MAX_LENGTH = 250;
+    public const int IP_ADDRESS_MAX_LENGTH = 45;
 
     public Guid Id { get; set; }
     public Guid? UserId { get; set; }
@@ -23,6 +24,9 @@ internal class AuthTokenEntity : IHasCreatedUtc
     public DateTime RefreshExpiresUtc { get; set; }
     public DateTime? RevokedUtc { get; set; }
     public Guid? ReplacedByTokenId { get; set; }
+    public string? OAuthClientId { get; set; }
+    public string? Device { get; set; }
+    public string? IpAddress { get; set; }
     public DateTime CreatedUtc { get; set; }
     public virtual UserEntity? User { get; set; }
     public virtual ApiKeyEntity? ApiKey { get; set; }

@@ -1,5 +1,7 @@
 using Corely.DataAccess;
 using Corely.DataAccess.EntityFramework.Configurations;
+using Corely.IAM.OAuthAuthorizationCodes.Models;
+using Corely.IAM.Security.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -41,6 +43,19 @@ internal sealed class AuthTokenEntityConfiguration : EntityConfigurationBase<Aut
         builder.HasIndex(e => e.RefreshExpiresUtc);
 
         builder.Property(e => e.ReplacedByTokenId).IsRequired(false);
+
+        builder
+            .Property(e => e.OAuthClientId)
+            .IsRequired(false)
+            .HasMaxLength(IssueOAuthAuthorizationCodeRequest.CLIENT_ID_MAX_LENGTH);
+        builder
+            .Property(e => e.Device)
+            .IsRequired(false)
+            .HasMaxLength(SessionDevice.STORED_MAX_LENGTH);
+        builder
+            .Property(e => e.IpAddress)
+            .IsRequired(false)
+            .HasMaxLength(AuthTokenEntity.IP_ADDRESS_MAX_LENGTH);
 
         builder
             .HasOne(e => e.User)

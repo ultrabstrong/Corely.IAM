@@ -139,6 +139,28 @@ fields: `AccountJsonWebKey` has no property for a private one.
 
 `Corely.IAM.Web` serves the set from `MapIAMJwksEndpoints`; see its [Bearer API](../../../Corely.IAM.Web/Docs/bearer-api.md) page.
 
+## Issuer Key
+
+One IAM wide signing key signs OpenID Connect ID tokens for Corely.IAM.Web's OpenID Provider. User
+keys are never published and account keys belong to one account, so neither can sign for the
+provider. It is created on first use, always RSA with SHA-256 (`RS256`, which OpenID Connect requires
+every provider to support) whatever signature algorithm the host chose for its other keys, and stored
+like the account keys: versioned, its private key encrypted with the system key.
+
+```csharp
+var keySet = await openIdProviderService.GetIssuerJsonWebKeySetAsync();
+await openIdProviderService.RotateIssuerKeyAsync();
+await openIdProviderService.MarkIssuerKeyCompromisedAsync(version: 1);
+```
+
+- The key set lists every version not marked compromised, newest first, with `kid`
+  `issuer-sig-{version}` (`AccountJsonWebKey.IssuerKeyIdFor`), so ID tokens signed before a rotation
+  still verify.
+- Rotating and marking need system context or a platform member holding Update on
+  `platform_security_settings`, and are always audited. The current version cannot be marked: rotate
+  first.
+- From a deployment, `corely-iam-db issuer-key rotate` rotates it under system context.
+
 ## Revealing Account Keys
 
 `RevealAccountKeyAsync` returns the current version of an account key in the clear, for the rare case a

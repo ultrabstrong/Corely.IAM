@@ -1,6 +1,7 @@
 using Corely.IAM.Models;
 using Corely.IAM.Permissions.Providers;
 using Corely.IAM.Platform.Models;
+using Corely.IAM.Security.Models;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.Services;
 using Corely.IAM.Web.Components;
@@ -18,6 +19,7 @@ public class PlatformSecuritySettingsTests : TestContext
 {
     private readonly Mock<IPlatformService> _platformService = new();
     private readonly Mock<IAuthorizationProvider> _authorizationProvider = new();
+    private readonly Mock<IOpenIdProviderService> _openIdProviderService = new();
     private readonly SecurityPolicy _settings = SecurityPolicy.Default with
     {
         MaxLoginAttempts = 7,
@@ -39,6 +41,27 @@ public class PlatformSecuritySettingsTests : TestContext
         Services.AddSingleton(registry.Object);
         Services.AddSingleton<ILogger<EntityPageBase>>(NullLogger<EntityPageBase>.Instance);
         ComponentFactories.AddStub<IdentityProvidersSection>();
+        Services.AddSingleton(_openIdProviderService.Object);
+        _openIdProviderService
+            .Setup(x => x.GetIssuerJsonWebKeySetAsync())
+            .ReturnsAsync(
+                new AccountJsonWebKeySet([
+                    new AccountJsonWebKey
+                    {
+                        KeyType = "RSA",
+                        Use = "sig",
+                        KeyId = AccountJsonWebKey.IssuerKeyIdFor(2),
+                        Algorithm = "RS256",
+                    },
+                    new AccountJsonWebKey
+                    {
+                        KeyType = "RSA",
+                        Use = "sig",
+                        KeyId = AccountJsonWebKey.IssuerKeyIdFor(1),
+                        Algorithm = "RS256",
+                    },
+                ])
+            );
         _platformService
             .Setup(x => x.GetSecuritySettingsAsync())
             .ReturnsAsync(new GetSecuritySettingsResult(RetrieveResultCode.Success, "", _settings));
@@ -60,6 +83,52 @@ public class PlatformSecuritySettingsTests : TestContext
 
         cut.WaitForAssertion(() => Assert.Contains("8 or more is recommended", cut.Markup));
         Assert.Contains(">7<", cut.Markup.Replace(" ", ""));
+    }
+
+    [Fact]
+    public void Page_ListsThePublishedIssuerKeyVersions()
+    {
+        var cut = Render<PlatformSecuritySettings>();
+
+        cut.WaitForAssertion(() => Assert.Contains("issuer-sig-2, issuer-sig-1", cut.Markup));
+    }
+
+    [Fact]
+    public void RotatingTheIssuerKey_AsksFirst_ThenRotates()
+    {
+        _openIdProviderService
+            .Setup(x => x.RotateIssuerKeyAsync())
+            .ReturnsAsync(new ModifyResult(ModifyResultCode.Success, ""));
+        var cut = Render<PlatformSecuritySettings>();
+        cut.WaitForAssertion(() => cut.FindAll("button").First(b => b.TextContent == "Rotate"));
+
+        cut.FindAll("button").First(b => b.TextContent == "Rotate").Click();
+        _openIdProviderService.Verify(x => x.RotateIssuerKeyAsync(), Times.Never);
+        cut.Find(".modal-footer .btn-primary").Click();
+
+        _openIdProviderService.Verify(x => x.RotateIssuerKeyAsync(), Times.Once);
+        cut.WaitForAssertion(() =>
+            Assert.Contains("The ID token signing key was rotated.", cut.Markup)
+        );
+    }
+
+    [Fact]
+    public void TheRotateButton_IsHidden_WithoutUpdate()
+    {
+        _authorizationProvider
+            .Setup(x =>
+                x.IsAuthorizedAsync(
+                    Corely.IAM.Security.Enums.AuthAction.Update,
+                    It.IsAny<string>(),
+                    It.IsAny<Guid[]>()
+                )
+            )
+            .ReturnsAsync(false);
+
+        var cut = Render<PlatformSecuritySettings>();
+
+        cut.WaitForAssertion(() => Assert.Contains("issuer-sig-2", cut.Markup));
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent == "Rotate");
     }
 
     [Fact]

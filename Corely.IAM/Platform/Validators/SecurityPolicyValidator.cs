@@ -49,6 +49,24 @@ internal class SecurityPolicyValidator : AbstractValidator<SecurityPolicy>
         RuleFor(m => m.AuthTokenTtlSeconds)
             .LessThanOrEqualTo(m => m.AuthSessionIdleTimeoutSeconds)
             .WithMessage("The sign in token lifetime cannot exceed the idle timeout");
+        RuleFor(m => m.NativeSessionTtlSeconds)
+            .InclusiveBetween(
+                SecurityPolicy.NATIVE_SESSION_TTL_SECONDS_MIN,
+                SecurityPolicy.NATIVE_SESSION_TTL_SECONDS_MAX
+            );
+        RuleFor(m => m.NativeSessionIdleTimeoutSeconds)
+            .InclusiveBetween(
+                SecurityPolicy.NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_MIN,
+                SecurityPolicy.NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_MAX
+            );
+        RuleFor(m => m.NativeSessionIdleTimeoutSeconds)
+            .LessThanOrEqualTo(m => m.NativeSessionTtlSeconds)
+            .WithMessage(
+                "The native app idle timeout cannot exceed the native app session lifetime"
+            );
+        RuleFor(m => m.AuthTokenTtlSeconds)
+            .LessThanOrEqualTo(m => m.NativeSessionIdleTimeoutSeconds)
+            .WithMessage("The sign in token lifetime cannot exceed the native app idle timeout");
         RuleFor(m => m.RefreshReuseGraceSeconds)
             .InclusiveBetween(
                 SecurityPolicy.REFRESH_REUSE_GRACE_SECONDS_MIN,

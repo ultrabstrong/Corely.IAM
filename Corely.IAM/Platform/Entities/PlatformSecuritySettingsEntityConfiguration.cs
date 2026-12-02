@@ -50,5 +50,17 @@ internal sealed class PlatformSecuritySettingsEntityConfiguration
             .IsRequired()
             .HasMaxLength(SecurityPolicy.PASSKEY_RELYING_PARTY_NAME_MAX_LENGTH)
             .HasDefaultValue(SecurityPolicy.PASSKEY_RELYING_PARTY_NAME_DEFAULT);
+        builder
+            .Property(e => e.NativeSessionTtlSeconds)
+            .IsRequired()
+            .HasDefaultValue(SecurityPolicy.NATIVE_SESSION_TTL_SECONDS_DEFAULT);
+        builder
+            .Property(e => e.NativeSessionIdleTimeoutSeconds)
+            .IsRequired()
+            .HasDefaultValue(SecurityPolicy.NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_DEFAULT);
+        builder
+            .Property(e => e.RecordSessionIpAddress)
+            .IsRequired()
+            .HasDefaultValue(SecurityPolicy.RECORD_SESSION_IP_ADDRESS_DEFAULT);
     }
 }

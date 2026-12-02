@@ -62,6 +62,7 @@ corely-iam-db db create
 | `db drop [-f]` | Drop the database (`-f` skips confirmation) |
 | `db test-connection` | Test the database connection |
 | `platform bootstrap` | Create the platform account and its owner, once (below) |
+| `issuer-key rotate` | Add a new version of the OpenID Connect ID token signing key (below) |
 | `provider list` | List available database providers |
 
 `db status` and `db list` take `-a, --show-all` to include migrations belonging to other contexts
@@ -103,6 +104,18 @@ own resource types the next time it starts.
 
 Every platform member, not only this owner, needs two factor sign in enabled to enter the platform
 account or any account through it.
+
+## Rotating the issuer key
+
+`issuer-key rotate` adds a new version of the key IAM signs OpenID Connect ID tokens with, under
+system context. Earlier versions stay in the published key set, so tokens already issued still verify.
+It needs the provider, the connection string and the system key (`-k, --system-key` or
+`CORELY_IAM_SYSTEM_KEY`). A platform member can rotate it from the platform's Security settings too.
+See [Key Management](../Corely.IAM/Docs/security/key-management.md#issuer-key).
+
+```powershell
+corely-iam-db issuer-key rotate
+```
 
 ## Migrations history table
 

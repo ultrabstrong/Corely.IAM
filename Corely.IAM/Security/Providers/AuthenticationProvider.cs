@@ -5,6 +5,7 @@ using Corely.IAM.Accounts.Mappers;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.Passkeys.Entities;
 using Corely.IAM.Platform.Providers;
+using Corely.IAM.Security.Entities;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Security.Mappers;
 using Corely.IAM.Security.Models;
@@ -57,10 +58,11 @@ internal class AuthenticationProvider(
         var tokenId = Guid.CreateVersion7();
         var sessionId = Guid.CreateVersion7();
         var sessionStartedUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        AuthTokenEntity? continued = null;
 
         if (request.ContinuedTokenId is { } continuedTokenId)
         {
-            var continued = await _sessionTokenProvider.ClaimContinuationAsync(
+            continued = await _sessionTokenProvider.ClaimContinuationAsync(
                 continuedTokenId,
                 request.UserId,
                 tokenId
@@ -90,7 +92,10 @@ internal class AuthenticationProvider(
             request.DeviceId,
             tokenId,
             sessionId,
-            sessionStartedUtc
+            sessionStartedUtc,
+            continued,
+            request.OAuthClientId,
+            request.Device
         );
     }
 
@@ -149,7 +154,8 @@ internal class AuthenticationProvider(
             token.DeviceId,
             renewedTokenId,
             token.SessionId,
-            token.SessionStartedUtc
+            token.SessionStartedUtc,
+            token
         );
         return new RenewUserAuthTokenResult(
             RenewUserAuthTokenResultCode.Success,
@@ -249,7 +255,13 @@ internal class AuthenticationProvider(
                 t.IssuedUtc,
                 t.RefreshExpiresUtc,
                 currentSessionId.HasValue && t.Id == currentSessionId.Value
-            ))
+            )
+            {
+                OAuthClientId = t.OAuthClientId,
+                StartedUtc = t.SessionStartedUtc,
+                Device = SessionDevice.FromStoredValue(t.Device),
+                IpAddress = t.IpAddress,
+            })
             .OrderByDescending(s => s.IsCurrentSession)
             .ThenByDescending(s => s.IssuedUtc)
             .ToList();
@@ -360,7 +372,10 @@ internal class AuthenticationProvider(
         string deviceId,
         Guid tokenId,
         Guid sessionId,
-        DateTime sessionStartedUtc
+        DateTime sessionStartedUtc,
+        AuthTokenEntity? replacing,
+        string? oauthClientId = null,
+        SessionDevice? device = null
     )
     {
         var issued = await _sessionTokenProvider.IssueAsync(
@@ -370,11 +385,14 @@ internal class AuthenticationProvider(
                 tokenIssueContext.SignatureKey,
                 deviceId,
                 [.. tokenIssueContext.Accounts.Select(a => a.Id)],
-                tokenIssueContext.SignedInAccount?.Id
+                tokenIssueContext.SignedInAccount?.Id,
+                OAuthClientId: oauthClientId,
+                Device: device
             ),
             tokenId,
             sessionId,
-            sessionStartedUtc
+            sessionStartedUtc,
+            replacing
         );
 
         return new UserAuthTokenResult(

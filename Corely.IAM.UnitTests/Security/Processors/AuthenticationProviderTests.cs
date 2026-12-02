@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AutoFixture;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
+using Corely.IAM.OAuthAuthorizationCodes.Entities;
 using Corely.IAM.Passkeys.Entities;
 using Corely.IAM.Platform.Models;
 using Corely.IAM.Platform.Providers;
@@ -13,6 +14,7 @@ using Corely.IAM.Security.Providers;
 using Corely.IAM.TotpAuths.Entities;
 using Corely.IAM.Users.Entities;
 using Corely.IAM.Users.Models;
+using Corely.IAM.Validators;
 using Corely.Security.Hashing.Factories;
 using Corely.Security.Secrets;
 using Microsoft.Extensions.Logging;
@@ -66,11 +68,14 @@ public class AuthenticationProviderTests
     ) =>
         new(
             _serviceFactory.GetRequiredService<IRepo<AuthTokenEntity>>(),
+            _serviceFactory.GetRequiredService<IRepo<OAuthAuthorizationCodeEntity>>(),
             _serviceFactory.GetRequiredService<ISecurityProvider>(),
             FixedSecurityPolicyProvider.From(securityOptions ?? new SecurityOptions()),
             _serviceFactory.GetRequiredService<IHashProviderFactory>(),
             _serviceFactory.GetRequiredService<IamHashCodes>(),
             _serviceFactory.GetRequiredService<ISecretProvider>(),
+            _serviceFactory.GetRequiredService<IRequestOriginProvider>(),
+            _serviceFactory.GetRequiredService<IValidationProvider>(),
             _serviceFactory.GetRequiredService<ILogger<SessionTokenProvider>>(),
             timeProvider ?? TimeProvider.System
         );

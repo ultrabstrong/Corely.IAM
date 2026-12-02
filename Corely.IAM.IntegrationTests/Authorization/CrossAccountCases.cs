@@ -57,6 +57,19 @@ internal static class CrossAccountCases
         ] = "Returns the caller's own key",
         [$"{nameof(IInvitationService)}.{nameof(IInvitationService.AcceptInvitationAsync)}"] =
             "The invitation token is the credential; whoever holds it may accept",
+        [
+            $"{nameof(IOpenIdProviderService)}.{nameof(IOpenIdProviderService.IssueOAuthAuthorizationCodeAsync)}"
+        ] =
+            "Issues a code for the caller themselves in the caller's current account; the request names no account",
+        [
+            $"{nameof(IOpenIdProviderService)}.{nameof(IOpenIdProviderService.RedeemOAuthAuthorizationCodeAsync)}"
+        ] =
+            "The code and its verifier are the credential; the session it starts is in the account the code was issued for",
+        [$"{nameof(IOpenIdProviderService)}.{nameof(IOpenIdProviderService.GetUserInfoAsync)}"] =
+            "Reads the caller's own identity",
+        [
+            $"{nameof(IOpenIdProviderService)}.{nameof(IOpenIdProviderService.GetIssuerJsonWebKeySetAsync)}"
+        ] = "Returns public keys, which anyone may read",
         [$"{nameof(IAuthenticationService)}.{nameof(IAuthenticationService.SignInAsync)}"] =
             "Authenticates with the credentials it is given",
         [$"{nameof(IAuthenticationService)}.{nameof(IAuthenticationService.VerifyMfaAsync)}"] =
@@ -946,6 +959,20 @@ internal static class CrossAccountCases
             ] = a =>
                 a.WritesNothingAsync(s =>
                     Get<IAuthenticationService>(s).DeleteExpiredAuthTokensAsync()
+                ),
+            [
+                $"{nameof(IOpenIdProviderService)}.{nameof(IOpenIdProviderService.RotateIssuerKeyAsync)}"
+            ] = a =>
+                a.RefusedAsync(
+                    s => Get<IOpenIdProviderService>(s).RotateIssuerKeyAsync(),
+                    r => r.ResultCode == ModifyResultCode.Success
+                ),
+            [
+                $"{nameof(IOpenIdProviderService)}.{nameof(IOpenIdProviderService.MarkIssuerKeyCompromisedAsync)}"
+            ] = a =>
+                a.RefusedAsync(
+                    s => Get<IOpenIdProviderService>(s).MarkIssuerKeyCompromisedAsync(1),
+                    r => r.ResultCode == CompromiseAccountKeyResultCode.Success
                 ),
         };
 }

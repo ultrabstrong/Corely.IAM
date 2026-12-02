@@ -30,4 +30,7 @@ public enum PlatformSetting
     EmailVerificationResendSeconds,
     PasskeyRelyingPartyId,
     PasskeyRelyingPartyName,
+    NativeSessionTtlSeconds,
+    NativeSessionIdleTimeoutSeconds,
+    RecordSessionIpAddress,
 }

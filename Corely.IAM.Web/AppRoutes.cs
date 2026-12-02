@@ -13,6 +13,7 @@ public static class AppRoutes
     public const string ConfirmEmail = "/confirm-email";
     public const string FederatedSignInStart = "/signin/start";
     public const string FederatedSignInCallback = "/signin/callback";
+    public const string Authorize = "/oauth/authorize";
 
     public const string Privacy = "/privacy";
     public const string Terms = "/terms";

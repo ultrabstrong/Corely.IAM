@@ -9,13 +9,11 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Corely.IAM.DataAccessMigrations.Cli.Commands.PlatformCommands;
 
 internal class Bootstrap()
-    : DbCommandBase(
+    : IamCommandBase(
         "bootstrap",
         "Create the platform account, its owner user and the owner's credentials, once"
     )
 {
-    private const string SYSTEM_KEY_VARIABLE = "CORELY_IAM_SYSTEM_KEY";
-
     [Option(
         "-s",
         "--secrets",
@@ -39,13 +37,6 @@ internal class Bootstrap()
         Description = "The platform account's name. Defaults to Platform."
     )]
     private string AccountName { get; init; } = null!;
-
-    [Option(
-        "-k",
-        "--system-key",
-        Description = $"The app's system encryption key (hex). Falls back to {SYSTEM_KEY_VARIABLE}."
-    )]
-    private string SystemKey { get; init; } = null!;
 
     [Option(
         "--settings",
@@ -73,14 +64,8 @@ internal class Bootstrap()
         }
         if (!TryLoadSettings(out var settings))
             return;
-        var systemKey = string.IsNullOrWhiteSpace(SystemKey)
-            ? Environment.GetEnvironmentVariable(SYSTEM_KEY_VARIABLE)
-            : SystemKey;
-        if (string.IsNullOrWhiteSpace(systemKey))
-        {
-            Error($"Pass --system-key, or set {SYSTEM_KEY_VARIABLE}: the app's system key.");
+        if (!TryResolveSystemKey(out var systemKey))
             return;
-        }
         if (!TryResolveConnection(out var provider, out var connectionString))
             return;
 
@@ -194,30 +179,5 @@ internal class Bootstrap()
             Error($"{settingsPath}: {ex.Message}");
             return false;
         }
-    }
-
-    private static ServiceProvider BuildIamServices(
-        DatabaseProvider provider,
-        string connectionString,
-        string systemKey,
-        IConfiguration settings
-    )
-    {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddIAMServices(
-            IAMOptions.Create(
-                settings,
-                new SystemKeyConfigurationProvider(systemKey),
-                _ =>
-                    provider switch
-                    {
-                        DatabaseProvider.MsSql => new MsSqlEFConfiguration(connectionString),
-                        DatabaseProvider.MySql => new MySqlEFConfiguration(connectionString),
-                        _ => throw new NotSupportedException($"Unsupported provider: {provider}"),
-                    }
-            )
-        );
-        return services.BuildServiceProvider();
     }
 }

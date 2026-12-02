@@ -15,6 +15,7 @@ using Corely.IAM.IdentityProviders.Models;
 using Corely.IAM.IdentityProviders.Providers;
 using Corely.IAM.IdentityProviders.Types;
 using Corely.IAM.Invitations.Processors;
+using Corely.IAM.OAuthAuthorizationCodes.Processors;
 using Corely.IAM.Passkeys.Processors;
 using Corely.IAM.Passkeys.Providers;
 using Corely.IAM.PasswordRecoveries.Entities;
@@ -133,6 +134,7 @@ public static class ServiceRegistrationExtensions
             serviceCollection.AddScoped<IAuditAccessProvider, AuditAccessProvider>();
 
             serviceCollection.AddScoped<IPlatformAccessProvider, PlatformAccessProvider>();
+            serviceCollection.TryAddScoped<IRequestOriginProvider, NoRequestOriginProvider>();
             serviceCollection.AddScoped<ISessionTokenProvider, SessionTokenProvider>();
             serviceCollection.AddScoped<IAuthenticationProvider, AuthenticationProvider>();
             serviceCollection.AddScoped<
@@ -240,6 +242,20 @@ public static class ServiceRegistrationExtensions
                 FederatedSignInServiceTelemetryDecorator
             >();
 
+            serviceCollection.AddScoped<IOpenIdProviderService, OpenIdProviderService>();
+            serviceCollection.Decorate<
+                IOpenIdProviderService,
+                OpenIdProviderServiceAuthorizationDecorator
+            >();
+            serviceCollection.Decorate<
+                IOpenIdProviderService,
+                OpenIdProviderServiceAuditDecorator
+            >();
+            serviceCollection.Decorate<
+                IOpenIdProviderService,
+                OpenIdProviderServiceTelemetryDecorator
+            >();
+
             serviceCollection.AddScoped<IInvitationService, InvitationService>();
             serviceCollection.Decorate<IInvitationService, InvitationServiceAuditDecorator>();
             serviceCollection.Decorate<IInvitationService, InvitationServiceTelemetryDecorator>();
@@ -310,6 +326,23 @@ public static class ServiceRegistrationExtensions
             serviceCollection.Decorate<
                 IAccountKeyProcessor,
                 AccountKeyProcessorTelemetryDecorator
+            >();
+
+            serviceCollection.AddScoped<IIssuerKeyProcessor, IssuerKeyProcessor>();
+            serviceCollection.Decorate<IIssuerKeyProcessor, IssuerKeyProcessorTelemetryDecorator>();
+            serviceCollection.AddScoped<IIdTokenProvider, IdTokenProvider>();
+
+            serviceCollection.AddScoped<
+                IOAuthAuthorizationCodeProcessor,
+                OAuthAuthorizationCodeProcessor
+            >();
+            serviceCollection.Decorate<
+                IOAuthAuthorizationCodeProcessor,
+                OAuthAuthorizationCodeProcessorAuthorizationDecorator
+            >();
+            serviceCollection.Decorate<
+                IOAuthAuthorizationCodeProcessor,
+                OAuthAuthorizationCodeProcessorTelemetryDecorator
             >();
 
             serviceCollection.AddScoped<IUserProcessor, UserProcessor>();

@@ -7,5 +7,6 @@ internal sealed record SessionTokenClaims(
     Guid SubjectId,
     Guid TokenId,
     string DeviceId,
-    Guid? SignedInAccountId
+    Guid? SignedInAccountId,
+    string? OAuthClientId = null
 );

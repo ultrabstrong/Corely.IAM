@@ -207,6 +207,35 @@ Complete reference of all result code enums across Corely.IAM.
 | `Success` | Expired token rows deleted |
 | `UnauthorizedError` | Not in system context |
 
+## OpenID Provider Result Codes
+
+### IssueOAuthAuthorizationCodeResultCode
+
+| Code | Meaning |
+|------|---------|
+| `Success` | Code issued |
+| `ValidationError` | A field is too long, the code challenge is not a base64url SHA-256 hash, or a scope is not supported |
+| `UnauthorizedError` | No signed in user acting for themselves (system context and API keys are refused) |
+| `NoAccountError` | The user has not chosen an account |
+
+### RedeemOAuthAuthorizationCodeResultCode
+
+Every code but `ValidationError` answers `invalid_grant` at the token endpoint, so a client cannot tell
+why a code was refused.
+
+| Code | Meaning |
+|------|---------|
+| `Success` | Session started |
+| `ValidationError` | The client, redirect URI, code verifier or issuer is missing |
+| `InvalidCodeError` | No such code, or the secret does not match |
+| `CodeExpiredError` | Older than 60 seconds |
+| `CodeAlreadyRedeemedError` | Used before; the session it started is ended |
+| `ClientMismatchError` | Issued to another client |
+| `RedirectUriMismatchError` | Issued for another redirect URI |
+| `VerifierMismatchError` | The PKCE verifier does not match the challenge |
+| `UserNotFoundError` | The user was deleted since |
+| `AccountAccessError` | The user can no longer enter the account |
+
 ## Invitation Result Codes
 
 ### CreateInvitationResultCode

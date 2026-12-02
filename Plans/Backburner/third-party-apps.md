@@ -6,7 +6,7 @@ first party plan's section I treatment (every file, table, model and decorator n
 as it stands then), which is not done here because that plan's build creates most of what this one
 would point at.
 
-`Plans/New/openid-provider.md` lets a host's own apps sign users in through the browser. This plan is
+`Plans/Completed/openid-provider.md` lets a host's own apps sign users in through the browser. This plan is
 the rest of the same provider: apps built by someone else, which a user lets act for them. It adds to
 those endpoints and changes none of them.
 
@@ -19,7 +19,7 @@ Two levels, in the order they would be built:
    It falls out of level 1 for free (a client whose scopes are identity only), so it is not a separate
    build. Nobody is expected to use it on its own.
 
-Citations `[S#]` refer to the sources in `Plans/New/openid-provider.md`, plus those [below](#sources).
+Citations `[S#]` refer to the sources in `Plans/Completed/openid-provider.md`, plus those [below](#sources).
 
 ## A. What the first party plan already provides
 
@@ -127,7 +127,7 @@ Its section H lists these as built for this plan; its section I says where each 
 
 ## E2. Hardening, for first and third party apps alike
 
-Deferred from `Plans/New/openid-provider.md` (its decision F6). Each stands alone.
+Deferred from `Plans/Completed/openid-provider.md` (its decision F6). Each stands alone.
 
 1. **End session endpoint** (OpenID Connect RP Initiated Logout 1.0 [S16]): signing out in an app also
    ends the browser session, for shared devices. A GET from another app, so it shows a confirm page
@@ -160,7 +160,7 @@ Deferred from `Plans/New/openid-provider.md` (its decision F6). Each stands alon
 
 ## Sources
 
-In addition to S1 to S12 in `Plans/New/openid-provider.md`:
+In addition to S1 to S12 in `Plans/Completed/openid-provider.md`:
 
 | # | Source |
 |---|---|

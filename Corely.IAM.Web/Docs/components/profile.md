@@ -52,6 +52,12 @@ Self-service user profile page. No permission gates: any authenticated user can 
 - **Unlink**: confirmation modal, calls `IFederatedIdentityService.UnlinkFederatedIdentityAsync()`
 - Takes `LinkedIdentities` from `IFederatedIdentityService.GetAuthMethodsAsync()`
 
+### Where You're Signed In (`SessionsSection`)
+- A `table-cards` list of the user's active sessions from `IAuthenticationService.ListSessionsAsync()`: the device ("Chrome on Windows"), the app's name above it for an app session, the IP address, the account, when it signed in, when it was last active and when it expires, with a "This device" badge
+- The IP address column shows only while the platform records addresses (`RecordSessionIpAddress`)
+- **Sign out** on each row (`RevokeSessionAsync`) and **Sign out everywhere else** (`RevokeOtherSessionsAsync`), each through `ConfirmModal`. Signing out this device signs the browser out
+- An app's session ends at its next renewal or API call
+
 ### Encryption/Signing Panel
 - User's symmetric encryption provider
 - User's asymmetric encryption provider

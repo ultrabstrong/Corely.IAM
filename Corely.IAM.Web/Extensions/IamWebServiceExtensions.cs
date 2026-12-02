@@ -1,3 +1,4 @@
+using Corely.IAM.Security.Providers;
 using Corely.IAM.Web.Configuration;
 using Corely.IAM.Web.Security;
 using Corely.IAM.Web.Services;
@@ -23,9 +24,14 @@ public static class IamWebServiceExtensions
 
             services.AddSingleton<IAuthCookieManager, AuthCookieManager>();
             services.AddSingleton<FederatedSignInCookie>();
+            services.AddSingleton<OAuthAuthorizeCookie>();
+            services.AddSingleton<IOAuthClientProvider, OAuthClientProvider>();
             services.AddSingleton<IUserContextClaimsBuilder, UserContextClaimsBuilder>();
             services.AddScoped<IPostAuthenticationFlowService, PostAuthenticationFlowService>();
             services.TryAddScoped<IHumanVerifier, NoHumanVerifier>();
+            services.Replace(
+                ServiceDescriptor.Scoped<IRequestOriginProvider, HttpRequestOriginProvider>()
+            );
 
             services
                 .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

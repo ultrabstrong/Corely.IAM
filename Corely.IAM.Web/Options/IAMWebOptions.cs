@@ -15,6 +15,10 @@ public sealed class IAMWebOptions
 
     public List<PlatformSettingsPage> PlatformSettingsPages { get; } = [];
 
+    public string? OpenIdIssuer { get; set; }
+
+    public List<OAuthNativeClient> OAuthNativeClients { get; } = [];
+
     public async Task<IReadOnlyList<PlatformSettingsPage>> ReadablePlatformSettingsPagesAsync(
         IAuthorizationProvider authorizationProvider
     )

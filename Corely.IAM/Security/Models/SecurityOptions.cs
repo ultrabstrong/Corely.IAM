@@ -35,6 +35,12 @@ public class SecurityOptions
         SecurityPolicy.PASSKEY_RELYING_PARTY_ID_DEFAULT;
     public string PasskeyRelyingPartyName { get; set; } =
         SecurityPolicy.PASSKEY_RELYING_PARTY_NAME_DEFAULT;
+    public int NativeSessionTtlSeconds { get; set; } =
+        SecurityPolicy.NATIVE_SESSION_TTL_SECONDS_DEFAULT;
+    public int NativeSessionIdleTimeoutSeconds { get; set; } =
+        SecurityPolicy.NATIVE_SESSION_IDLE_TIMEOUT_SECONDS_DEFAULT;
+    public bool RecordSessionIpAddress { get; set; } =
+        SecurityPolicy.RECORD_SESSION_IP_ADDRESS_DEFAULT;
 
     public int PermissionCacheTtlSeconds { get; set; } = 30;
     public Dictionary<string, IdentityProviderOptions> IdentityProviders { get; set; } = [];
@@ -63,6 +69,9 @@ public class SecurityOptions
             EmailVerificationTtlSeconds,
             EmailVerificationResendSeconds,
             PasskeyRelyingPartyId,
-            PasskeyRelyingPartyName
+            PasskeyRelyingPartyName,
+            NativeSessionTtlSeconds,
+            NativeSessionIdleTimeoutSeconds,
+            RecordSessionIpAddress
         );
 }

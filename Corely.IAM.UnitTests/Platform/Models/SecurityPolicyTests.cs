@@ -38,7 +38,56 @@ public class SecurityPolicyTests
             AuthSessionTtlSeconds = 86400,
         };
 
-        Assert.Equal(_now.AddSeconds(600), policy.RefreshExpiresUtc(_now, _now));
+        Assert.Equal(_now.AddSeconds(600), policy.RefreshExpiresUtc(_now, _now, false));
+    }
+
+    [Fact]
+    public void RefreshExpiresUtc_UsesTheNativeLifetimes_ForANativeSession()
+    {
+        var policy = SecurityPolicy.Default with
+        {
+            AuthSessionIdleTimeoutSeconds = 600,
+            AuthSessionTtlSeconds = 3600,
+            NativeSessionIdleTimeoutSeconds = 86400,
+            NativeSessionTtlSeconds = 864000,
+        };
+
+        Assert.Equal(_now.AddSeconds(86400), policy.RefreshExpiresUtc(_now, _now, true));
+    }
+
+    [Fact]
+    public void RefreshExpiresUtc_EndsANativeSessionAtItsLifetime()
+    {
+        var policy = SecurityPolicy.Default with
+        {
+            NativeSessionIdleTimeoutSeconds = 86400,
+            NativeSessionTtlSeconds = 172800,
+        };
+        var sessionStarted = _now.AddSeconds(-172000);
+
+        Assert.Equal(_now.AddSeconds(800), policy.RefreshExpiresUtc(sessionStarted, _now, true));
+    }
+
+    [Theory]
+    [InlineData(false, 3600)]
+    [InlineData(true, 864000)]
+    public void SessionTtlSeconds_PicksTheLifetimeForTheKindOfSession(bool isNative, int expected)
+    {
+        var policy = SecurityPolicy.Default with
+        {
+            AuthSessionTtlSeconds = 3600,
+            NativeSessionTtlSeconds = 864000,
+        };
+
+        Assert.Equal(expected, policy.SessionTtlSeconds(isNative));
+    }
+
+    [Fact]
+    public void Default_KeepsNativeSessionsLongerThanBrowserSessions()
+    {
+        Assert.Equal(7776000, SecurityPolicy.Default.NativeSessionTtlSeconds);
+        Assert.Equal(2592000, SecurityPolicy.Default.NativeSessionIdleTimeoutSeconds);
+        Assert.True(SecurityPolicy.Default.RecordSessionIpAddress);
     }
 
     [Fact]
@@ -51,7 +100,7 @@ public class SecurityPolicyTests
         };
         var sessionStarted = _now.AddSeconds(-3300);
 
-        Assert.Equal(_now.AddSeconds(300), policy.RefreshExpiresUtc(sessionStarted, _now));
+        Assert.Equal(_now.AddSeconds(300), policy.RefreshExpiresUtc(sessionStarted, _now, false));
     }
 
     [Fact]

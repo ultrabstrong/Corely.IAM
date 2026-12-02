@@ -10,6 +10,8 @@ public sealed partial class TestClient(HttpClient client) : IDisposable
 
     public IReadOnlyList<SentCookie> LastSetCookies { get; private set; } = [];
 
+    public string? DefaultUserAgent { get; set; }
+
     public async Task<HttpResponseMessage> GetAsync(string path, string? fetchSite = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
@@ -60,6 +62,8 @@ public sealed partial class TestClient(HttpClient client) : IDisposable
         var cookieHeader = Cookies.ToHeaderValue();
         if (cookieHeader is not null)
             request.Headers.Add("Cookie", cookieHeader);
+        if (DefaultUserAgent is not null)
+            request.Headers.TryAddWithoutValidation("User-Agent", DefaultUserAgent);
 
         var response = await client.SendAsync(request);
         LastSetCookies = Cookies.Apply(response.Headers);

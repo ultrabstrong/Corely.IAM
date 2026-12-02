@@ -97,6 +97,7 @@ else
     <RecoveryCodesSection Revision="_secondFactorRevision" IssuedCodes="_issuedRecoveryCodes" OnStatusChanged="ReloadAuthMethodsAsync" />
     <PasswordSection HasBasicAuth="_hasBasicAuth" HasLinkedIdentity="_linkedIdentities.Count > 0" Revision="_secondFactorRevision" OnStatusChanged="ReloadAuthMethodsAsync" />
     <LinkedIdentitiesSection LinkedIdentities="_linkedIdentities" OnStatusChanged="ReloadAuthMethodsAsync" />
+    <SessionsSection Accounts="UserContext?.AvailableAccounts ?? []" />
 
     <EncryptionSigningPanel SymProvider="_symProvider" AsymProvider="_asymProvider" SigProvider="_sigProvider" RotateKeyAsync="RotateKeyAsync" />
 }

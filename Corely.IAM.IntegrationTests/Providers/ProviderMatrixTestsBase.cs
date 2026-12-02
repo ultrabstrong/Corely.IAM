@@ -6,6 +6,7 @@ using Corely.IAM.Groups.Entities;
 using Corely.IAM.IdentityProviders.Enums;
 using Corely.IAM.IntegrationTests.Infrastructure;
 using Corely.IAM.Models;
+using Corely.IAM.OAuthAuthorizationCodes.Models;
 using Corely.IAM.Permissions;
 using Corely.IAM.Permissions.Entities;
 using Corely.IAM.Permissions.Models;
@@ -15,6 +16,7 @@ using Corely.IAM.Platform.Entities;
 using Corely.IAM.Platform.Mappers;
 using Corely.IAM.Platform.Models;
 using Corely.IAM.Roles.Models;
+using Corely.IAM.Security.Entities;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.Services;
@@ -136,7 +138,14 @@ public abstract class ProviderMatrixTestsBase(ProviderTestHost host) : IAsyncLif
     [RequiresDockerFact]
     public async Task PlatformSecuritySettingsRoundTrip()
     {
-        var settings = SecurityPolicy.Default with { MaxLoginAttempts = 7, RequireDigit = false };
+        var settings = SecurityPolicy.Default with
+        {
+            MaxLoginAttempts = 7,
+            RequireDigit = false,
+            NativeSessionTtlSeconds = 31536000,
+            NativeSessionIdleTimeoutSeconds = 86400,
+            RecordSessionIpAddress = false,
+        };
         await Host.QueryAsync(async db =>
         {
             db.PlatformSecuritySettings.Add(settings.ToEntity());
@@ -322,6 +331,81 @@ public abstract class ProviderMatrixTestsBase(ProviderTestHost host) : IAsyncLif
                 .CountAsync(t => t.DeviceId == "race-device" && t.RevokedUtc == null)
         );
         Assert.Equal(1, active);
+    }
+
+    [RequiresDockerFact]
+    public async Task OAuthCodeRedemption_LetsExactlyOneWin()
+    {
+        const string verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+        var code = await ActAsOwnerAsync(async services =>
+        {
+            var issued = await services
+                .GetRequiredService<IOpenIdProviderService>()
+                .IssueOAuthAuthorizationCodeAsync(
+                    new IssueOAuthAuthorizationCodeRequest(
+                        "app",
+                        "com.example.app:/cb",
+                        "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                        [],
+                        null
+                    )
+                );
+            Assert.Equal(IssueOAuthAuthorizationCodeResultCode.Success, issued.ResultCode);
+            return issued.Code!;
+        });
+
+        var results = await Task.WhenAll(
+            Enumerable
+                .Range(0, 8)
+                .Select(_ =>
+                    Task.Run(() =>
+                        Host.WithScopeAsync(services =>
+                            services
+                                .GetRequiredService<IOpenIdProviderService>()
+                                .RedeemOAuthAuthorizationCodeAsync(
+                                    new RedeemOAuthAuthorizationCodeRequest(
+                                        code,
+                                        "app",
+                                        "com.example.app:/cb",
+                                        verifier,
+                                        "https://auth.example.com"
+                                    )
+                                )
+                        )
+                    )
+                )
+        );
+
+        Assert.Single(results, r => r.ResultCode == RedeemOAuthAuthorizationCodeResultCode.Success);
+        var sessions = await Host.QueryAsync(db =>
+            db.AuthTokens.AsNoTracking().CountAsync(t => t.OAuthClientId == "app")
+        );
+        Assert.Equal(1, sessions);
+    }
+
+    [RequiresDockerFact]
+    public async Task IssuerKeyFirstUse_LetsExactlyOneWin()
+    {
+        var sets = await Task.WhenAll(
+            Enumerable
+                .Range(0, 6)
+                .Select(_ =>
+                    Task.Run(() =>
+                        Host.WithScopeAsync(services =>
+                            services
+                                .GetRequiredService<IOpenIdProviderService>()
+                                .GetIssuerJsonWebKeySetAsync()
+                        )
+                    )
+                )
+        );
+
+        Assert.All(sets, set => Assert.Single(set.Keys));
+        Assert.Single(sets.Select(set => set.Keys.Single().Modulus).Distinct());
+        Assert.Equal(
+            1,
+            await Host.QueryAsync(db => db.Set<IssuerAsymmetricKeyEntity>().CountAsync())
+        );
     }
 
     [RequiresDockerFact]

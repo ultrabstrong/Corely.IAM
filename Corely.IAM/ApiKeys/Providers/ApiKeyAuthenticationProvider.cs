@@ -7,6 +7,7 @@ using Corely.IAM.ApiKeys.Enums;
 using Corely.IAM.ApiKeys.Mappers;
 using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Platform.Providers;
+using Corely.IAM.Security.Entities;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Security.Mappers;
 using Corely.IAM.Security.Models;
@@ -193,7 +194,8 @@ internal class ApiKeyAuthenticationProvider(
             token.DeviceId,
             renewedTokenId,
             token.SessionId,
-            token.SessionStartedUtc
+            token.SessionStartedUtc,
+            token
         );
     }
 
@@ -232,7 +234,8 @@ internal class ApiKeyAuthenticationProvider(
         string deviceId,
         Guid tokenId,
         Guid sessionId,
-        DateTime sessionStartedUtc
+        DateTime sessionStartedUtc,
+        AuthTokenEntity? replacing = null
     )
     {
         var signatureKey = account.AsymmetricKeys.CurrentVersion(KeyUsedFor.Signature);
@@ -251,7 +254,8 @@ internal class ApiKeyAuthenticationProvider(
             ),
             tokenId,
             sessionId,
-            sessionStartedUtc
+            sessionStartedUtc,
+            replacing
         );
 
         return new(

@@ -1,6 +1,6 @@
 # Services
 
-Twelve public services form the API surface of Corely.IAM. All are registered as scoped and wrapped with audit decorators, and all but `IPlatformService` with telemetry decorators. Service-layer authorization decorators remain only on the services that still need context gating before the implementation runs.
+Thirteen public services form the API surface of Corely.IAM. All are registered as scoped and wrapped with audit decorators, and all but `IPlatformService` with telemetry decorators. Service-layer authorization decorators remain only on the services that still need context gating before the implementation runs.
 
 ## Service Overview
 
@@ -17,6 +17,7 @@ Twelve public services form the API surface of Corely.IAM. All are registered as
 | `IMfaService` | TOTP setup, second factor status and preference, recovery codes, passkey reauthentication | 7 |
 | `IFederatedSignInService` | Sign in, sign up, link and prove it is you with an identity provider | 3 |
 | `IFederatedIdentityService` | List and unlink identity providers, check auth methods | 2 |
+| `IOpenIdProviderService` | Issue and redeem a native app's authorization code, user info, the issuer key | 6 |
 | `IInvitationService` | Create, accept, revoke, and list invitations | 4 |
 | `IAuditService` | Read, export and purge [audit entries](../auditing.md), audit and platform settings, retention cleanup | 11 |
 
@@ -70,3 +71,4 @@ if (result.ResultCode == RegisterUserResultCode.Success)
 - [Authentication Service](authentication-service.md)
 - [Password Recovery](password-recovery.md)
 - [Email Verification](email-verification.md)
+- [OpenID Provider](openid-provider.md)

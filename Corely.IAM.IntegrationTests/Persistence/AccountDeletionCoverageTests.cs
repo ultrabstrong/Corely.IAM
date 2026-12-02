@@ -17,6 +17,7 @@ public class AccountDeletionCoverageTests : IAsyncLifetime
         ["InvitationEntity"] = "Cascades from the account",
         ["PermissionEntity"] = "Cascades from the account",
         ["RoleEntity"] = "Cascades from the account",
+        ["OAuthAuthorizationCodeEntity"] = "Cascades from the account",
         ["AuditEntryEntity"] = "No foreign key: PurgeAccountDataAsync deletes it",
         ["AuthTokenEntity"] = "No foreign key: PurgeAccountDataAsync deletes it",
         ["MfaChallengeEntity"] = "No foreign key: PurgeAccountDataAsync deletes it",

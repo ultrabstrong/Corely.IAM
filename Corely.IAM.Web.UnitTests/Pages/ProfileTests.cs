@@ -48,6 +48,7 @@ public class ProfileTests : TestContext
         ComponentFactories.AddStub<TotpSection>();
         ComponentFactories.AddStub<PasswordSection>();
         ComponentFactories.AddStub<LinkedIdentitiesSection>();
+        ComponentFactories.AddStub<SessionsSection>();
     }
 
     private static IIamSymmetricEncryptionProvider SymmetricProvider(

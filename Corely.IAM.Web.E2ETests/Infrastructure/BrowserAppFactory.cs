@@ -32,12 +32,19 @@ public sealed class BrowserAppFactory : WebApplicationFactory<Program>
         $"corely-iam-browser-{Guid.NewGuid():N}.db"
     );
 
-    public BrowserAppFactory()
+    private readonly bool _openId;
+    private readonly int _port;
+
+    public BrowserAppFactory(bool openId = false)
     {
-        UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        _openId = openId;
+        _port = openId ? FreeLoopbackPort() : 0;
+        UseKestrel(options => options.Listen(IPAddress.Loopback, _port));
     }
 
     public Uri RootUri { get; private set; } = null!;
+
+    public string OpenIdIssuer => $"http://{IPAddress.Loopback}:{_port}";
 
     private string ConnectionString => $"Data Source={_databasePath};Pooling=False";
 
@@ -59,6 +66,8 @@ public sealed class BrowserAppFactory : WebApplicationFactory<Program>
         {
             builder.UseSetting(key, value);
         }
+        if (_openId)
+            builder.UseSetting(WebApp.WebAppOpenId.ISSUER_KEY, OpenIdIssuer);
 
         builder.ConfigureTestServices(services =>
         {
@@ -115,7 +124,19 @@ public sealed class BrowserAppFactory : WebApplicationFactory<Program>
             .GetRequiredService<IServer>()
             .Features.Get<IServerAddressesFeature>()!
             .Addresses.First();
-        RootUri = new UriBuilder(address) { Host = RELYING_PARTY_ID }.Uri;
+        RootUri = new UriBuilder(address)
+        {
+            Host = _openId ? IPAddress.Loopback.ToString() : RELYING_PARTY_ID,
+        }.Uri;
+    }
+
+    private static int FreeLoopbackPort()
+    {
+        var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
     }
 
     public async Task<int> PasskeyCountAsync()

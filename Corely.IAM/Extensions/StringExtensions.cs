@@ -8,6 +8,11 @@ internal static class StringExtensions
     private const int USERNAME_SUFFIX_LENGTH = 5;
     private const string USERNAME_SUFFIX_CHARACTERS =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    internal const int PKCE_VERIFIER_MIN_LENGTH = 43;
+    internal const int PKCE_VERIFIER_MAX_LENGTH = 128;
+
+    private static bool IsPkceVerifierCharacter(char c) =>
+        char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '~';
 
     extension(string value)
     {
@@ -54,6 +59,17 @@ internal static class StringExtensions
         }
 
         public string ToDisplayRecoveryCode() => $"{value[..4]}-{value[4..]}";
+
+        public string ToPkceS256Challenge() =>
+            Base64Url.EncodeToString(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(value)));
+
+        public bool IsPkceS256VerifierFor(string challenge) =>
+            value.Length is >= PKCE_VERIFIER_MIN_LENGTH and <= PKCE_VERIFIER_MAX_LENGTH
+            && value.All(IsPkceVerifierCharacter)
+            && CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.ASCII.GetBytes(value.ToPkceS256Challenge()),
+                System.Text.Encoding.ASCII.GetBytes(challenge)
+            );
 
         public string Truncated(int maxLength) =>
             value.Length <= maxLength ? value : value[..maxLength];

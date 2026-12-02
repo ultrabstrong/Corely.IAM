@@ -16,6 +16,7 @@ Pre-authentication pages are Razor Pages (server-rendered, no Blazor dependency)
 | `/confirm-email` | ConfirmEmail | The confirmation link's page |
 | `/signin/start/{provider}` | FederatedSignInStart | Sends the browser to an identity provider |
 | `/signin/callback/{provider}` | FederatedSignInCallback | Completes the sign in the provider sends back |
+| `/oauth/authorize` | Authorize | Signs a native app in through this browser; see [OpenID Provider](openid-provider.md) |
 
 ## Sign-In Flow
 
@@ -134,8 +135,33 @@ none. An open redirect here would be a phishing tool.
 | `refresh_token` | Refresh token for renewal | HttpOnly, Secure, SameSite=Lax, expires with the session |
 | `device_id` | Device fingerprint | HttpOnly, Secure, SameSite=Strict, 90-day expiry |
 | `__Host-federated_sign_in` | Correlation for one identity provider sign in, encrypted | HttpOnly, Secure, SameSite=Lax, 10 minutes, deleted when read |
+| `__Host-oauth_authorize` | A native app's sign in request while the user signs in, encrypted | HttpOnly, Secure, SameSite=Lax, 10 minutes, deleted when the code is issued |
 
 All auth cookies use `Path=/`. The `device_id` cookie is created on first visit (sign-in or register) and persists across sessions.
+
+## Where a session came from
+
+Every session records the device and, while the platform's `RecordSessionIpAddress` is on, the IP
+address it was last used from, which the profile's "Where you're signed in" shows. Corely.IAM.Web
+registers `IRequestOriginProvider` to read them from the request: the address from
+`HttpContext.Connection.RemoteIpAddress`, and a browser and system ("Safari", "iOS") read from the
+`User-Agent` header, which is never stored itself.
+
+Behind a reverse proxy the remote address is the proxy's. Turn on ASP.NET Core's forwarded headers
+for the proxies you trust, before `UseIAMWebAuthentication`:
+
+```csharp
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownProxies.Add(IPAddress.Parse("10.0.0.5"));
+});
+
+app.UseForwardedHeaders();
+app.UseIAMWebAuthentication();
+```
+
+IAM never reads `X-Forwarded-For` itself, since without a known proxy any caller can write it.
 
 ## Token Validation Middleware
 

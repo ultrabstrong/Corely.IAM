@@ -44,7 +44,10 @@ public class PlatformSecuritySettingsMapperTests
         900,
         45,
         "example.com",
-        "Example"
+        "Example",
+        86400,
+        3600,
+        false
     );
 
     [Fact]

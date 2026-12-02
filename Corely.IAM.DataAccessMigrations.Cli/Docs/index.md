@@ -10,6 +10,8 @@ All commands support `--help` for full argument and option details.
 |-------|---------|
 | `db` | Database operations: create, migrate, drop, script, status |
 | `provider` | Lists the available database providers |
+| `platform` | Bootstraps the platform account |
+| `issuer-key` | Rotates the OpenID Connect ID token signing key |
 
 ## Install
 

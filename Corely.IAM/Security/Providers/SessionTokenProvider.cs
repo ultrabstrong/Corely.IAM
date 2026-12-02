@@ -4,6 +4,7 @@ using System.Security.Claims;
 using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Extensions;
+using Corely.IAM.OAuthAuthorizationCodes.Entities;
 using Corely.IAM.Platform.Providers;
 using Corely.IAM.Security.Entities;
 using Corely.IAM.Security.Enums;
@@ -11,6 +12,7 @@ using Corely.IAM.Security.Extensions;
 using Corely.IAM.Security.Mappers;
 using Corely.IAM.Security.Models;
 using Corely.IAM.Users.Models;
+using Corely.IAM.Validators;
 using Corely.Security.Hashing.Factories;
 using Corely.Security.Secrets;
 using Microsoft.Extensions.Logging;
@@ -20,11 +22,14 @@ namespace Corely.IAM.Security.Providers;
 
 internal class SessionTokenProvider(
     IRepo<AuthTokenEntity> authTokenRepo,
+    IRepo<OAuthAuthorizationCodeEntity> authorizationCodeRepo,
     ISecurityProvider securityProvider,
     ISecurityPolicyProvider securityPolicyProvider,
     IHashProviderFactory hashProviderFactory,
     IamHashCodes hashCodes,
     ISecretProvider secretProvider,
+    IRequestOriginProvider requestOriginProvider,
+    IValidationProvider validationProvider,
     ILogger<SessionTokenProvider> logger,
     TimeProvider timeProvider
 ) : ISessionTokenProvider
@@ -34,6 +39,7 @@ internal class SessionTokenProvider(
     public const string ACCOUNT_ID_CLAIM = "account_id";
     public const string SIGNED_IN_ACCOUNT_ID_CLAIM = "signed_in_account_id";
     public const string DEVICE_ID_CLAIM = "device_id";
+    public const string CLIENT_ID_CLAIM = "client_id";
     public const string PRINCIPAL_TYPE_CLAIM = "principal_type";
     public const string USER_PRINCIPAL_TYPE = "user";
     public const string API_KEY_PRINCIPAL_TYPE = "api_key";
@@ -41,6 +47,8 @@ internal class SessionTokenProvider(
     private readonly IRepo<AuthTokenEntity> _authTokenRepo = authTokenRepo.ThrowIfNull(
         nameof(authTokenRepo)
     );
+    private readonly IRepo<OAuthAuthorizationCodeEntity> _authorizationCodeRepo =
+        authorizationCodeRepo.ThrowIfNull(nameof(authorizationCodeRepo));
     private readonly ISecurityProvider _securityProvider = securityProvider.ThrowIfNull(
         nameof(securityProvider)
     );
@@ -53,6 +61,11 @@ internal class SessionTokenProvider(
     private readonly ISecretProvider _secretProvider = secretProvider.ThrowIfNull(
         nameof(secretProvider)
     );
+    private readonly IRequestOriginProvider _requestOriginProvider =
+        requestOriginProvider.ThrowIfNull(nameof(requestOriginProvider));
+    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
+        nameof(validationProvider)
+    );
     private readonly ILogger<SessionTokenProvider> _logger = logger.ThrowIfNull(nameof(logger));
     private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
 
@@ -62,7 +75,8 @@ internal class SessionTokenProvider(
         SessionTokenSubject subject,
         Guid tokenId,
         Guid sessionId,
-        DateTime sessionStartedUtc
+        DateTime sessionStartedUtc,
+        AuthTokenEntity? replacing = null
     )
     {
         var credentials = _securityProvider.GetAsymmetricSigningCredentials(
@@ -72,9 +86,18 @@ internal class SessionTokenProvider(
         );
 
         var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var origin = _requestOriginProvider.GetRequestOrigin();
+        var oauthClientId = replacing is null ? subject.OAuthClientId : replacing.OAuthClientId;
+        var device = replacing is null
+            ? StoredDevice(subject.Device ?? origin.Device)
+            : replacing.Device;
         var now = UtcNow;
         sessionStartedUtc = DateTime.SpecifyKind(sessionStartedUtc, DateTimeKind.Utc);
-        var refreshExpiresUtc = policy.RefreshExpiresUtc(sessionStartedUtc, now);
+        var refreshExpiresUtc = policy.RefreshExpiresUtc(
+            sessionStartedUtc,
+            now,
+            oauthClientId is not null
+        );
         var expiresUtc = policy.AccessTokenExpiresUtc(refreshExpiresUtc, now);
 
         List<Claim> claims =
@@ -97,6 +120,8 @@ internal class SessionTokenProvider(
         ];
         if (subject.SignedInAccountId is { } signedInAccountId)
             claims.Add(new Claim(SIGNED_IN_ACCOUNT_ID_CLAIM, signedInAccountId.ToString()));
+        if (oauthClientId is not null)
+            claims.Add(new Claim(CLIENT_ID_CLAIM, oauthClientId));
 
         var token = new JwtSecurityToken(
             issuer: ISSUER,
@@ -126,6 +151,11 @@ internal class SessionTokenProvider(
                     .ToHashedValueFromPlainText(_hashProviderFactory, _hashCodes.TokenHashCode)
                     .ToHashString()!,
                 RefreshExpiresUtc = refreshExpiresUtc,
+                OAuthClientId = oauthClientId,
+                Device = device,
+                IpAddress = policy.RecordSessionIpAddress
+                    ? StoredIpAddress(origin.IpAddress) ?? replacing?.IpAddress
+                    : null,
             }
         );
 
@@ -174,7 +204,8 @@ internal class SessionTokenProvider(
             subjectId,
             tokenId,
             deviceId,
-            jwt.SignedInAccountId()
+            jwt.SignedInAccountId(),
+            jwt.ClaimValue(CLIENT_ID_CLAIM)
         );
     }
 
@@ -352,9 +383,26 @@ internal class SessionTokenProvider(
     {
         var now = UtcNow;
         var deletedCount = await _authTokenRepo.ExecuteDeleteAsync(t => t.RefreshExpiresUtc <= now);
-        _logger.LogInformation("Deleted {Count} expired auth tokens", deletedCount);
+        var deletedCodes = await _authorizationCodeRepo.ExecuteDeleteAsync(c =>
+            c.ExpiresUtc <= now
+        );
+        _logger.LogInformation(
+            "Deleted {Count} expired auth tokens and {CodeCount} expired authorization codes",
+            deletedCount,
+            deletedCodes
+        );
         return deletedCount;
     }
+
+    private string? StoredDevice(SessionDevice? device) =>
+        device is not null && _validationProvider.ValidateAndLog(device).IsValid
+            ? device.ToStoredValue()
+            : null;
+
+    private static string? StoredIpAddress(string? ipAddress) =>
+        ipAddress is { Length: > 0 and <= AuthTokenEntity.IP_ADDRESS_MAX_LENGTH }
+            ? ipAddress
+            : null;
 
     private static Expression<Func<AuthTokenEntity, bool>> ActiveAnd(
         Expression<Func<AuthTokenEntity, bool>> which,

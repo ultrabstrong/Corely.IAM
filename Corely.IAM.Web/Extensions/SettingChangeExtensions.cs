@@ -96,6 +96,16 @@ internal static class SettingChangeExtensions
                 ),
                 PlatformSetting.PasskeyRelyingPartyName =>
                     $"New passkeys will show the name {Now<string>(change)} in the user's passkey list.",
+                PlatformSetting.NativeSessionTtlSeconds => Now<int>(change) > Was<int>(change)
+                    ? $"App sessions will last {Duration(Now<int>(change))}, instead of {Duration(Was<int>(change))}."
+                    : $"App sessions will end after {Duration(Now<int>(change))}, instead of {Duration(Was<int>(change))}.",
+                PlatformSetting.NativeSessionIdleTimeoutSeconds => Now<int>(change)
+                > Was<int>(change)
+                    ? $"Idle app sessions will stay open for {Duration(Now<int>(change))}, instead of {Duration(Was<int>(change))}."
+                    : $"Idle app sessions will end after {Duration(Now<int>(change))}, instead of {Duration(Was<int>(change))}.",
+                PlatformSetting.RecordSessionIpAddress => Now<bool>(change)
+                    ? "Each session will record the IP address it was last used from, and users will see it in their list of sessions."
+                    : "Sessions will stop recording IP addresses, and users will no longer see them in their list of sessions.",
                 _ => throw new ArgumentOutOfRangeException(nameof(change)),
             };
     }

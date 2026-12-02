@@ -29,6 +29,9 @@ internal sealed record ConfiguredSecurityPolicy(
         nameof(SecurityOptions.EmailVerificationResendSeconds),
         nameof(SecurityOptions.PasskeyRelyingPartyId),
         nameof(SecurityOptions.PasskeyRelyingPartyName),
+        nameof(SecurityOptions.NativeSessionTtlSeconds),
+        nameof(SecurityOptions.NativeSessionIdleTimeoutSeconds),
+        nameof(SecurityOptions.RecordSessionIpAddress),
     ];
 
     public static ConfiguredSecurityPolicy From(IConfiguration configuration)

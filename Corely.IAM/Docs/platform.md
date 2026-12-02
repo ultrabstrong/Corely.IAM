@@ -184,9 +184,12 @@ stricter password rule applies the next time a password is set, never to a store
 | Require symbol | off | | `PasswordValidationOptions:RequireNonAlphanumeric` |
 | Failed sign ins before lockout | 5 | 3 to 20 | `SecurityOptions:MaxLoginAttempts` |
 | Lockout length | 900 seconds | 60 to 86400 | `SecurityOptions:LockoutCooldownSeconds` |
-| Sign in token lifetime | 3600 seconds | 300 to 86400, and no longer than the session or the idle timeout | `SecurityOptions:AuthTokenTtlSeconds` |
+| Sign in token lifetime | 3600 seconds | 300 to 86400, and no longer than either session lifetime or idle timeout | `SecurityOptions:AuthTokenTtlSeconds` |
 | Session lifetime | 604800 seconds | 3600 to 7776000 | `SecurityOptions:AuthSessionTtlSeconds` |
 | Idle timeout | 86400 seconds | 300 to 7776000 | `SecurityOptions:AuthSessionIdleTimeoutSeconds` |
+| App session lifetime | 7776000 seconds (90 days) | 3600 to 31536000 | `SecurityOptions:NativeSessionTtlSeconds` |
+| App idle timeout | 2592000 seconds (30 days) | 300 to 7776000, and no longer than the app session lifetime | `SecurityOptions:NativeSessionIdleTimeoutSeconds` |
+| Record the IP address each session is used from | on | | `SecurityOptions:RecordSessionIpAddress` |
 | Refresh reuse grace | 30 seconds | 0 to 120 | `SecurityOptions:RefreshReuseGraceSeconds` |
 | Two factor prompt timeout | 300 seconds | 60 to 900 | `SecurityOptions:MfaChallengeTimeoutSeconds` |
 | Recovery codes per user | 10 | 5 to 20 | `SecurityOptions:RecoveryCodeCount` |
@@ -200,7 +203,12 @@ stricter password rule applies the next time a password is set, never to a store
 | Passkey domain | none, so no passkeys | a host name, up to 253 characters | `SecurityOptions:PasskeyRelyingPartyId` |
 | Passkey name shown to users | none; required with a domain | up to 100 characters | `SecurityOptions:PasskeyRelyingPartyName` |
 
-A key's permissions on any type outside the last setting are ignored, so removing a type takes it
+The app lifetimes apply to sessions a native app holds through the OpenID Provider (Corely.IAM.Web's
+`MapIAMOpenIdEndpoints`); browser and API key sessions keep the session lifetime and idle timeout. An
+IP address is personal data in many places: with the setting off, no session stores one, and users no
+longer see them in their list of sessions.
+
+A key's permissions on any type outside the API key resource types are ignored, so removing a type takes it
 from every key at once. A role can still grant such a type, because a role also applies to people, so
 nothing refuses it: the key's page lists it as ignored, with the role or group it came from. See [API keys](authentication.md#api-keys).
 

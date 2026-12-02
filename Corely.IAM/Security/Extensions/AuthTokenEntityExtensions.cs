@@ -23,7 +23,9 @@ internal static class AuthTokenEntityExtensions
                 : token.RevokedUtc != null
                     ? AuthTokenRenewalState.Revoked
                     : token.RefreshExpiresUtc <= utcNow
-                    || token.SessionStartedUtc.AddSeconds(policy.AuthSessionTtlSeconds) <= utcNow
+                    || token.SessionStartedUtc.AddSeconds(
+                        policy.SessionTtlSeconds(token.OAuthClientId is not null)
+                    ) <= utcNow
                         ? AuthTokenRenewalState.Expired
                         : AuthTokenRenewalState.Renewable;
     }

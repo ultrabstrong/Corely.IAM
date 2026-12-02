@@ -1,6 +1,7 @@
 # IAM as an OpenID Provider for native apps
 
-**Status:** new. Not started.
+**Status:** built as Corely.IAM 8.1.0, Corely.IAM.CompiledModel.MsSql and .MySql 8.1.0,
+Corely.IAM.DataAccessMigrations.Cli 8.1.0 and Corely.IAM.Web 12.1.0. See "As built" at the end.
 
 A mobile or desktop app signs a user in by opening the host's sign in page in the system browser.
 When the user is done, the browser hands back to the app, which trades a one time code for its own
@@ -544,6 +545,42 @@ the page section that was missing.
 `Corely.IAM/Docs/platform.md` for the setting, and the session docs for the new fields. Its tests are in
 J.
 
+## As built
+
+What turned out differently:
+
+1. **The issuer is a web option.** `IAMWebOptions.OpenIdIssuer` holds it, not `IAMOptions`, because
+   only the web host knows its public address. The token endpoint passes it into the redeem request.
+2. **Rotating the issuer key is on `IOpenIdProviderService`**, beside `MarkIssuerKeyCompromisedAsync`,
+   not on `IModificationService`. The service decorator authorizes it (Update on the platform's
+   security settings), so `IssuerKeyProcessor` has a telemetry decorator and no authorization one.
+3. **The first issuer key is created in its own scope**, so a request that fails afterwards cannot
+   roll it back, and the processor falls back to the entity it created when a racing request wins.
+4. **Codes are deleted with their account by cascade.** `OAuthAuthorizationCodes` has foreign keys to
+   `Users` and `Accounts`, so no purge step was needed.
+5. **A code is `id.secret`.** The row is found by id and the secret checked against a salted hash, so
+   there is no unique `CodeHash` index.
+6. **Discovery is our own record**, `OpenIdDiscoveryDocument`, rather than `OpenIdConnectConfiguration`,
+   so the JSON carries only what IAM supports.
+7. **The redeem result has no access token expiry.** `expires_in` is read from the access token itself.
+8. **UserInfo returns every identity claim the user has**, whatever scope was granted. The scopes only
+   shape the ID token.
+9. **The IP address falls back to the replaced row** when a renewal arrives with no request origin,
+   for instance from a background refresh, so a session never loses it.
+10. **The sessions section asks the policy** whether IP addresses are recorded and hides the column
+    when they are not.
+11. **An unknown device type makes the whole device unreadable**, so a value written by a newer build reads as no device in an older one.
+12. **Forwarded headers are not proved in the functional tier**, since `TestServer` sets no remote
+    address. A startup filter there gives requests an address, and the unit tests cover reading it.
+13. **The single use races run in the provider matrix.** SQLite serializes writers, so the integration
+    tier proves the claim sequentially and SQL Server and MySQL prove it under contention.
+14. **`SessionTokenProviderTests` is a new class**, since nothing tested the provider directly before.
+15. **The browser test's client is served from `127.0.0.1`**, the same origin as the WebApp under test,
+    so the token endpoint needed no CORS.
+16. **The Profile sessions section was checked by hand** against the local WebApp on SQL Server: a
+    browser session and an app session side by side, with the app named and its device under it.
+17. **Proved in DocsToData on a local build**, with its `iam-schema.sql` regenerated: its web app,
+    unit and integration tests pass.
 ## Sources
 
 | # | Source |

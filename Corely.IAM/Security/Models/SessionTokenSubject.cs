@@ -11,5 +11,7 @@ internal sealed record SessionTokenSubject(
     string DeviceId,
     IReadOnlyList<Guid> AccountIds,
     Guid? SignedInAccountId,
-    ApiKeySlot? Slot = null
+    ApiKeySlot? Slot = null,
+    string? OAuthClientId = null,
+    SessionDevice? Device = null
 );

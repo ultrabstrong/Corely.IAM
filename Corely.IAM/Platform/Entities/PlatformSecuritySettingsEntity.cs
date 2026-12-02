@@ -30,6 +30,9 @@ internal class PlatformSecuritySettingsEntity : IHasCreatedUtc, IHasModifiedUtc
     public int EmailVerificationResendSeconds { get; set; }
     public string PasskeyRelyingPartyId { get; set; } = string.Empty;
     public string PasskeyRelyingPartyName { get; set; } = string.Empty;
+    public int NativeSessionTtlSeconds { get; set; }
+    public int NativeSessionIdleTimeoutSeconds { get; set; }
+    public bool RecordSessionIpAddress { get; set; }
     public DateTime CreatedUtc { get; set; }
     public DateTime? ModifiedUtc { get; set; }
 }

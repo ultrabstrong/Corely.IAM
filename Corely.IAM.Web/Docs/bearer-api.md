@@ -59,7 +59,9 @@ and exchanges the key again when renewal returns 401. A spent refresh token reus
 `RefreshReuseGraceSeconds` ends the whole session.
 
 Users do not sign in through these endpoints; their tokens come from the sign in pages. A user's
-token sent as a bearer header is accepted like a key's.
+token sent as a bearer header is accepted like a key's. A native app gets a user's tokens through the
+browser, from the [OpenID Provider](openid-provider.md) endpoints, and then uses `{prefix}/signout`
+here like any other bearer caller.
 
 ## How a request is read
 

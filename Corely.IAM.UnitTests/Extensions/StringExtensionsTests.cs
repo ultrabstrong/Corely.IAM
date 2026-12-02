@@ -15,6 +15,43 @@ public class StringExtensionsTests
         Assert.Equal(expected, Encoding.ASCII.GetString(input.FromBase32()));
     }
 
+    private const string RFC7636_VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+    private const string RFC7636_CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+
+    [Fact]
+    public void ToPkceS256Challenge_MatchesTheRfc7636Example() =>
+        Assert.Equal(RFC7636_CHALLENGE, RFC7636_VERIFIER.ToPkceS256Challenge());
+
+    [Fact]
+    public void IsPkceS256VerifierFor_AcceptsTheMatchingVerifier() =>
+        Assert.True(RFC7636_VERIFIER.IsPkceS256VerifierFor(RFC7636_CHALLENGE));
+
+    [Fact]
+    public void IsPkceS256VerifierFor_RefusesAnotherVerifier() =>
+        Assert.False((RFC7636_VERIFIER[..^1] + "Y").IsPkceS256VerifierFor(RFC7636_CHALLENGE));
+
+    [Fact]
+    public void IsPkceS256VerifierFor_RefusesTheChallengeItself() =>
+        Assert.False(RFC7636_CHALLENGE.IsPkceS256VerifierFor(RFC7636_CHALLENGE));
+
+    [Theory]
+    [InlineData(42)]
+    [InlineData(129)]
+    public void IsPkceS256VerifierFor_RefusesAVerifierOfTheWrongLength(int length)
+    {
+        var verifier = new string('a', length);
+
+        Assert.False(verifier.IsPkceS256VerifierFor(verifier.ToPkceS256Challenge()));
+    }
+
+    [Fact]
+    public void IsPkceS256VerifierFor_RefusesCharactersOutsideTheUnreservedSet()
+    {
+        var verifier = new string('a', 42) + "+";
+
+        Assert.False(verifier.IsPkceS256VerifierFor(verifier.ToPkceS256Challenge()));
+    }
+
     [Fact]
     public void FromBase32_RoundTripsToBase32()
     {

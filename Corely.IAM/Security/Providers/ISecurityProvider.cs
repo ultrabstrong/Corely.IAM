@@ -8,6 +8,7 @@ internal interface ISecurityProvider
     SymmetricKey GetSymmetricEncryptionKeyEncryptedWithSystemKey();
     AsymmetricKey GetAsymmetricEncryptionKeyEncryptedWithSystemKey();
     AsymmetricKey GetAsymmetricSignatureKeyEncryptedWithSystemKey();
+    AsymmetricKey GetAsymmetricSignatureKeyEncryptedWithSystemKey(string providerName);
     string DecryptWithSystemKey(string encryptedValue);
     SigningCredentials GetAsymmetricSigningCredentials(
         string providerName,

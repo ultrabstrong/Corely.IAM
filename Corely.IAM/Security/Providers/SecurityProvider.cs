@@ -6,6 +6,7 @@ using Corely.Security.Encryption.Factories;
 using Corely.Security.Encryption.Models;
 using Corely.Security.KeyStore;
 using Corely.Security.Signature.Factories;
+using Corely.Security.Signature.Providers;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Corely.IAM.Security.Providers;
@@ -97,10 +98,21 @@ internal class SecurityProvider(
         return asymmetricKey;
     }
 
-    public AsymmetricKey GetAsymmetricSignatureKeyEncryptedWithSystemKey()
+    public AsymmetricKey GetAsymmetricSignatureKeyEncryptedWithSystemKey() =>
+        SignatureKeyEncryptedWithSystemKey(
+            _asymmetricSignatureProviderFactory.GetDefaultProvider()
+        );
+
+    public AsymmetricKey GetAsymmetricSignatureKeyEncryptedWithSystemKey(string providerName) =>
+        SignatureKeyEncryptedWithSystemKey(
+            _asymmetricSignatureProviderFactory.GetProvider(providerName)
+        );
+
+    private AsymmetricKey SignatureKeyEncryptedWithSystemKey(
+        IAsymmetricSignatureProvider asymmetricSignatureProvider
+    )
     {
         var systemKeyStoreProvider = _securityConfigurationProvider.GetSystemSymmetricKey();
-        var asymmetricSignatureProvider = _asymmetricSignatureProviderFactory.GetDefaultProvider();
         var symmetricEncryptionProvider = _symmetricEncryptionProviderFactory.GetDefaultProvider();
 
         var (publickey, privateKey) = asymmetricSignatureProvider

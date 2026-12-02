@@ -51,6 +51,9 @@ builder.Services.AddIAMWeb(options =>
             SecurityPolicy.RESOURCE_TYPE
         )
     );
+    options.OpenIdIssuer = builder.Configuration[WebAppOpenId.ISSUER_KEY];
+    if (options.OpenIdIssuer is not null)
+        options.OAuthNativeClients.Add(WebAppOpenId.TestClient);
 });
 builder.Services.AddIAMWebBlazor<WebAppLinks>();
 builder.Services.AddSingleton<InvitationPreviewStore>();
@@ -135,6 +138,8 @@ app.UseAntiforgery();
 app.MapOpenApi(WebAppApiExtensions.OPENAPI_PATH);
 app.MapIAMTokenEndpoints(WebAppApiExtensions.AUTH_PREFIX);
 app.MapIAMJwksEndpoints();
+if (app.Configuration[WebAppOpenId.ISSUER_KEY] is not null)
+    app.MapIAMOpenIdEndpoints();
 app.MapWebAppApi();
 app.MapStaticAssets();
 app.MapRazorPages().WithStaticAssets();

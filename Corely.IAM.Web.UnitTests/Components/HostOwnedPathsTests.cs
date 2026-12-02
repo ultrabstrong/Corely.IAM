@@ -42,6 +42,7 @@ public class HostOwnedPathsTests : BunitContext
 
         Assert.Equal(
             [
+                "Authorize",
                 "ConfirmEmail",
                 "CreateAccount",
                 "FederatedSignInCallback",

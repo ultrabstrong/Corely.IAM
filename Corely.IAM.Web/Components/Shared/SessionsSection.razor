@@ -1,0 +1,188 @@
+@inherits OperationComponentBase
+@inject NavigationManager NavigationManager
+@inject Corely.IAM.Web.Security.IOAuthClientProvider ClientProvider
+
+@if (_sessions is not null)
+{
+    <div class="section-divider mb-4 mt-4">
+        <div class="section-divider-label">
+            <span><i class="bi bi-display me-2" aria-hidden="true"></i>Where you're signed in</span>
+            @if (_sessions.Count > 1)
+            {
+                <button class="btn btn-outline-danger btn-sm" @onclick="() => _signOutOthersModal.Show()" disabled="@_busy">Sign out everywhere else</button>
+            }
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <div class="mt-2">
+                <Alert Message="@_message" Type="@_messageType" OnDismissed="() => _message = null" />
+            </div>
+        }
+        <p class="text-muted mb-2">
+            Every browser and app signed in as you. Sign out any you don't recognize.
+        </p>
+        <div>
+        <table class="table table-striped table-hover table-cards mb-0">
+            <thead class="list-head">
+                <tr>
+                    <th>Device</th>
+                    @if (_showIpAddress)
+                    {
+                        <th>IP address</th>
+                    }
+                    <th>Account</th>
+                    <th>Signed in</th>
+                    <th>Last active</th>
+                    <th>Expires</th>
+                    <th class="table-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var session in _sessions)
+                {
+                    <tr>
+                        <td class="cell-title">
+                            <i class="bi @session.Device.Icon() me-1" aria-hidden="true"></i>
+                            @if (AppName(session) is { } appName)
+                            {
+                                <span>@appName</span><br />
+                                <span class="text-muted small">@session.Device.Description()</span>
+                            }
+                            else
+                            {
+                                <span>@session.Device.Description()</span>
+                            }
+                            @if (session.IsCurrentSession)
+                            {
+                                <span class="badge text-bg-primary ms-1">This device</span>
+                            }
+                        </td>
+                        @if (_showIpAddress)
+                        {
+                            <td class="cell-sub">@(session.IpAddress ?? "Unknown")</td>
+                        }
+                        <td class="cell-sub">@AccountName(session)</td>
+                        <td class="cell-sub"><LocalTime Value="session.StartedUtc" /></td>
+                        <td class="cell-sub"><LocalTime Value="session.IssuedUtc" /></td>
+                        <td class="cell-sub"><LocalTime Value="session.ExpiresUtc" /></td>
+                        <td class="table-actions cell-actions">
+                            <div class="row-actions">
+                                <button class="btn btn-sm btn-outline-danger" title="Sign out" @onclick="() => AskToRevoke(session)" disabled="@_busy"><i class="bi bi-box-arrow-right"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        </div>
+    </div>
+}
+
+<ConfirmModal @ref="_revokeModal"
+              Title="Sign out"
+              Message="@_revokeMessage"
+              ConfirmText="Sign out"
+              OnConfirm="RevokeAsync" />
+<ConfirmModal @ref="_signOutOthersModal"
+              Title="Sign out everywhere else"
+              Message="Sign out every other browser and app? This device stays signed in."
+              ConfirmText="Sign out"
+              OnConfirm="SignOutOthersAsync" />
+
+@code {
+    [Parameter]
+    public IReadOnlyList<Account> Accounts { get; set; } = [];
+
+    private List<UserSession>? _sessions;
+    private bool _showIpAddress;
+    private ConfirmModal _revokeModal = null!;
+    private ConfirmModal _signOutOthersModal = null!;
+    private UserSession? _pendingRevoke;
+    private string _revokeMessage = string.Empty;
+    private bool _busy;
+    private string? _message;
+    private AlertType _messageType;
+
+    protected override Task OnInitializedAsync() => InOperationAsync(LoadAsync);
+
+    private async Task LoadAsync(IServiceProvider services)
+    {
+        var result = await services.GetRequiredService<IAuthenticationService>().ListSessionsAsync();
+        _sessions = result.ResultCode == RetrieveResultCode.Success ? [.. result.Data?.Items ?? []] : null;
+        _showIpAddress = (await services.GetRequiredService<ISecurityPolicyProvider>().GetPolicyAsync()).RecordSessionIpAddress;
+    }
+
+    private string? AppName(UserSession session) =>
+        session.OAuthClientId is { } clientId
+            ? ClientProvider.Find(clientId)?.Name ?? clientId
+            : null;
+
+    private string AccountName(UserSession session) =>
+        session.SignedInAccountId is { } accountId
+            ? Accounts.FirstOrDefault(a => a.Id == accountId)?.AccountName ?? "Another account"
+            : "None";
+
+    private void AskToRevoke(UserSession session)
+    {
+        _pendingRevoke = session;
+        _revokeMessage = session.IsCurrentSession
+            ? "Sign out of this device? You will need to sign in again."
+            : $"Sign out of {AppName(session) ?? session.Device.Description()}? It will need to sign in again.";
+        _revokeModal.Show();
+    }
+
+    private async Task RevokeAsync()
+    {
+        if (_pendingRevoke is not { } session)
+            return;
+
+        await RunAsync(async services =>
+        {
+            var result = await services.GetRequiredService<IAuthenticationService>().RevokeSessionAsync(
+                new RevokeSessionRequest(session.SessionId));
+            if (result.ResultCode != ModifyResultCode.Success)
+            {
+                SetMessage(false, result.Message);
+                return;
+            }
+
+            if (session.IsCurrentSession)
+            {
+                NavigationManager.NavigateTo(AppRoutes.SignOut, forceLoad: true);
+                return;
+            }
+
+            SetMessage(true, "Signed out.");
+            await LoadAsync(services);
+        });
+    }
+
+    private async Task SignOutOthersAsync() =>
+        await RunAsync(async services =>
+        {
+            var result = await services.GetRequiredService<IAuthenticationService>().RevokeOtherSessionsAsync();
+            if (result.ResultCode != ModifyResultCode.Success)
+            {
+                SetMessage(false, result.Message);
+                return;
+            }
+
+            SetMessage(true, "Every other browser and app is signed out.");
+            await LoadAsync(services);
+        });
+
+    private async Task RunAsync(Func<IServiceProvider, Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await InOperationAsync(action); }
+        catch { SetMessage(false, "An unexpected error occurred."); }
+        finally { _busy = false; StateHasChanged(); }
+    }
+
+    private void SetMessage(bool success, string text)
+    {
+        _message = text;
+        _messageType = success ? AlertType.Success : AlertType.Danger;
+    }
+}

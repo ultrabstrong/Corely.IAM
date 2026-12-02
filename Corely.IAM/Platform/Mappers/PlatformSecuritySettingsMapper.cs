@@ -31,7 +31,10 @@ internal static class PlatformSecuritySettingsMapper
                 entity.EmailVerificationTtlSeconds,
                 entity.EmailVerificationResendSeconds,
                 entity.PasskeyRelyingPartyId,
-                entity.PasskeyRelyingPartyName
+                entity.PasskeyRelyingPartyName,
+                entity.NativeSessionTtlSeconds,
+                entity.NativeSessionIdleTimeoutSeconds,
+                entity.RecordSessionIpAddress
             );
 
         public void Apply(SecurityPolicy policy)
@@ -59,6 +62,9 @@ internal static class PlatformSecuritySettingsMapper
             entity.EmailVerificationResendSeconds = policy.EmailVerificationResendSeconds;
             entity.PasskeyRelyingPartyId = policy.PasskeyRelyingPartyId;
             entity.PasskeyRelyingPartyName = policy.PasskeyRelyingPartyName;
+            entity.NativeSessionTtlSeconds = policy.NativeSessionTtlSeconds;
+            entity.NativeSessionIdleTimeoutSeconds = policy.NativeSessionIdleTimeoutSeconds;
+            entity.RecordSessionIpAddress = policy.RecordSessionIpAddress;
         }
     }
 

@@ -7,6 +7,7 @@ components only; the host writes a short page per component and owns every path.
 - **Complete auth flow**: sign in, register, sign out, account switching, MFA verification, federated sign-in (Razor Pages at fixed routes), returning to the page that sent you
 - **Management components**: account, user, group, role, permission and audit components (Blazor Server), placed by the host
 - **Account scoped paths**: `AccountScope` lets a host put the account in its URLs safely
+- **Native apps**: the host's own apps sign in through the browser, as an OpenID Provider
 - **Authorization gates**: `PermissionView` component hides UI based on CRUDX permissions
 - **Effective permissions**: visualize permission grants through roles and groups
 - **Customizable styling**: Bootstrap-first CSS with scoped utility classes
@@ -36,6 +37,7 @@ components only; the host writes a short page per component and owns every path.
 - [Base Classes](base-classes.md)
 - [Middleware](middleware.md)
 - [Bearer API](bearer-api.md)
+- [OpenID Provider](openid-provider.md)
 - [Services](services.md)
 - [Styling](styling.md)
 - [Security](security.md)

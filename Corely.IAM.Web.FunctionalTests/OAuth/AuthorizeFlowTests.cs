@@ -1,4 +1,5 @@
 using System.Net;
+using Corely.IAM.Web.Extensions;
 using Corely.IAM.Web.Security;
 
 namespace Corely.IAM.Web.FunctionalTests.OAuth;
@@ -67,6 +68,60 @@ public class AuthorizeFlowTests : OAuthTestBase
         );
 
         Assert.NotNull(ReturnUriIn(await HtmlAsync(confirmed)));
+    }
+
+    [Fact]
+    public async Task ANewUserWithNoAccount_SignsUpCreatesAnAccount_AndGetsBackToTheApp()
+    {
+        using (var start = await Client.GetAsync(AuthorizeUrl(prompt: "create")))
+            Assert.Equal(
+                AppRoutes.Register.WithReturnUrl(AppRoutes.Authorize),
+                start.Headers.Location!.OriginalString
+            );
+        using (
+            var registered = await Client.PostFormAsync(
+                AppRoutes.Register,
+                new Dictionary<string, string>
+                {
+                    ["Username"] = "new-app-user",
+                    ["Email"] = "new-app-user@example.com",
+                    ["Password"] = "New!Pass1234",
+                    ["ConfirmPassword"] = "New!Pass1234",
+                    ["ReturnUrl"] = AppRoutes.Authorize,
+                }
+            )
+        )
+            Assert.Equal(AppRoutes.Authorize, registered.Headers.Location!.OriginalString);
+
+        using (var noAccount = await Client.GetAsync(AppRoutes.Authorize, "same-origin"))
+            Assert.Equal(
+                AppRoutes.SelectAccount.WithReturnUrl(AppRoutes.Authorize),
+                noAccount.Headers.Location!.OriginalString
+            );
+        using (
+            var selectAccount = await Client.GetAsync(
+                AppRoutes.SelectAccount.WithReturnUrl(AppRoutes.Authorize)
+            )
+        )
+            Assert.Contains(
+                WebUtility.HtmlEncode(AppRoutes.CreateAccount.WithReturnUrl(AppRoutes.Authorize)),
+                await HtmlAsync(selectAccount)
+            );
+        using (
+            var created = await Client.PostFormAsync(
+                AppRoutes.CreateAccount,
+                new Dictionary<string, string>
+                {
+                    ["AccountName"] = "New App Account",
+                    ["ReturnUrl"] = AppRoutes.Authorize,
+                }
+            )
+        )
+            Assert.Equal(AppRoutes.Authorize, created.Headers.Location!.OriginalString);
+
+        using var back = await Client.GetAsync(AppRoutes.Authorize, "same-origin");
+
+        Assert.NotNull(ReturnUriIn(await HtmlAsync(back)));
     }
 
     [Fact]

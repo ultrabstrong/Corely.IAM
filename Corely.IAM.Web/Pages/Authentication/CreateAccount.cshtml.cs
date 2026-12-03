@@ -2,6 +2,7 @@ using Corely.IAM.Models;
 using Corely.IAM.Services;
 using Corely.IAM.Users.Providers;
 using Corely.IAM.Web.Configuration;
+using Corely.IAM.Web.Extensions;
 using Corely.IAM.Web.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -21,8 +22,12 @@ public class CreateAccountModel(
 
     public string? ErrorMessage { get; set; }
 
+    [BindProperty(SupportsGet = true)]
+    public string? ReturnUrl { get; set; }
+
     public IActionResult OnGet()
     {
+        ReturnUrl = ReturnUrl.AsLocalUrl();
         var userContext = userContextProvider.GetUserContext();
         if (userContext == null)
         {
@@ -35,6 +40,7 @@ public class CreateAccountModel(
     public async Task<IActionResult> OnPostAsync(string accountName)
     {
         AccountName = accountName;
+        ReturnUrl = ReturnUrl.AsLocalUrl();
 
         if (string.IsNullOrWhiteSpace(accountName))
         {
@@ -61,7 +67,7 @@ public class CreateAccountModel(
 
         if (switchResult.ResultCode != SignInResultCode.Success)
         {
-            return Redirect(AppRoutes.SelectAccount);
+            return Redirect(AppRoutes.SelectAccount.WithReturnUrl(ReturnUrl));
         }
 
         authCookieManager.SetAuthCookies(
@@ -73,6 +79,6 @@ public class CreateAccountModel(
             Request.IsHttps
         );
 
-        return Redirect(iamWebOptions.Value.HomePath);
+        return Redirect(ReturnUrl ?? iamWebOptions.Value.HomePath);
     }
 }

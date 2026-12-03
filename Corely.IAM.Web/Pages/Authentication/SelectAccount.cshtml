@@ -1,5 +1,6 @@
 @page "/select-account"
 @model Corely.IAM.Web.Pages.Authentication.SelectAccountModel
+@using Corely.IAM.Web.Extensions
 @using Corely.IAM.Web.Pages.Authentication
 @using Microsoft.Extensions.DependencyInjection
 @inject IServiceProvider Services
@@ -92,7 +93,7 @@
 
     <div class="mt-3">
         <hr />
-        <a href="@Corely.IAM.Web.AppRoutes.CreateAccount" class="btn btn-outline-primary w-100">
+        <a href="@Corely.IAM.Web.AppRoutes.CreateAccount.WithReturnUrl(Model.ReturnUrl)" class="btn btn-outline-primary w-100">
             <i class="bi bi-plus-circle"></i> Create New Account
         </a>
         @if (acceptInvitationUrl != null)

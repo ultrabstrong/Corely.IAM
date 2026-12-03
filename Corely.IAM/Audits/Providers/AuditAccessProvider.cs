@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Audits.Models;
 using Corely.IAM.Permissions.Entities;
@@ -18,18 +17,9 @@ internal class AuditAccessProvider(
     ISecurityPolicyProvider securityPolicyProvider
 ) : IAuditAccessProvider
 {
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IReadonlyRepo<PermissionEntity> _permissionRepo = permissionRepo.ThrowIfNull(
-        nameof(permissionRepo)
-    );
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-
     public async Task<AuditAccess> GetAccessAsync(AuthAction action)
     {
-        var context = _userContextProvider.GetUserContext();
+        var context = userContextProvider.GetUserContext();
         if (context is null)
             return AuditAccess.None;
         if (context.IsSystemContext)
@@ -51,7 +41,7 @@ internal class AuditAccessProvider(
 
     public async Task<bool> HoldsInPlatformAccountAsync(AuthAction action, string resourceType)
     {
-        var context = _userContextProvider.GetUserContext();
+        var context = userContextProvider.GetUserContext();
         if (context is null)
             return false;
         if (context.IsSystemContext)
@@ -71,12 +61,12 @@ internal class AuditAccessProvider(
         List<PermissionEntity> permissions;
         if (context.ApiKey is { } apiKey)
         {
-            var allowedTypes = (await _securityPolicyProvider.GetPolicyAsync()).ApiKeyResourceTypes;
+            var allowedTypes = (await securityPolicyProvider.GetPolicyAsync()).ApiKeyResourceTypes;
             if (!allowedTypes.Contains(resourceType))
                 return [];
 
             var accountId = context.CurrentAccount?.Id;
-            permissions = await _permissionRepo.ListAsync(
+            permissions = await permissionRepo.ListAsync(
                 p =>
                     p.ResourceType == resourceType
                     && p.AccountId == accountId
@@ -89,7 +79,7 @@ internal class AuditAccessProvider(
         }
         else if (context.User is { } user)
         {
-            permissions = await _permissionRepo.ListAsync(
+            permissions = await permissionRepo.ListAsync(
                 p =>
                     p.ResourceType == resourceType
                     && p.Roles!.Any(r =>

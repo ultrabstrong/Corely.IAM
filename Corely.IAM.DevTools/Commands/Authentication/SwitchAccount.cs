@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
@@ -9,20 +8,11 @@ namespace Corely.IAM.DevTools.Commands.Authentication;
 
 internal partial class Authentication : CommandBase
 {
-    internal class SwitchAccount : CommandBase
+    internal class SwitchAccount(IAuthenticationService authenticationService)
+        : CommandBase("switch-account", "Switch to a specific account")
     {
         [Argument("Account public ID (GUID) to switch to", true)]
         private Guid AccountId { get; init; }
-
-        private readonly IAuthenticationService _authenticationService;
-
-        public SwitchAccount(IAuthenticationService authenticationService)
-            : base("switch-account", "Switch to a specific account")
-        {
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
 
         protected override async Task ExecuteAsync()
         {
@@ -36,7 +26,7 @@ internal partial class Authentication : CommandBase
             if (string.IsNullOrEmpty(authToken))
                 return;
 
-            var validationResult = await _authenticationService.AuthenticateWithTokenAsync(
+            var validationResult = await authenticationService.AuthenticateWithTokenAsync(
                 authToken
             );
             if (validationResult != UserAuthTokenValidationResultCode.Success)
@@ -46,7 +36,7 @@ internal partial class Authentication : CommandBase
             }
 
             var request = new SwitchAccountRequest(AccountId);
-            var result = await _authenticationService.SwitchAccountAsync(request);
+            var result = await authenticationService.SwitchAccountAsync(request);
 
             if (result.ResultCode == SignInResultCode.Success)
             {

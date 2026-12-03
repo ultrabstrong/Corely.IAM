@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Permissions.Models;
@@ -12,32 +11,27 @@ internal class PermissionProcessorTelemetryDecorator(
     ILogger<PermissionProcessorTelemetryDecorator> logger
 ) : IPermissionProcessor
 {
-    private readonly IPermissionProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<PermissionProcessorTelemetryDecorator> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<CreatePermissionResult> CreatePermissionAsync(
         CreatePermissionRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PermissionProcessor),
             request,
-            () => _inner.CreatePermissionAsync(request),
+            () => inner.CreatePermissionAsync(request),
             logResult: true
         );
 
     public async Task CreateDefaultSystemPermissionsAsync(Guid accountId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PermissionProcessor),
             accountId,
-            () => _inner.CreateDefaultSystemPermissionsAsync(accountId)
+            () => inner.CreateDefaultSystemPermissionsAsync(accountId)
         );
 
     public async Task<int> CreateMissingOwnerDefaultsAsync() =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PermissionProcessor),
-            () => _inner.CreateMissingOwnerDefaultsAsync(),
+            () => inner.CreateMissingOwnerDefaultsAsync(),
             logResult: true
         );
 
@@ -45,10 +39,10 @@ internal class PermissionProcessorTelemetryDecorator(
         ListPermissionsRequest request,
         IReadOnlySet<Guid>? authorizedResourceIds = null
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PermissionProcessor),
             request,
-            () => _inner.ListPermissionsAsync(request, authorizedResourceIds),
+            () => inner.ListPermissionsAsync(request, authorizedResourceIds),
             logResult: true
         );
 
@@ -57,7 +51,7 @@ internal class PermissionProcessorTelemetryDecorator(
         bool hydrate,
         AccountScope accountId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PermissionProcessor),
             new
             {
@@ -65,15 +59,15 @@ internal class PermissionProcessorTelemetryDecorator(
                 hydrate,
                 accountId,
             },
-            () => _inner.GetPermissionByIdAsync(permissionId, hydrate, accountId),
+            () => inner.GetPermissionByIdAsync(permissionId, hydrate, accountId),
             logResult: true
         );
 
     public async Task<ModifyResult> UpdatePermissionAsync(UpdatePermissionRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PermissionProcessor),
             request,
-            () => _inner.UpdatePermissionAsync(request),
+            () => inner.UpdatePermissionAsync(request),
             logResult: true
         );
 
@@ -81,10 +75,10 @@ internal class PermissionProcessorTelemetryDecorator(
         Guid permissionId,
         AccountScope accountId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PermissionProcessor),
             new { permissionId, accountId },
-            () => _inner.DeletePermissionAsync(permissionId, accountId),
+            () => inner.DeletePermissionAsync(permissionId, accountId),
             logResult: true
         );
 
@@ -94,7 +88,7 @@ internal class PermissionProcessorTelemetryDecorator(
         Guid userId,
         Guid accountId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PermissionProcessor),
             new
             {
@@ -104,7 +98,7 @@ internal class PermissionProcessorTelemetryDecorator(
                 accountId,
             },
             () =>
-                _inner.GetEffectivePermissionsForUserAsync(
+                inner.GetEffectivePermissionsForUserAsync(
                     resourceType,
                     resourceId,
                     userId,

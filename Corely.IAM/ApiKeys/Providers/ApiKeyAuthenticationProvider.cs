@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.Accounts.Mappers;
@@ -28,34 +27,17 @@ internal class ApiKeyAuthenticationProvider(
     TimeProvider timeProvider
 ) : IApiKeyAuthenticationProvider
 {
-    private readonly IRepo<ApiKeyEntity> _apiKeyRepo = apiKeyRepo.ThrowIfNull(nameof(apiKeyRepo));
-    private readonly IRepo<ApiKeySecretEntity> _secretRepo = secretRepo.ThrowIfNull(
-        nameof(secretRepo)
-    );
-    private readonly ISessionTokenProvider _sessionTokenProvider = sessionTokenProvider.ThrowIfNull(
-        nameof(sessionTokenProvider)
-    );
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly IHashProviderFactory _hashProviderFactory = hashProviderFactory.ThrowIfNull(
-        nameof(hashProviderFactory)
-    );
-    private readonly ILogger<ApiKeyAuthenticationProvider> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-
     public async Task<ApiKeyAuthTokenResult> GetApiKeyAuthTokenAsync(
         GetApiKeyAuthTokenRequest request
     )
     {
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         if (
             !policy.ApiKeysEnabled || !ApiKeyCredential.TryParse(request.ApiKey, out var credential)
         )
             return Invalid("API keys are disabled or the key is malformed");
 
-        var secret = await _secretRepo.GetAsync(
+        var secret = await secretRepo.GetAsync(
             s => s.Prefix == credential.Prefix,
             include: q =>
                 q.Include(s => s.ApiKey!)
@@ -66,7 +48,7 @@ internal class ApiKeyAuthenticationProvider(
             return Invalid("No API key has the prefix");
 
         var key = secret.ApiKey;
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         if (!policy.AllowsApiKeysIn(account.IsPlatformAccount))
             return Invalid($"API keys are disabled for the platform account, key {key.Id}");
 
@@ -82,25 +64,25 @@ internal class ApiKeyAuthenticationProvider(
         if (secret.ExpiresUtc <= now)
             return Invalid($"The {secret.Slot} secret of API key {key.Id} has expired");
 
-        if (!secret.SecretHash.ToHashedValue(_hashProviderFactory).Verify(credential.Secret))
+        if (!secret.SecretHash.ToHashedValue(hashProviderFactory).Verify(credential.Secret))
         {
             key.FailedLoginsSinceLastSuccess++;
             key.TotalFailedLogins++;
             key.LastFailedLoginUtc = now;
             if (key.FailedLoginsSinceLastSuccess >= policy.MaxLoginAttempts)
                 key.LockedUtc = now;
-            await _apiKeyRepo.UpdateAsync(key);
+            await apiKeyRepo.UpdateAsync(key);
             return Invalid($"Wrong secret for API key {key.Id}");
         }
 
         key.TotalSuccessfulLogins++;
         key.FailedLoginsSinceLastSuccess = 0;
         key.LastSuccessfulLoginUtc = now;
-        await _apiKeyRepo.UpdateAsync(key);
+        await apiKeyRepo.UpdateAsync(key);
         secret.LastUsedUtc = now;
-        await _secretRepo.UpdateAsync(secret);
+        await secretRepo.UpdateAsync(secret);
 
-        await _sessionTokenProvider.RevokeActiveAsync(t =>
+        await sessionTokenProvider.RevokeActiveAsync(t =>
             t.ApiKeyId == key.Id && t.DeviceId == request.DeviceId
         );
 
@@ -117,18 +99,18 @@ internal class ApiKeyAuthenticationProvider(
 
     public async Task<ApiKeyAuthTokenResult> ValidateApiKeyAuthTokenAsync(string authToken)
     {
-        var claims = _sessionTokenProvider.ReadClaims(authToken, out _);
+        var claims = sessionTokenProvider.ReadClaims(authToken, out _);
         if (
             claims?.PrincipalType != TokenPrincipalType.ApiKey
-            || !await _sessionTokenProvider.IsActiveAsync(claims)
-            || !(await _securityPolicyProvider.GetPolicyAsync()).ApiKeysEnabled
+            || !await sessionTokenProvider.IsActiveAsync(claims)
+            || !(await securityPolicyProvider.GetPolicyAsync()).ApiKeysEnabled
         )
             return ApiKeyAuthTokenResult.Failed(ApiKeyAuthTokenResultCode.TokenValidationFailed);
 
         var key = await LoadKeyAsync(claims.SubjectId);
         if (
             key?.Account is not { } account
-            || !_sessionTokenProvider.IsSignedBy(
+            || !sessionTokenProvider.IsSignedBy(
                 authToken,
                 account.AsymmetricKeys.TrustedVersions(KeyUsedFor.Signature)
             )
@@ -167,22 +149,22 @@ internal class ApiKeyAuthenticationProvider(
             );
 
         var token = renewal.Token;
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         if (!policy.ApiKeysEnabled)
             return ApiKeyAuthTokenResult.Failed(ApiKeyAuthTokenResultCode.TokenValidationFailed);
 
         var key = await LoadKeyAsync(keyId);
         var secret = key?.Secrets?.FirstOrDefault(s => s.Slot == token.Slot);
-        if (secret == null || secret.ExpiresUtc <= _timeProvider.GetUtcNow().UtcDateTime)
+        if (secret == null || secret.ExpiresUtc <= timeProvider.GetUtcNow().UtcDateTime)
         {
-            await _sessionTokenProvider.EndAsync(token);
+            await sessionTokenProvider.EndAsync(token);
             return ApiKeyAuthTokenResult.Failed(ApiKeyAuthTokenResultCode.SessionExpiredError);
         }
 
         if (key!.Account is not { } account || !policy.AllowsApiKeysIn(account.IsPlatformAccount))
             return ApiKeyAuthTokenResult.Failed(ApiKeyAuthTokenResultCode.TokenValidationFailed);
 
-        if (await _sessionTokenProvider.ClaimRenewalAsync(token) is not { } renewedTokenId)
+        if (await sessionTokenProvider.ClaimRenewalAsync(token) is not { } renewedTokenId)
             return ApiKeyAuthTokenResult.Failed(
                 ApiKeyAuthTokenResultCode.RefreshTokenAlreadyRotatedError
             );
@@ -200,26 +182,23 @@ internal class ApiKeyAuthenticationProvider(
     }
 
     public async Task<bool> RevokeApiKeyAuthTokenByIdAsync(Guid apiKeyId, Guid tokenId) =>
-        await _sessionTokenProvider.RevokeActiveAsync(t =>
-            t.Id == tokenId && t.ApiKeyId == apiKeyId
-        ) > 0;
+        await sessionTokenProvider.RevokeActiveAsync(t => t.Id == tokenId && t.ApiKeyId == apiKeyId)
+        > 0;
 
     public async Task RevokeAllApiKeyAuthTokensAsync(Guid apiKeyId) =>
-        await _sessionTokenProvider.RevokeActiveAsync(t => t.ApiKeyId == apiKeyId);
+        await sessionTokenProvider.RevokeActiveAsync(t => t.ApiKeyId == apiKeyId);
 
     public async Task RevokeApiKeySlotAuthTokensAsync(Guid apiKeyId, ApiKeySlot slot) =>
-        await _sessionTokenProvider.RevokeActiveAsync(t =>
-            t.ApiKeyId == apiKeyId && t.Slot == slot
-        );
+        await sessionTokenProvider.RevokeActiveAsync(t => t.ApiKeyId == apiKeyId && t.Slot == slot);
 
     private ApiKeyAuthTokenResult Invalid(string reason)
     {
-        _logger.LogInformation("API key sign in refused: {Reason}", reason);
+        logger.LogInformation("API key sign in refused: {Reason}", reason);
         return ApiKeyAuthTokenResult.Failed(ApiKeyAuthTokenResultCode.InvalidApiKeyError);
     }
 
     private async Task<ApiKeyEntity?> LoadKeyAsync(Guid apiKeyId) =>
-        await _apiKeyRepo.GetAsync(
+        await apiKeyRepo.GetAsync(
             k => k.Id == apiKeyId,
             include: q =>
                 q.Include(k => k.Secrets)
@@ -242,7 +221,7 @@ internal class ApiKeyAuthenticationProvider(
         if (signatureKey == null)
             return Invalid($"Account {account.Id} has no signature key");
 
-        var issued = await _sessionTokenProvider.IssueAsync(
+        var issued = await sessionTokenProvider.IssueAsync(
             new SessionTokenSubject(
                 TokenPrincipalType.ApiKey,
                 key.Id,

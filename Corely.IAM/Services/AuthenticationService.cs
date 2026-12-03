@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.ApiKeys.Models.Extensions;
@@ -45,66 +44,29 @@ internal class AuthenticationService(
     TimeProvider timeProvider
 ) : IAuthenticationService
 {
-    private readonly IEmailVerificationProcessor _emailVerificationProcessor =
-        emailVerificationProcessor.ThrowIfNull(nameof(emailVerificationProcessor));
-    private readonly EmailVerificationRequirement _emailVerificationRequirement =
-        emailVerificationRequirement.ThrowIfNull(nameof(emailVerificationRequirement));
-    private readonly ISessionTokenProvider _sessionTokenProvider = sessionTokenProvider.ThrowIfNull(
-        nameof(sessionTokenProvider)
-    );
-    private readonly IApiKeyAuthenticationProvider _apiKeyAuthenticationProvider =
-        apiKeyAuthenticationProvider.ThrowIfNull(nameof(apiKeyAuthenticationProvider));
-    private readonly ILogger<AuthenticationService> _logger = logger.ThrowIfNull(nameof(logger));
-    private readonly IRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IAuthenticationProvider _authenticationProvider =
-        authenticationProvider.ThrowIfNull(nameof(authenticationProvider));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IUserContextSetter _userContextSetter = userContextSetter.ThrowIfNull(
-        nameof(userContextSetter)
-    );
-    private readonly IAuthorizationCacheClearer _authorizationCacheClearer =
-        authorizationCacheClearer.ThrowIfNull(nameof(authorizationCacheClearer));
-    private readonly IBasicAuthProcessor _basicAuthProcessor = basicAuthProcessor.ThrowIfNull(
-        nameof(basicAuthProcessor)
-    );
-    private readonly ISecondFactorProvider _secondFactorProvider = secondFactorProvider.ThrowIfNull(
-        nameof(secondFactorProvider)
-    );
-    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
-        nameof(passkeyProcessor)
-    );
-    private readonly IRepo<MfaChallengeEntity> _mfaChallengeRepo = mfaChallengeRepo.ThrowIfNull(
-        nameof(mfaChallengeRepo)
-    );
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-
     public async Task<SignInResult> SignInAsync(SignInRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        _logger.LogDebug("Signing in user {Username}", request.Username);
+        logger.LogDebug("Signing in user {Username}", request.Username);
 
-        var userEntity = await _userRepo.GetAsync(u => u.Username == request.Username);
+        var userEntity = await userRepo.GetAsync(u => u.Username == request.Username);
         if (userEntity == null)
         {
-            _logger.LogDebug("User {Username} not found", request.Username);
+            logger.LogDebug("User {Username} not found", request.Username);
             return SignInResult.Failed(SignInResultCode.UserNotFoundError, "User not found");
         }
 
         if (userEntity.LockedUtc != null)
         {
             var cooldownExpiry = userEntity.LockedUtc.Value.AddSeconds(
-                (await _securityPolicyProvider.GetPolicyAsync()).LockoutCooldownSeconds
+                (await securityPolicyProvider.GetPolicyAsync()).LockoutCooldownSeconds
             );
-            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var now = timeProvider.GetUtcNow().UtcDateTime;
 
             if (cooldownExpiry > now)
             {
-                _logger.LogDebug("User {Username} is locked out", request.Username);
+                logger.LogDebug("User {Username} is locked out", request.Username);
                 return SignInResult.Failed(SignInResultCode.UserLockedError, "User is locked out");
             }
 
@@ -112,27 +74,27 @@ internal class AuthenticationService(
             userEntity.FailedLoginsSinceLastSuccess = 0;
         }
 
-        var verifyResult = await _basicAuthProcessor.VerifyBasicAuthAsync(
+        var verifyResult = await basicAuthProcessor.VerifyBasicAuthAsync(
             new(userEntity.Id, request.Password)
         );
         if (verifyResult.ResultCode != VerifyBasicAuthResultCode.Success || !verifyResult.IsValid)
         {
-            var failNow = _timeProvider.GetUtcNow().UtcDateTime;
+            var failNow = timeProvider.GetUtcNow().UtcDateTime;
             userEntity.FailedLoginsSinceLastSuccess++;
             userEntity.TotalFailedLogins++;
             userEntity.LastFailedLoginUtc = failNow;
 
             if (
                 userEntity.FailedLoginsSinceLastSuccess
-                >= (await _securityPolicyProvider.GetPolicyAsync()).MaxLoginAttempts
+                >= (await securityPolicyProvider.GetPolicyAsync()).MaxLoginAttempts
             )
             {
                 userEntity.LockedUtc = failNow;
             }
 
-            await _userRepo.UpdateAsync(userEntity);
+            await userRepo.UpdateAsync(userEntity);
 
-            _logger.LogDebug(
+            logger.LogDebug(
                 "User {Username} failed to sign in (invalid password)",
                 request.Username
             );
@@ -140,16 +102,16 @@ internal class AuthenticationService(
             return SignInResult.Failed(SignInResultCode.PasswordMismatchError, "Invalid password");
         }
 
-        var successNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var successNow = timeProvider.GetUtcNow().UtcDateTime;
         userEntity.TotalSuccessfulLogins++;
         userEntity.FailedLoginsSinceLastSuccess = 0;
         userEntity.LastSuccessfulLoginUtc = successNow;
-        await _userRepo.UpdateAsync(userEntity);
+        await userRepo.UpdateAsync(userEntity);
 
-        var secondFactors = await _secondFactorProvider.GetSecondFactorsAsync(userEntity.Id);
+        var secondFactors = await secondFactorProvider.GetSecondFactorsAsync(userEntity.Id);
         if (secondFactors.Any)
         {
-            _logger.LogDebug(
+            logger.LogDebug(
                 "User {Username} has a second factor, creating MFA challenge",
                 request.Username
             );
@@ -170,7 +132,7 @@ internal class AuthenticationService(
 
         if (result.ResultCode == SignInResultCode.Success)
         {
-            _logger.LogDebug("User {Username} signed in", request.Username);
+            logger.LogDebug("User {Username} signed in", request.Username);
         }
 
         return result;
@@ -182,23 +144,23 @@ internal class AuthenticationService(
         Guid? accountId
     )
     {
-        var userEntity = await _userRepo.GetAsync(u => u.Id == userId);
+        var userEntity = await userRepo.GetAsync(u => u.Id == userId);
         if (userEntity == null)
         {
-            _logger.LogDebug("User {UserId} not found for federated sign in", userId);
+            logger.LogDebug("User {UserId} not found for federated sign in", userId);
             return SignInResult.Failed(SignInResultCode.UserNotFoundError, "User not found");
         }
 
         if (userEntity.LockedUtc != null)
         {
             var cooldownExpiry = userEntity.LockedUtc.Value.AddSeconds(
-                (await _securityPolicyProvider.GetPolicyAsync()).LockoutCooldownSeconds
+                (await securityPolicyProvider.GetPolicyAsync()).LockoutCooldownSeconds
             );
-            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var now = timeProvider.GetUtcNow().UtcDateTime;
 
             if (cooldownExpiry > now)
             {
-                _logger.LogDebug("User {UserId} is locked out", userId);
+                logger.LogDebug("User {UserId} is locked out", userId);
                 return SignInResult.Failed(SignInResultCode.UserLockedError, "User is locked out");
             }
 
@@ -206,16 +168,16 @@ internal class AuthenticationService(
             userEntity.FailedLoginsSinceLastSuccess = 0;
         }
 
-        var successNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var successNow = timeProvider.GetUtcNow().UtcDateTime;
         userEntity.TotalSuccessfulLogins++;
         userEntity.FailedLoginsSinceLastSuccess = 0;
         userEntity.LastSuccessfulLoginUtc = successNow;
-        await _userRepo.UpdateAsync(userEntity);
+        await userRepo.UpdateAsync(userEntity);
 
-        var secondFactors = await _secondFactorProvider.GetSecondFactorsAsync(userEntity.Id);
+        var secondFactors = await secondFactorProvider.GetSecondFactorsAsync(userEntity.Id);
         if (secondFactors.Any)
         {
-            _logger.LogDebug(
+            logger.LogDebug(
                 "User {UserId} has a second factor, creating MFA challenge for federated sign in",
                 userEntity.Id
             );
@@ -226,7 +188,7 @@ internal class AuthenticationService(
 
         if (result.ResultCode == SignInResultCode.Success)
         {
-            _logger.LogDebug("User {UserId} signed in through an identity provider", userEntity.Id);
+            logger.LogDebug("User {UserId} signed in through an identity provider", userEntity.Id);
         }
 
         return result;
@@ -248,7 +210,7 @@ internal class AuthenticationService(
             );
         }
 
-        return await _passkeyProcessor.StartPasskeyVerificationAsync(
+        return await passkeyProcessor.StartPasskeyVerificationAsync(
             challenge.UserId,
             PasskeyChallengePurpose.SignIn,
             challenge.Id
@@ -259,21 +221,21 @@ internal class AuthenticationService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        _logger.LogDebug("Verifying MFA challenge");
+        logger.LogDebug("Verifying MFA challenge");
 
         var (challenge, failure) = await PendingMfaChallengeAsync(request.MfaChallengeToken);
         if (challenge == null)
             return failure!;
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         var verified = request.PasskeyAssertion is { } assertion
-            ? await _secondFactorProvider.VerifyPasskeyAsync(
+            ? await secondFactorProvider.VerifyPasskeyAsync(
                 challenge.UserId,
                 assertion,
                 PasskeyChallengePurpose.SignIn,
                 challenge.Id
             )
-            : await _secondFactorProvider.VerifyCodeAsync(
+            : await secondFactorProvider.VerifyCodeAsync(
                 challenge.UserId,
                 request.Code ?? string.Empty
             );
@@ -281,9 +243,9 @@ internal class AuthenticationService(
         if (!verified)
         {
             challenge.FailedAttempts++;
-            await _mfaChallengeRepo.UpdateAsync(challenge);
+            await mfaChallengeRepo.UpdateAsync(challenge);
 
-            _logger.LogDebug(
+            logger.LogDebug(
                 "MFA verification failed for user {UserId}, attempt {Attempt}",
                 challenge.UserId,
                 challenge.FailedAttempts
@@ -293,10 +255,10 @@ internal class AuthenticationService(
         }
 
         challenge.CompletedUtc = now;
-        await _mfaChallengeRepo.UpdateAsync(challenge);
-        _logger.LogDebug("MFA challenge verified for user {UserId}", challenge.UserId);
+        await mfaChallengeRepo.UpdateAsync(challenge);
+        logger.LogDebug("MFA challenge verified for user {UserId}", challenge.UserId);
 
-        var userEntity = await _userRepo.GetAsync(u => u.Id == challenge.UserId);
+        var userEntity = await userRepo.GetAsync(u => u.Id == challenge.UserId);
         if (userEntity == null)
             return SignInResult.Failed(SignInResultCode.UserNotFoundError, "User not found");
 
@@ -309,7 +271,7 @@ internal class AuthenticationService(
 
         if (result.ResultCode == SignInResultCode.Success)
         {
-            _logger.LogDebug("User {UserId} signed in after MFA verification", challenge.UserId);
+            logger.LogDebug("User {UserId} signed in after MFA verification", challenge.UserId);
         }
 
         return result;
@@ -321,7 +283,7 @@ internal class AuthenticationService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var outcome = await _emailVerificationProcessor.CompleteChallengeAsync(
+        var outcome = await emailVerificationProcessor.CompleteChallengeAsync(
             request.EmailVerificationChallengeToken
         );
         return outcome.ResultCode switch
@@ -348,7 +310,7 @@ internal class AuthenticationService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var result = await _apiKeyAuthenticationProvider.GetApiKeyAuthTokenAsync(
+        var result = await apiKeyAuthenticationProvider.GetApiKeyAuthTokenAsync(
             new(request.ApiKey, request.DeviceId)
         );
         if (result.ResultCode != ApiKeyAuthTokenResultCode.Success)
@@ -369,10 +331,22 @@ internal class AuthenticationService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var renewal = await _sessionTokenProvider.BeginRenewalAsync(request.RefreshToken);
+        var renewal = await sessionTokenProvider.BeginRenewalAsync(request.RefreshToken);
+        if (
+            request.OAuthClientId is { } clientId
+            && renewal.Token is { } token
+            && !string.Equals(token.OAuthClientId, clientId, StringComparison.Ordinal)
+        )
+        {
+            return RenewAuthTokenResult.Failed(
+                RenewAuthTokenResultCode.InvalidAuthTokenError,
+                "The refresh token was not issued to this client"
+            );
+        }
+
         if (renewal.Token?.ApiKeyId != null)
         {
-            var keyResult = await _apiKeyAuthenticationProvider.RenewApiKeyAuthTokenAsync(renewal);
+            var keyResult = await apiKeyAuthenticationProvider.RenewApiKeyAuthTokenAsync(renewal);
             if (keyResult.ResultCode != ApiKeyAuthTokenResultCode.Success)
                 return keyResult.ResultCode.ToFailedRenewAuthTokenResult();
 
@@ -387,7 +361,7 @@ internal class AuthenticationService(
             );
         }
 
-        var renewResult = await _authenticationProvider.RenewUserAuthTokenAsync(renewal);
+        var renewResult = await authenticationProvider.RenewUserAuthTokenAsync(renewal);
 
         if (
             renewResult.ResultCode != RenewUserAuthTokenResultCode.Success
@@ -397,7 +371,7 @@ internal class AuthenticationService(
             return renewResult.ResultCode.ToFailedRenewAuthTokenResult();
         }
 
-        _userContextSetter.SetUserContext(
+        userContextSetter.SetUserContext(
             new UserContext(
                 renewResult.User,
                 renewResult.CurrentAccount,
@@ -422,10 +396,10 @@ internal class AuthenticationService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var context = _userContextProvider.GetUserContext();
+        var context = userContextProvider.GetUserContext();
         if (context == null)
         {
-            _logger.LogDebug("No user context available for account switch");
+            logger.LogDebug("No user context available for account switch");
             return SignInResult.Failed(
                 SignInResultCode.InvalidAuthTokenError,
                 "No user context available"
@@ -440,7 +414,7 @@ internal class AuthenticationService(
             );
         }
 
-        _logger.LogDebug(
+        logger.LogDebug(
             "User {UserId} switching to account {AccountId}",
             context.User!.Id,
             request.AccountId
@@ -456,8 +430,8 @@ internal class AuthenticationService(
 
         if (result.ResultCode == SignInResultCode.Success)
         {
-            var newContext = _userContextProvider.GetUserContext();
-            _logger.LogDebug(
+            var newContext = userContextProvider.GetUserContext();
+            logger.LogDebug(
                 "User {UserId} switched to account {AccountId}",
                 context.User!.Id,
                 newContext?.CurrentAccount?.Id
@@ -479,7 +453,7 @@ internal class AuthenticationService(
             );
         }
 
-        var sessions = await _authenticationProvider.ListUserSessionsAsync(
+        var sessions = await authenticationProvider.ListUserSessionsAsync(
             context.User!.Id,
             context.AuthTokenId
         );
@@ -502,7 +476,7 @@ internal class AuthenticationService(
                 "A non-system user context is required"
             );
 
-        var revoked = await _authenticationProvider.RevokeUserAuthTokenByIdAsync(
+        var revoked = await authenticationProvider.RevokeUserAuthTokenByIdAsync(
             context.User!.Id,
             request.SessionId
         );
@@ -512,8 +486,8 @@ internal class AuthenticationService(
 
         if (context.AuthTokenId == request.SessionId)
         {
-            _userContextSetter.ClearUserContext(context.User.Id);
-            _authorizationCacheClearer.ClearCache();
+            userContextSetter.ClearUserContext(context.User.Id);
+            authorizationCacheClearer.ClearCache();
         }
 
         return new ModifyResult(ModifyResultCode.Success, string.Empty);
@@ -528,7 +502,7 @@ internal class AuthenticationService(
                 "A non-system user context is required"
             );
 
-        var revoked = await _authenticationProvider.RevokeOtherUserAuthTokensAsync(
+        var revoked = await authenticationProvider.RevokeOtherUserAuthTokensAsync(
             context.User!.Id,
             context.AuthTokenId.Value
         );
@@ -543,16 +517,16 @@ internal class AuthenticationService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var context = _userContextProvider.GetUserContext();
+        var context = userContextProvider.GetUserContext();
         if (context == null)
         {
-            _logger.LogDebug("No user context available for sign out");
+            logger.LogDebug("No user context available for sign out");
             return false;
         }
 
         if (context.IsSystemContext)
         {
-            _logger.LogDebug("System context cannot sign out");
+            logger.LogDebug("System context cannot sign out");
             return false;
         }
 
@@ -560,16 +534,16 @@ internal class AuthenticationService(
         {
             var revoked =
                 Guid.TryParse(request.TokenId, out var keyTokenId)
-                && await _apiKeyAuthenticationProvider.RevokeApiKeyAuthTokenByIdAsync(
+                && await apiKeyAuthenticationProvider.RevokeApiKeyAuthTokenByIdAsync(
                     apiKey.Id,
                     keyTokenId
                 );
-            _userContextSetter.ClearUserContext(apiKey.Id);
-            _authorizationCacheClearer.ClearCache();
+            userContextSetter.ClearUserContext(apiKey.Id);
+            authorizationCacheClearer.ClearCache();
             return revoked;
         }
 
-        _logger.LogDebug(
+        logger.LogDebug(
             "Signing out user {UserId} with token {TokenId}, account {AccountId}, device {DeviceId}",
             context.User!.Id,
             request.TokenId,
@@ -583,11 +557,11 @@ internal class AuthenticationService(
             context.DeviceId,
             context.CurrentAccount?.Id
         );
-        var result = await _authenticationProvider.RevokeUserAuthTokenAsync(revokeRequest);
-        _userContextSetter.ClearUserContext(context.User.Id);
-        _authorizationCacheClearer.ClearCache();
+        var result = await authenticationProvider.RevokeUserAuthTokenAsync(revokeRequest);
+        userContextSetter.ClearUserContext(context.User.Id);
+        authorizationCacheClearer.ClearCache();
 
-        _logger.LogDebug(
+        logger.LogDebug(
             "User {UserId} signed out with token {TokenId}: {Result}",
             context.User.Id,
             request.TokenId,
@@ -599,47 +573,47 @@ internal class AuthenticationService(
 
     public async Task SignOutAllAsync()
     {
-        var context = _userContextProvider.GetUserContext();
+        var context = userContextProvider.GetUserContext();
         if (context == null)
         {
-            _logger.LogDebug("No user context available for sign out");
+            logger.LogDebug("No user context available for sign out");
             return;
         }
 
         if (context.IsSystemContext)
         {
-            _logger.LogDebug("System context cannot sign out");
+            logger.LogDebug("System context cannot sign out");
             return;
         }
 
         if (context.ApiKey is { } apiKey)
         {
-            await _apiKeyAuthenticationProvider.RevokeAllApiKeyAuthTokensAsync(apiKey.Id);
-            _userContextSetter.ClearUserContext(apiKey.Id);
-            _authorizationCacheClearer.ClearCache();
+            await apiKeyAuthenticationProvider.RevokeAllApiKeyAuthTokensAsync(apiKey.Id);
+            userContextSetter.ClearUserContext(apiKey.Id);
+            authorizationCacheClearer.ClearCache();
             return;
         }
 
         var userId = context.User!.Id;
-        _logger.LogDebug("Signing out all sessions for user {UserId}", userId);
+        logger.LogDebug("Signing out all sessions for user {UserId}", userId);
 
-        await _authenticationProvider.RevokeAllUserAuthTokensAsync(userId);
-        _userContextSetter.ClearUserContext(userId);
-        _authorizationCacheClearer.ClearCache();
+        await authenticationProvider.RevokeAllUserAuthTokensAsync(userId);
+        userContextSetter.ClearUserContext(userId);
+        authorizationCacheClearer.ClearCache();
 
-        _logger.LogDebug("All sessions signed out for user {UserId}", userId);
+        logger.LogDebug("All sessions signed out for user {UserId}", userId);
     }
 
     public async Task<DeleteExpiredAuthTokensResult> DeleteExpiredAuthTokensAsync()
     {
-        if (_userContextProvider.GetUserContext()?.IsSystemContext != true)
+        if (userContextProvider.GetUserContext()?.IsSystemContext != true)
             return new DeleteExpiredAuthTokensResult(
                 DeleteExpiredAuthTokensResultCode.UnauthorizedError,
                 "Deleting expired auth tokens requires system context",
                 0
             );
 
-        var deletedCount = await _sessionTokenProvider.DeleteExpiredAsync();
+        var deletedCount = await sessionTokenProvider.DeleteExpiredAsync();
         return new DeleteExpiredAuthTokensResult(
             DeleteExpiredAuthTokensResultCode.Success,
             string.Empty,
@@ -652,12 +626,12 @@ internal class AuthenticationService(
         SignInResult? Failure
     )> PendingMfaChallengeAsync(string challengeToken)
     {
-        var challenge = await _mfaChallengeRepo.GetAsync(c => c.ChallengeToken == challengeToken);
-        var reason = challenge.RefusalReasonAt(_timeProvider.GetUtcNow().UtcDateTime);
+        var challenge = await mfaChallengeRepo.GetAsync(c => c.ChallengeToken == challengeToken);
+        var reason = challenge.RefusalReasonAt(timeProvider.GetUtcNow().UtcDateTime);
         if (reason == null)
             return (challenge, null);
 
-        _logger.LogDebug("MFA challenge refused: {Reason}", reason);
+        logger.LogDebug("MFA challenge refused: {Reason}", reason);
         return (null, SignInResult.Failed(SignInResultCode.MfaChallengeExpiredError, reason));
     }
 
@@ -670,7 +644,7 @@ internal class AuthenticationService(
     {
         var tokenBytes = RandomNumberGenerator.GetBytes(MfaChallengeEntity.CHALLENGE_TOKEN_BYTES);
         var challengeToken = Convert.ToBase64String(tokenBytes);
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
 
         var entity = new MfaChallengeEntity
         {
@@ -680,10 +654,10 @@ internal class AuthenticationService(
             DeviceId = deviceId,
             AccountId = accountId,
             ExpiresUtc = now.AddSeconds(
-                (await _securityPolicyProvider.GetPolicyAsync()).MfaChallengeTimeoutSeconds
+                (await securityPolicyProvider.GetPolicyAsync()).MfaChallengeTimeoutSeconds
             ),
         };
-        await _mfaChallengeRepo.CreateAsync(entity);
+        await mfaChallengeRepo.CreateAsync(entity);
 
         return new SignInResult(
             SignInResultCode.MfaRequiredChallenge,
@@ -704,14 +678,14 @@ internal class AuthenticationService(
     {
         if (
             userEntity.EmailVerifiedUtc == null
-            && await _emailVerificationRequirement.AppliesAsync()
+            && await emailVerificationRequirement.AppliesAsync()
         )
         {
-            _logger.LogDebug(
+            logger.LogDebug(
                 "User {UserId} has not confirmed their email, creating an email verification challenge",
                 userEntity.Id
             );
-            var challengeToken = await _emailVerificationProcessor.CreateChallengeAsync(
+            var challengeToken = await emailVerificationProcessor.CreateChallengeAsync(
                 userEntity.Id,
                 deviceId,
                 accountId
@@ -741,13 +715,13 @@ internal class AuthenticationService(
         Guid? continuedTokenId = null
     )
     {
-        var authTokenResult = await _authenticationProvider.GetUserAuthTokenAsync(
+        var authTokenResult = await authenticationProvider.GetUserAuthTokenAsync(
             new GetUserAuthTokenRequest(userId, deviceId, accountId, continuedTokenId)
         );
 
         if (authTokenResult.ResultCode != UserAuthTokenResultCode.Success)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Failed to create auth token for {OperationName}: {ResultCode}",
                 operationName,
                 authTokenResult.ResultCode
@@ -765,7 +739,7 @@ internal class AuthenticationService(
             authTokenResult.EnteredAsPlatformMember
         );
 
-        _userContextSetter.SetUserContext(userContext);
+        userContextSetter.SetUserContext(userContext);
 
         return new SignInResult(
             SignInResultCode.Success,
@@ -784,11 +758,11 @@ internal class AuthenticationService(
         ArgumentNullException.ThrowIfNull(authToken, nameof(authToken));
 
         if (
-            _sessionTokenProvider.ReadClaims(authToken, out _)?.PrincipalType
+            sessionTokenProvider.ReadClaims(authToken, out _)?.PrincipalType
             == TokenPrincipalType.ApiKey
         )
         {
-            var keyResult = await _apiKeyAuthenticationProvider.ValidateApiKeyAuthTokenAsync(
+            var keyResult = await apiKeyAuthenticationProvider.ValidateApiKeyAuthTokenAsync(
                 authToken
             );
             if (keyResult.ResultCode != ApiKeyAuthTokenResultCode.Success)
@@ -798,7 +772,7 @@ internal class AuthenticationService(
             return UserAuthTokenValidationResultCode.Success;
         }
 
-        var validationResult = await _authenticationProvider.ValidateUserAuthTokenAsync(authToken);
+        var validationResult = await authenticationProvider.ValidateUserAuthTokenAsync(authToken);
 
         if (
             validationResult.ResultCode != UserAuthTokenValidationResultCode.Success
@@ -813,7 +787,7 @@ internal class AuthenticationService(
             return UserAuthTokenValidationResultCode.MissingDeviceIdClaim;
         }
 
-        _userContextSetter.SetUserContext(
+        userContextSetter.SetUserContext(
             new UserContext(
                 validationResult.User,
                 validationResult.CurrentAccount,
@@ -828,17 +802,17 @@ internal class AuthenticationService(
 
     public void AuthenticateAsSystem(string deviceId)
     {
-        _userContextSetter.SetSystemContext(deviceId);
+        userContextSetter.SetSystemContext(deviceId);
     }
 
     private void SetApiKeyContext(ApiKeyAuthTokenResult result) =>
-        _userContextSetter.SetUserContext(
+        userContextSetter.SetUserContext(
             new UserContext(result.ApiKey!, result.Account!, result.DeviceId!, result.TokenId)
         );
 
     private UserContext? GetUserSessionContext()
     {
-        var context = _userContextProvider.GetUserContext();
+        var context = userContextProvider.GetUserContext();
         if (context == null || context.IsSystemContext || context.User == null)
             return null;
 

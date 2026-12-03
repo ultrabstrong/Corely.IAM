@@ -42,7 +42,6 @@ public class GroupProcessorListGetTests
             _serviceFactory.GetRequiredService<IReadonlyRepo<RoleEntity>>(),
             _serviceFactory.GetRequiredService<IReadonlyRepo<ApiKeyEntity>>(),
             _serviceFactory.GetRequiredService<IUserOwnershipProcessor>(),
-            _serviceFactory.GetRequiredService<IUserContextProvider>(),
             _serviceFactory.GetRequiredService<IValidationProvider>(),
             _serviceFactory.GetRequiredService<ILogger<GroupProcessor>>()
         );

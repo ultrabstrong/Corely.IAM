@@ -223,6 +223,13 @@ public static class IamWebEndpointExtensions
                     : TokenError(redeemed.ResultCode.TokenError(), redeemed.Message);
 
             case OpenIdDiscoveryDocument.REFRESH_TOKEN_GRANT:
+                if (clientProvider.Find(form["client_id"]) is not { } refreshingClient)
+                    return TokenError(
+                        TokenErrorResponse.INVALID_CLIENT,
+                        "The client is not registered",
+                        StatusCodes.Status401Unauthorized
+                    );
+
                 var refreshToken = form["refresh_token"].ToString();
                 if (string.IsNullOrWhiteSpace(refreshToken))
                     return TokenError(
@@ -231,7 +238,7 @@ public static class IamWebEndpointExtensions
                     );
 
                 var renewed = await authenticationService.RenewAuthTokenAsync(
-                    new RenewAuthTokenRequest(refreshToken)
+                    new RenewAuthTokenRequest(refreshToken, refreshingClient.ClientId)
                 );
                 return renewed.ResultCode == RenewAuthTokenResultCode.Success
                     ? TypedResults.Json(

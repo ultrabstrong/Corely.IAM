@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.TotpAuths.Models;
 
@@ -9,17 +8,13 @@ internal class TotpAuthProcessorAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : ITotpAuthProcessor
 {
-    private readonly ITotpAuthProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public async Task<EnableTotpResult> EnableTotpAsync(
         Guid userId,
         string issuer,
         string userLabel
     ) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(userId)
-            ? await _inner.EnableTotpAsync(userId, issuer, userLabel)
+        authorizationProvider.IsAuthorizedForOwnUser(userId)
+            ? await inner.EnableTotpAsync(userId, issuer, userLabel)
             : new EnableTotpResult(
                 EnableTotpResultCode.UnauthorizedError,
                 "Unauthorized",
@@ -29,17 +24,17 @@ internal class TotpAuthProcessorAuthorizationDecorator(
             );
 
     public async Task<ConfirmTotpResult> ConfirmTotpAsync(Guid userId, string code) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(userId)
-            ? await _inner.ConfirmTotpAsync(userId, code)
+        authorizationProvider.IsAuthorizedForOwnUser(userId)
+            ? await inner.ConfirmTotpAsync(userId, code)
             : new ConfirmTotpResult(ConfirmTotpResultCode.UnauthorizedError, "Unauthorized");
 
     public async Task<DisableTotpResult> DisableTotpAsync(Guid userId, string code) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(userId)
-            ? await _inner.DisableTotpAsync(userId, code)
+        authorizationProvider.IsAuthorizedForOwnUser(userId)
+            ? await inner.DisableTotpAsync(userId, code)
             : new DisableTotpResult(DisableTotpResultCode.UnauthorizedError, "Unauthorized");
 
     public Task<bool> VerifyTotpCodeAsync(Guid userId, string code) =>
-        _inner.VerifyTotpCodeAsync(userId, code);
+        inner.VerifyTotpCodeAsync(userId, code);
 
-    public Task<bool> IsTotpEnabledAsync(Guid userId) => _inner.IsTotpEnabledAsync(userId);
+    public Task<bool> IsTotpEnabledAsync(Guid userId) => inner.IsTotpEnabledAsync(userId);
 }

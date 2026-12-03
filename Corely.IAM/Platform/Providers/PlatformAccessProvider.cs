@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.Accounts.Models;
@@ -12,18 +11,11 @@ internal class PlatformAccessProvider(
     IReadonlyRepo<PermissionEntity> permissionRepo
 ) : IPlatformAccessProvider
 {
-    private readonly IReadonlyRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IReadonlyRepo<PermissionEntity> _permissionRepo = permissionRepo.ThrowIfNull(
-        nameof(permissionRepo)
-    );
-
     public async Task<Guid?> GetPlatformAccountIdAsync() =>
-        (await _accountRepo.GetAsync(a => a.IsPlatformAccount))?.Id;
+        (await accountRepo.GetAsync(a => a.IsPlatformAccount))?.Id;
 
     public async Task<bool> CanEnterAnyAccountAsync(Guid userId) =>
-        await _permissionRepo.GetAsync(p =>
+        await permissionRepo.GetAsync(p =>
             p.Account != null
             && p.Account.IsPlatformAccount
             && p.ResourceType == Account.RESOURCE_TYPE

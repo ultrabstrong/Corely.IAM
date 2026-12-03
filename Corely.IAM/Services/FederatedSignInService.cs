@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.DataAccess.Interfaces.UnitOfWork;
 using Corely.IAM.EmailVerifications.Models;
@@ -40,46 +39,16 @@ internal class FederatedSignInService(
     ILogger<FederatedSignInService> logger
 ) : IFederatedSignInService
 {
-    private readonly EmailVerificationRequirement _emailVerificationRequirement =
-        emailVerificationRequirement.ThrowIfNull(nameof(emailVerificationRequirement));
-    private readonly IEmailVerificationProcessor _emailVerificationProcessor =
-        emailVerificationProcessor.ThrowIfNull(nameof(emailVerificationProcessor));
     public const int MAX_USERNAME_ATTEMPTS = 10;
-
-    private readonly IIdentityProviderSettingsProvider _identityProviderSettingsProvider =
-        identityProviderSettingsProvider.ThrowIfNull(nameof(identityProviderSettingsProvider));
-    private readonly IdentityProviderCatalog _catalog = catalog.ThrowIfNull(nameof(catalog));
-    private readonly IFederationClient _federationClient = federationClient.ThrowIfNull(
-        nameof(federationClient)
-    );
-    private readonly IFederatedIdentityProcessor _federatedIdentityProcessor =
-        federatedIdentityProcessor.ThrowIfNull(nameof(federatedIdentityProcessor));
-    private readonly IUserProcessor _userProcessor = userProcessor.ThrowIfNull(
-        nameof(userProcessor)
-    );
-    private readonly IReadonlyRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IReadonlyRepo<AuthTokenEntity> _authTokenRepo = authTokenRepo.ThrowIfNull(
-        nameof(authTokenRepo)
-    );
-    private readonly AuthenticationService _authenticationService =
-        authenticationService.ThrowIfNull(nameof(authenticationService));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IUnitOfWorkProvider _uowProvider = uowProvider.ThrowIfNull(
-        nameof(uowProvider)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<FederatedSignInService> _logger = logger.ThrowIfNull(nameof(logger));
 
     public async Task<IReadOnlyList<IdentityProviderOption>> ListIdentityProvidersAsync() =>
         [
-            .. (await _identityProviderSettingsProvider.GetAllAsync())
+            .. (await identityProviderSettingsProvider.GetAllAsync())
                 .Where(s => s.IsUsable)
                 .OrderBy(s => s.Type)
                 .Select(s => new IdentityProviderOption(
                     s.Type,
-                    _catalog.Get(s.Type).DisplayName,
+                    catalog.Get(s.Type).DisplayName,
                     s.AllowSignUp
                 )),
         ];
@@ -100,7 +69,7 @@ internal class FederatedSignInService(
             );
         }
 
-        var provider = await _identityProviderSettingsProvider.GetUsableAsync(request.Type);
+        var provider = await identityProviderSettingsProvider.GetUsableAsync(request.Type);
         if (provider is null)
         {
             return new(
@@ -111,8 +80,8 @@ internal class FederatedSignInService(
             );
         }
 
-        var authorization = await _federationClient.AuthorizeAsync(
-            _catalog.Get(request.Type),
+        var authorization = await federationClient.AuthorizeAsync(
+            catalog.Get(request.Type),
             provider,
             request.Purpose,
             request.RedirectUri,
@@ -176,7 +145,7 @@ internal class FederatedSignInService(
                 $"{correlation.Type} returned no authorization code."
             );
 
-        var provider = await _identityProviderSettingsProvider.GetUsableAsync(correlation.Type);
+        var provider = await identityProviderSettingsProvider.GetUsableAsync(correlation.Type);
         if (provider is null)
             return Failed(
                 request,
@@ -184,8 +153,8 @@ internal class FederatedSignInService(
                 $"{correlation.Type} sign in is not available"
             );
 
-        var identity = await _federationClient.RedeemAsync(
-            _catalog.Get(correlation.Type),
+        var identity = await federationClient.RedeemAsync(
+            catalog.Get(correlation.Type),
             provider,
             correlation,
             request.Code,
@@ -217,7 +186,7 @@ internal class FederatedSignInService(
         ExternalIdentity identity
     )
     {
-        var userId = await _federatedIdentityProcessor.FindUserIdAsync(
+        var userId = await federatedIdentityProcessor.FindUserIdAsync(
             identity.Issuer,
             identity.Subject
         );
@@ -232,18 +201,18 @@ internal class FederatedSignInService(
         }
         else if (identity.EmailVerified && identity.HasEmail)
         {
-            var user = await _userRepo.GetAsync(u => u.Id == userId.Value);
+            var user = await userRepo.GetAsync(u => u.Id == userId.Value);
             if (
                 user is { EmailVerifiedUtc: null }
                 && string.Equals(user.Email, identity.Email, StringComparison.OrdinalIgnoreCase)
             )
-                await _emailVerificationProcessor.MarkVerifiedAsync(
+                await emailVerificationProcessor.MarkVerifiedAsync(
                     user.Id,
                     EmailProof.LinkedIdentity
                 );
         }
 
-        var signIn = await _authenticationService.SignInVerifiedUserAsync(
+        var signIn = await authenticationService.SignInVerifiedUserAsync(
             userId.Value,
             request.DeviceId,
             request.AccountId
@@ -274,7 +243,7 @@ internal class FederatedSignInService(
         ExternalIdentity identity
     )
     {
-        var displayName = _catalog.Get(identity.Type).DisplayName;
+        var displayName = catalog.Get(identity.Type).DisplayName;
         if (!settings.AllowSignUp)
             return (
                 null,
@@ -305,12 +274,12 @@ internal class FederatedSignInService(
                 )
             );
 
-        var holder = await _userRepo.GetAsync(u => u.Email == identity.Email);
+        var holder = await userRepo.GetAsync(u => u.Email == identity.Email);
         if (
             holder != null
             && (
                 holder.EmailVerifiedUtc != null
-                || !await _emailVerificationRequirement.AppliesAsync()
+                || !await emailVerificationRequirement.AppliesAsync()
             )
         )
             return (
@@ -325,15 +294,15 @@ internal class FederatedSignInService(
         var committed = false;
         try
         {
-            await _uowProvider.BeginAsync();
+            await uowProvider.BeginAsync();
 
             if (holder != null)
             {
-                await _emailVerificationProcessor.MarkVerifiedAsync(
+                await emailVerificationProcessor.MarkVerifiedAsync(
                     holder.Id,
                     EmailProof.IdentityProviderClaim
                 );
-                var claimed = await _federatedIdentityProcessor.LinkToNewUserAsync(
+                var claimed = await federatedIdentityProcessor.LinkToNewUserAsync(
                     holder.Id,
                     identity
                 );
@@ -347,9 +316,9 @@ internal class FederatedSignInService(
                         )
                     );
 
-                await _uowProvider.CommitAsync();
+                await uowProvider.CommitAsync();
                 committed = true;
-                _logger.LogInformation(
+                logger.LogInformation(
                     "User {UserId} was claimed by the owner of its email through a {Type} identity",
                     holder.Id,
                     identity.Type
@@ -360,11 +329,11 @@ internal class FederatedSignInService(
             CreateUserResult? created = null;
             for (var attempt = 0; attempt < MAX_USERNAME_ATTEMPTS; attempt++)
             {
-                created = await _userProcessor.CreateUserAsync(
+                created = await userProcessor.CreateUserAsync(
                     new(
                         identity.Email!.UsernameCandidate(attempt),
                         identity.Email!,
-                        _timeProvider.GetUtcNow().UtcDateTime
+                        timeProvider.GetUtcNow().UtcDateTime
                     )
                 );
                 if (created.ResultCode != CreateUserResultCode.UserExistsError)
@@ -373,7 +342,7 @@ internal class FederatedSignInService(
 
             if (created?.ResultCode != CreateUserResultCode.Success)
             {
-                _logger.LogInformation(
+                logger.LogInformation(
                     "Could not create a user from a {Type} identity: {Message}",
                     identity.Type,
                     created?.Message
@@ -388,7 +357,7 @@ internal class FederatedSignInService(
                 );
             }
 
-            var linked = await _federatedIdentityProcessor.LinkToNewUserAsync(
+            var linked = await federatedIdentityProcessor.LinkToNewUserAsync(
                 created.CreatedId,
                 identity
             );
@@ -402,9 +371,9 @@ internal class FederatedSignInService(
                     )
                 );
 
-            await _uowProvider.CommitAsync();
+            await uowProvider.CommitAsync();
             committed = true;
-            _logger.LogInformation(
+            logger.LogInformation(
                 "User {UserId} signed up with a {Type} identity",
                 created.CreatedId,
                 identity.Type
@@ -414,7 +383,7 @@ internal class FederatedSignInService(
         finally
         {
             if (!committed)
-                await _uowProvider.RollbackAsync();
+                await uowProvider.RollbackAsync();
         }
     }
 
@@ -430,14 +399,14 @@ internal class FederatedSignInService(
                 "Sign in before linking an account."
             );
 
-        var linked = await _federatedIdentityProcessor.LinkAsync(userId, identity);
+        var linked = await federatedIdentityProcessor.LinkAsync(userId, identity);
         if (
             linked.ResultCode == LinkFederatedIdentityResultCode.Success
             && identity.EmailVerified
             && identity.HasEmail
-            && await _userRepo.AnyAsync(u => u.Id == userId && u.Email == identity.Email)
+            && await userRepo.AnyAsync(u => u.Id == userId && u.Email == identity.Email)
         )
-            await _emailVerificationProcessor.MarkVerifiedAsync(userId, EmailProof.LinkedIdentity);
+            await emailVerificationProcessor.MarkVerifiedAsync(userId, EmailProof.LinkedIdentity);
 
         return linked.ResultCode switch
         {
@@ -478,7 +447,7 @@ internal class FederatedSignInService(
                 "Sign in before proving it is you."
             );
 
-        var definition = _catalog.Get(identity.Type);
+        var definition = catalog.Get(identity.Type);
         if (
             definition
                 is OpenIdConnectProviderDefinition { ForcesFreshSignInForReauthentication: true }
@@ -501,7 +470,7 @@ internal class FederatedSignInService(
             );
         }
 
-        return await _federatedIdentityProcessor.RecordReauthenticationAsync(
+        return await federatedIdentityProcessor.RecordReauthenticationAsync(
             userId,
             identity,
             sessionId
@@ -520,16 +489,16 @@ internal class FederatedSignInService(
     }
 
     private Guid? CurrentUserId() =>
-        _userContextProvider.GetUserContext() is { IsSystemContext: false, User: { } user }
+        userContextProvider.GetUserContext() is { IsSystemContext: false, User: { } user }
             ? user.Id
             : null;
 
     private async Task<Guid?> CurrentSessionIdAsync() =>
-        _userContextProvider.GetUserContext()?.AuthTokenId is { } tokenId
-            ? (await _authTokenRepo.GetAsync(t => t.Id == tokenId))?.SessionId
+        userContextProvider.GetUserContext()?.AuthTokenId is { } tokenId
+            ? (await authTokenRepo.GetAsync(t => t.Id == tokenId))?.SessionId
             : null;
 
-    private DateTime UtcNow() => _timeProvider.GetUtcNow().UtcDateTime;
+    private DateTime UtcNow() => timeProvider.GetUtcNow().UtcDateTime;
 
     private static bool Matches(string? received, string expected) =>
         received is not null

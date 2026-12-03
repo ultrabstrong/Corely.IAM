@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.Models;
 using Corely.IAM.Security.Enums;
@@ -12,22 +11,18 @@ internal class AccountKeyProcessorAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IAccountKeyProcessor
 {
-    private readonly IAccountKeyProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public Task<GetResult<AccountJsonWebKeySet>> GetJsonWebKeySetAsync(Guid accountId) =>
-        _inner.GetJsonWebKeySetAsync(accountId);
+        inner.GetJsonWebKeySetAsync(accountId);
 
     public async Task<RevealAccountKeyResult> RevealKeyAsync(RevealAccountKeyRequest request) =>
-        _authorizationProvider.IsNonSystemUserContext()
-        && _authorizationProvider.HasAccountContext(request.AccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.IsNonSystemUserContext()
+        && authorizationProvider.HasAccountContext(request.AccountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Execute,
             Account.SECRET_KEYS_RESOURCE_TYPE,
             request.AccountId
         )
-            ? await _inner.RevealKeyAsync(request)
+            ? await inner.RevealKeyAsync(request)
             : new RevealAccountKeyResult(
                 RevealAccountKeyResultCode.UnauthorizedError,
                 $"Unauthorized to reveal keys of account {request.AccountId}"

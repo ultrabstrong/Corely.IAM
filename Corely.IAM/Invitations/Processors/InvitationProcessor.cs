@@ -1,5 +1,4 @@
 using System.Linq.Expressions;
-using Corely.Common.Extensions;
 using Corely.Common.Filtering;
 using Corely.Common.Filtering.Ordering;
 using Corely.DataAccess.Interfaces.Repos;
@@ -41,39 +40,11 @@ internal class InvitationProcessor(
     IInvitationSender? invitationSender = null
 ) : IInvitationProcessor
 {
-    private readonly IEmailVerificationProcessor _emailVerificationProcessor =
-        emailVerificationProcessor.ThrowIfNull(nameof(emailVerificationProcessor));
-    private readonly IHashProviderFactory _hashProviderFactory = hashProviderFactory.ThrowIfNull(
-        nameof(hashProviderFactory)
-    );
-    private readonly IamHashCodes _hashCodes = hashCodes.ThrowIfNull(nameof(hashCodes));
-    private readonly ISecretProvider _secretProvider = secretProvider.ThrowIfNull(
-        nameof(secretProvider)
-    );
-    private readonly IRepo<InvitationEntity> _invitationRepo = invitationRepo.ThrowIfNull(
-        nameof(invitationRepo)
-    );
-    private readonly IRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IAccountProcessor _accountProcessor = accountProcessor.ThrowIfNull(
-        nameof(accountProcessor)
-    );
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<InvitationProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-    private readonly IInvitationSender? _invitationSender = invitationSender;
-
     public async Task<CreateInvitationResult> CreateInvitationAsync(CreateInvitationRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
         {
             return new CreateInvitationResult(
@@ -84,7 +55,7 @@ internal class InvitationProcessor(
             );
         }
 
-        var accountCheck = await _accountRepo.EvaluateAsync(
+        var accountCheck = await accountRepo.EvaluateAsync(
             async (q, ct) =>
                 await q.Where(a => a.Id == request.AccountId)
                     .Select(a => new
@@ -99,7 +70,7 @@ internal class InvitationProcessor(
 
         if (accountCheck == null)
         {
-            _logger.LogWarning("Account with Id {AccountId} not found", request.AccountId);
+            logger.LogWarning("Account with Id {AccountId} not found", request.AccountId);
             return new CreateInvitationResult(
                 CreateInvitationResultCode.AccountNotFoundError,
                 $"Account with Id {request.AccountId} not found",
@@ -110,7 +81,7 @@ internal class InvitationProcessor(
 
         if (accountCheck.ExistingMemberId != null)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "User {UserId} with email {Email} is already a member of account {AccountId}",
                 accountCheck.ExistingMemberId,
                 request.Email,
@@ -125,7 +96,7 @@ internal class InvitationProcessor(
             );
         }
 
-        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         if (GetRequiredUserContext("create invitations").User is not { } inviter)
         {
             return new CreateInvitationResult(
@@ -136,13 +107,13 @@ internal class InvitationProcessor(
             );
         }
 
-        var secret = _secretProvider.CreateSecret();
+        var secret = secretProvider.CreateSecret();
         var entity = new InvitationEntity
         {
             Id = Guid.CreateVersion7(),
             AccountId = request.AccountId,
             SecretHash = secret
-                .ToHashedValueFromPlainText(_hashProviderFactory, _hashCodes.TokenHashCode)
+                .ToHashedValueFromPlainText(hashProviderFactory, hashCodes.TokenHashCode)
                 .ToHashString()!,
             CreatedByUserId = inviter.Id,
             Email = request.Email,
@@ -150,9 +121,9 @@ internal class InvitationProcessor(
             ExpiresUtc = utcNow.AddSeconds(request.ExpiresInSeconds),
         };
 
-        await _invitationRepo.CreateAsync(entity);
+        await invitationRepo.CreateAsync(entity);
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Invitation {InvitationId} created for account {AccountId}",
             entity.Id,
             request.AccountId
@@ -188,12 +159,12 @@ internal class InvitationProcessor(
         InvitationDelivery delivery
     )
     {
-        if (_invitationSender == null)
+        if (invitationSender == null)
             return (InvitationDeliveryStatus.NotAttempted, null);
 
         try
         {
-            var result = await _invitationSender.SendAsync(delivery);
+            var result = await invitationSender.SendAsync(delivery);
             return result.ResultCode == InvitationSendResultCode.Sent
                 ? (
                     InvitationDeliveryStatus.Sent,
@@ -203,7 +174,7 @@ internal class InvitationProcessor(
         }
         catch (Exception ex)
         {
-            _logger.LogError(
+            logger.LogError(
                 ex,
                 "Invitation sender failed for invitation {InvitationId}",
                 delivery.InvitationId
@@ -226,15 +197,15 @@ internal class InvitationProcessor(
         }
 
         var invitationId = invitationToken.InvitationId;
-        var invitationEntity = await _invitationRepo.GetAsync(i => i.Id == invitationId);
+        var invitationEntity = await invitationRepo.GetAsync(i => i.Id == invitationId);
         if (
             invitationEntity == null
             || !invitationEntity
-                .SecretHash.ToHashedValue(_hashProviderFactory)
+                .SecretHash.ToHashedValue(hashProviderFactory)
                 .Verify(invitationToken.Secret)
         )
         {
-            _logger.LogWarning("Invitation not found for provided token");
+            logger.LogWarning("Invitation not found for provided token");
             return new AcceptInvitationResult(
                 AcceptInvitationResultCode.InvitationNotFoundError,
                 "Invitation not found",
@@ -242,7 +213,7 @@ internal class InvitationProcessor(
             );
         }
 
-        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
 
         if (invitationEntity.ExpiresUtc < utcNow)
         {
@@ -282,7 +253,7 @@ internal class InvitationProcessor(
             )
         )
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "User {UserId} attempted to accept invitation {InvitationId} intended for {InvitedEmail}",
                 userId,
                 invitationEntity.Id,
@@ -295,7 +266,7 @@ internal class InvitationProcessor(
             );
         }
 
-        if (await _emailVerificationProcessor.MustConfirmEmailAsync(userId))
+        if (await emailVerificationProcessor.MustConfirmEmailAsync(userId))
         {
             return new AcceptInvitationResult(
                 AcceptInvitationResultCode.EmailNotVerifiedError,
@@ -304,7 +275,7 @@ internal class InvitationProcessor(
             );
         }
 
-        var addResult = await _accountProcessor.AddUserToAccountForInvitationAsync(
+        var addResult = await accountProcessor.AddUserToAccountForInvitationAsync(
             new AddUserToAccountRequest(userId, invitationEntity.AccountId)
         );
 
@@ -322,9 +293,9 @@ internal class InvitationProcessor(
 
         invitationEntity.AcceptedByUserId = userId;
         invitationEntity.AcceptedUtc = utcNow;
-        await _invitationRepo.UpdateAsync(invitationEntity);
+        await invitationRepo.UpdateAsync(invitationEntity);
 
-        var siblingInvitations = await _invitationRepo.ListAsync(i =>
+        var siblingInvitations = await invitationRepo.ListAsync(i =>
             i.AccountId == invitationEntity.AccountId
             && i.Email == invitationEntity.Email
             && i.Id != invitationEntity.Id
@@ -335,10 +306,10 @@ internal class InvitationProcessor(
         {
             sibling.AcceptedByUserId = userId;
             sibling.AcceptedUtc = utcNow;
-            await _invitationRepo.UpdateAsync(sibling);
+            await invitationRepo.UpdateAsync(sibling);
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "User {UserId} accepted invitation {InvitationId} for account {AccountId}",
             userId,
             invitationEntity.Id,
@@ -356,12 +327,12 @@ internal class InvitationProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var invitationEntity = await _invitationRepo.GetAsync(
+        var invitationEntity = await invitationRepo.GetAsync(
             AccountScope.Of(request.AccountId).ByIdPredicate<InvitationEntity>(request.InvitationId)
         );
         if (invitationEntity == null)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Invitation with Id {InvitationId} not found for account {AccountId}",
                 request.InvitationId,
                 request.AccountId
@@ -380,10 +351,10 @@ internal class InvitationProcessor(
             );
         }
 
-        invitationEntity.RevokedUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        await _invitationRepo.UpdateAsync(invitationEntity);
+        invitationEntity.RevokedUtc = timeProvider.GetUtcNow().UtcDateTime;
+        await invitationRepo.UpdateAsync(invitationEntity);
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Invitation {InvitationId} revoked for account {AccountId}",
             request.InvitationId,
             request.AccountId
@@ -398,7 +369,7 @@ internal class InvitationProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
 
         Expression<Func<InvitationEntity, bool>> scopePredicate = request.StatusFilter switch
         {
@@ -420,7 +391,7 @@ internal class InvitationProcessor(
         };
 
         return await ListQueryHelper.ExecuteListAsync(
-            _invitationRepo,
+            invitationRepo,
             scopePredicate,
             request.Filter,
             request.Order,
@@ -433,7 +404,7 @@ internal class InvitationProcessor(
 
     private UserContext GetRequiredUserContext(string operation)
     {
-        var userContext = _userContextProvider.GetUserContext();
+        var userContext = userContextProvider.GetUserContext();
         if (userContext?.User == null)
             throw new InvalidOperationException(
                 $"A non-system user context is required to {operation}."

@@ -146,11 +146,34 @@ public class TokenEndpointTests : OAuthTestBase
             {
                 ["grant_type"] = "refresh_token",
                 ["refresh_token"] = "not-a-refresh-token",
+                ["client_id"] = CLIENT_ID,
             }
         );
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid_grant", (await JsonAsync(response)).GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task TheRefreshGrant_IsRefused_WithoutARegisteredClient()
+    {
+        var code = await CodeThroughSignInAsync();
+        using var redeemed = await RedeemAsync(code);
+        var refreshToken = (await JsonAsync(redeemed)).GetProperty("refresh_token").GetString()!;
+
+        using var response = await PostTokenAsync(
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = refreshToken,
+            }
+        );
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(
+            "invalid_client",
+            (await JsonAsync(response)).GetProperty("error").GetString()
+        );
     }
 
     [Fact]

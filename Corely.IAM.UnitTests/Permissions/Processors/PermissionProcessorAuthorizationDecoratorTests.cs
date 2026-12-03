@@ -160,18 +160,6 @@ public class PermissionProcessorAuthorizationDecoratorTests
     }
 
     [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new PermissionProcessorAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new PermissionProcessorAuthorizationDecorator(_mockInnerProcessor.Object, null!)
-        );
-
-    [Fact]
     public async Task CreatePermission_RefusesWithoutCallingInner_ForUncoveredGrant()
     {
         var request = new CreatePermissionRequest(

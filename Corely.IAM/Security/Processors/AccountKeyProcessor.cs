@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.Models;
@@ -21,22 +20,9 @@ internal class AccountKeyProcessor(
     ILogger<AccountKeyProcessor> logger
 ) : IAccountKeyProcessor
 {
-    private readonly IReadonlyRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly ISecurityProvider _securityProvider = securityProvider.ThrowIfNull(
-        nameof(securityProvider)
-    );
-    private readonly IReauthenticationProvider _reauthenticationProvider =
-        reauthenticationProvider.ThrowIfNull(nameof(reauthenticationProvider));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly ILogger<AccountKeyProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<GetResult<AccountJsonWebKeySet>> GetJsonWebKeySetAsync(Guid accountId)
     {
-        var account = await _accountRepo.GetAsync(
+        var account = await accountRepo.GetAsync(
             a => a.Id == accountId,
             include: q => q.Include(a => a.AsymmetricKeys)
         );
@@ -65,7 +51,7 @@ internal class AccountKeyProcessor(
                 continue;
             }
 
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Version {Version} of account {AccountId}'s {KeyUsedFor} key uses {ProviderName}, which has no standard JSON Web Key form; it is left out of the key set",
                 key.Version,
                 accountId,
@@ -86,12 +72,12 @@ internal class AccountKeyProcessor(
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
         var userId =
-            _userContextProvider.GetUserContext()?.User?.Id
+            userContextProvider.GetUserContext()?.User?.Id
             ?? throw new InvalidOperationException(
                 "A non-system user context is required to reveal an account key."
             );
 
-        var proof = await _reauthenticationProvider.VerifyAccountKeyProofAsync(
+        var proof = await reauthenticationProvider.VerifyAccountKeyProofAsync(
             userId,
             request.Proof
         );
@@ -103,7 +89,7 @@ internal class AccountKeyProcessor(
             );
         }
 
-        var account = await _accountRepo.GetAsync(
+        var account = await accountRepo.GetAsync(
             a => a.Id == request.AccountId,
             include: q => q.Include(a => a.SymmetricKeys).Include(a => a.AsymmetricKeys)
         );
@@ -125,7 +111,7 @@ internal class AccountKeyProcessor(
             ),
         };
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "User {UserId} requested the {KeyType} key of account {AccountId}: {ResultCode}",
             userId,
             request.KeyType,
@@ -143,7 +129,7 @@ internal class AccountKeyProcessor(
         new(
             RevealAccountKeyResultCode.Success,
             string.Empty,
-            _securityProvider.DecryptWithSystemKey(encryptedKey),
+            securityProvider.DecryptWithSystemKey(encryptedKey),
             providerName,
             version
         );

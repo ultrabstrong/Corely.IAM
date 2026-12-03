@@ -20,18 +20,6 @@ public class InvitationServiceTelemetryDecoratorTests
     }
 
     [Fact]
-    public void Constructor_ThrowsOnNullInnerService() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new InvitationServiceTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new InvitationServiceTelemetryDecorator(_mockInnerService.Object, null!)
-        );
-
-    [Fact]
     public async Task CreateInvitation_DelegatesToInnerWithoutLoggingResult_ForResultCarryingToken()
     {
         var request = new CreateInvitationRequest(Guid.NewGuid(), "user@example.com", "desc", 3600);

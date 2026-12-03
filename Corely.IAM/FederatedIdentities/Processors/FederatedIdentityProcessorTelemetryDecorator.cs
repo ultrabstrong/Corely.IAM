@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Extensions;
 using Corely.IAM.FederatedIdentities.Models;
 using Corely.IAM.IdentityProviders.Enums;
@@ -12,15 +11,11 @@ internal class FederatedIdentityProcessorTelemetryDecorator(
     ILogger<FederatedIdentityProcessorTelemetryDecorator> logger
 ) : IFederatedIdentityProcessor
 {
-    private readonly IFederatedIdentityProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<FederatedIdentityProcessorTelemetryDecorator> _logger =
-        logger.ThrowIfNull(nameof(logger));
-
     public async Task<Guid?> FindUserIdAsync(string issuer, string subject) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(FederatedIdentityProcessor),
             new { issuer },
-            () => _inner.FindUserIdAsync(issuer, subject),
+            () => inner.FindUserIdAsync(issuer, subject),
             logResult: true
         );
 
@@ -28,10 +23,10 @@ internal class FederatedIdentityProcessorTelemetryDecorator(
         Guid userId,
         ExternalIdentity identity
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(FederatedIdentityProcessor),
             new { userId, identity.Type },
-            () => _inner.LinkAsync(userId, identity),
+            () => inner.LinkAsync(userId, identity),
             logResult: true
         );
 
@@ -39,10 +34,10 @@ internal class FederatedIdentityProcessorTelemetryDecorator(
         Guid userId,
         ExternalIdentity identity
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(FederatedIdentityProcessor),
             new { userId, identity.Type },
-            () => _inner.LinkToNewUserAsync(userId, identity),
+            () => inner.LinkToNewUserAsync(userId, identity),
             logResult: true
         );
 
@@ -50,18 +45,18 @@ internal class FederatedIdentityProcessorTelemetryDecorator(
         Guid userId,
         IdentityProviderType type
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(FederatedIdentityProcessor),
             new { userId, type },
-            () => _inner.UnlinkAsync(userId, type),
+            () => inner.UnlinkAsync(userId, type),
             logResult: true
         );
 
     public async Task<IReadOnlyList<LinkedIdentity>> ListAsync(Guid userId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(FederatedIdentityProcessor),
             new { userId },
-            () => _inner.ListAsync(userId),
+            () => inner.ListAsync(userId),
             logResult: true
         );
 
@@ -70,34 +65,34 @@ internal class FederatedIdentityProcessorTelemetryDecorator(
         ExternalIdentity identity,
         Guid sessionId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(FederatedIdentityProcessor),
             new { userId, identity.Type },
-            () => _inner.RecordReauthenticationAsync(userId, identity, sessionId),
+            () => inner.RecordReauthenticationAsync(userId, identity, sessionId),
             logResult: true
         );
 
     public async Task<bool> ConsumeReauthenticationAsync(Guid userId, Guid sessionId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(FederatedIdentityProcessor),
             new { userId },
-            () => _inner.ConsumeReauthenticationAsync(userId, sessionId),
+            () => inner.ConsumeReauthenticationAsync(userId, sessionId),
             logResult: true
         );
 
     public async Task<bool> HasAnyAsync(Guid userId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(FederatedIdentityProcessor),
             new { userId },
-            () => _inner.HasAnyAsync(userId),
+            () => inner.HasAnyAsync(userId),
             logResult: true
         );
 
     public async Task<int> CountSoleSignInUsersAsync(IdentityProviderType type) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(FederatedIdentityProcessor),
             new { type },
-            () => _inner.CountSoleSignInUsersAsync(type),
+            () => inner.CountSoleSignInUsersAsync(type),
             logResult: true
         );
 }

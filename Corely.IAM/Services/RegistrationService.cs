@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.Common.Filtering;
 using Corely.Common.Filtering.Ordering;
 using Corely.DataAccess.Interfaces.UnitOfWork;
@@ -41,9 +40,7 @@ internal class RegistrationService(
     IPermissionProcessor permissionProcessor,
     IApiKeyProcessor apiKeyProcessor,
     IUserContextProvider userContextProvider,
-    IUserContextSetter userContextSetter,
     IReauthenticationProvider reauthenticationProvider,
-    IValidationProvider validationProvider,
     IUnitOfWorkProvider uowProvider,
     IAuthenticationProvider authenticationProvider,
     IEmailVerificationProcessor emailVerificationProcessor,
@@ -52,60 +49,12 @@ internal class RegistrationService(
     ISecondFactorProvider secondFactorProvider
 ) : IRegistrationService
 {
-    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
-        nameof(passkeyProcessor)
-    );
-    private readonly ISecondFactorProvider _secondFactorProvider = secondFactorProvider.ThrowIfNull(
-        nameof(secondFactorProvider)
-    );
-    private readonly IEmailVerificationProcessor _emailVerificationProcessor =
-        emailVerificationProcessor.ThrowIfNull(nameof(emailVerificationProcessor));
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly IAuthenticationProvider _authenticationProvider =
-        authenticationProvider.ThrowIfNull(nameof(authenticationProvider));
-    private readonly ILogger<RegistrationService> _logger = logger.ThrowIfNull(nameof(logger));
-    private readonly IAccountProcessor _accountProcessor = accountProcessor.ThrowIfNull(
-        nameof(accountProcessor)
-    );
-    private readonly IUserProcessor _userProcessor = userProcessor.ThrowIfNull(
-        nameof(userProcessor)
-    );
-    private readonly IBasicAuthProcessor _basicAuthProcessor = basicAuthProcessor.ThrowIfNull(
-        nameof(basicAuthProcessor)
-    );
-    private readonly IGroupProcessor _groupProcessor = groupProcessor.ThrowIfNull(
-        nameof(groupProcessor)
-    );
-    private readonly IApiKeyProcessor _apiKeyProcessor = apiKeyProcessor.ThrowIfNull(
-        nameof(apiKeyProcessor)
-    );
-    private readonly IRoleProcessor _roleProcessor = roleProcessor.ThrowIfNull(
-        nameof(roleProcessor)
-    );
-    private readonly IPermissionProcessor _permissionProcessor = permissionProcessor.ThrowIfNull(
-        nameof(permissionProcessor)
-    );
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IUserContextSetter _userContextSetter = userContextSetter.ThrowIfNull(
-        nameof(userContextSetter)
-    );
-    private readonly IReauthenticationProvider _reauthenticationProvider =
-        reauthenticationProvider.ThrowIfNull(nameof(reauthenticationProvider));
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly IUnitOfWorkProvider _uowProvider = uowProvider.ThrowIfNull(
-        nameof(uowProvider)
-    );
-
     public async Task<RegisterUserResult> RegisterUserAsync(RegisterUserRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Registering user {User}", request.Username);
+        logger.LogInformation("Registering user {User}", request.Username);
 
-        if (request.EmailVerified && _userContextProvider.GetUserContext()?.IsSystemContext != true)
+        if (request.EmailVerified && userContextProvider.GetUserContext()?.IsSystemContext != true)
         {
             return new RegisterUserResult(
                 RegisterUserResultCode.UnauthorizedError,
@@ -117,20 +66,20 @@ internal class RegistrationService(
         var uowSucceeded = false;
         try
         {
-            await _uowProvider.BeginAsync();
+            await uowProvider.BeginAsync();
 
-            await _emailVerificationProcessor.ReplaceUnconfirmedHolderAsync(request.Email);
+            await emailVerificationProcessor.ReplaceUnconfirmedHolderAsync(request.Email);
 
-            var userResult = await _userProcessor.CreateUserAsync(
+            var userResult = await userProcessor.CreateUserAsync(
                 new(
                     request.Username,
                     request.Email,
-                    request.EmailVerified ? _timeProvider.GetUtcNow().UtcDateTime : null
+                    request.EmailVerified ? timeProvider.GetUtcNow().UtcDateTime : null
                 )
             );
             if (userResult.ResultCode != CreateUserResultCode.Success)
             {
-                _logger.LogInformation(
+                logger.LogInformation(
                     "Registering user failed for username {Username}",
                     request.Username
                 );
@@ -141,12 +90,12 @@ internal class RegistrationService(
                 );
             }
 
-            var basicAuthResult = await _basicAuthProcessor.CreateBasicAuthAsync(
+            var basicAuthResult = await basicAuthProcessor.CreateBasicAuthAsync(
                 new(userResult.CreatedId, request.Password)
             );
             if (basicAuthResult.ResultCode != CreateBasicAuthResultCode.Success)
             {
-                _logger.LogInformation(
+                logger.LogInformation(
                     "Registering basic auth failed for username {Username}",
                     request.Username
                 );
@@ -157,9 +106,9 @@ internal class RegistrationService(
                 );
             }
 
-            await _uowProvider.CommitAsync();
+            await uowProvider.CommitAsync();
             uowSucceeded = true;
-            _logger.LogInformation(
+            logger.LogInformation(
                 "User {Username} registered with Id {UserId}",
                 request.Username,
                 userResult.CreatedId
@@ -174,7 +123,7 @@ internal class RegistrationService(
         {
             if (!uowSucceeded)
             {
-                await _uowProvider.RollbackAsync();
+                await uowProvider.RollbackAsync();
             }
         }
     }
@@ -182,9 +131,9 @@ internal class RegistrationService(
     public async Task<RegisterAccountResult> RegisterAccountAsync(RegisterAccountRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Registering account {AccountName}", request.AccountName);
+        logger.LogInformation("Registering account {AccountName}", request.AccountName);
 
-        if (await _emailVerificationProcessor.MustConfirmEmailAsync(request.OwnerUserId))
+        if (await emailVerificationProcessor.MustConfirmEmailAsync(request.OwnerUserId))
         {
             return new RegisterAccountResult(
                 RegisterAccountResultCode.EmailNotVerifiedError,
@@ -196,15 +145,15 @@ internal class RegistrationService(
         var uowSucceeded = false;
         try
         {
-            await _uowProvider.BeginAsync();
+            await uowProvider.BeginAsync();
 
             var ownerUserId = request.OwnerUserId;
-            var createAccountResult = await _accountProcessor.CreateAccountAsync(
+            var createAccountResult = await accountProcessor.CreateAccountAsync(
                 new(request.AccountName, ownerUserId)
             );
             if (createAccountResult.ResultCode != CreateAccountResultCode.Success)
             {
-                _logger.LogInformation(
+                logger.LogInformation(
                     "Registering account failed for account name {AccountName}",
                     request.AccountName
                 );
@@ -222,21 +171,21 @@ internal class RegistrationService(
                 );
             }
 
-            var rolesResult = await _roleProcessor.CreateDefaultSystemRolesAsync(
+            var rolesResult = await roleProcessor.CreateDefaultSystemRolesAsync(
                 createAccountResult.CreatedId
             );
-            await _permissionProcessor.CreateDefaultSystemPermissionsAsync(
+            await permissionProcessor.CreateDefaultSystemPermissionsAsync(
                 createAccountResult.CreatedId
             );
 
-            var assignRoleResult = await _userProcessor.AssignOwnerRolesToUserAsync(
+            var assignRoleResult = await userProcessor.AssignOwnerRolesToUserAsync(
                 rolesResult.OwnerRoleId,
                 ownerUserId,
                 createAccountResult.CreatedId
             );
             if (assignRoleResult.ResultCode != AssignRolesToUserResultCode.Success)
             {
-                _logger.LogInformation(
+                logger.LogInformation(
                     "Assigning owner role to user failed for account name {AccountName}",
                     request.AccountName
                 );
@@ -247,10 +196,10 @@ internal class RegistrationService(
                 );
             }
 
-            await _uowProvider.CommitAsync();
+            await uowProvider.CommitAsync();
             uowSucceeded = true;
 
-            var context = _userContextProvider.GetUserContext()!;
+            var context = userContextProvider.GetUserContext()!;
             if (!context.IsSystemContext)
             {
                 context.AvailableAccounts.Add(
@@ -262,7 +211,7 @@ internal class RegistrationService(
                 );
             }
 
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Account {AccountName} registered with Id {AccountId}",
                 request.AccountName,
                 createAccountResult.CreatedId
@@ -277,7 +226,7 @@ internal class RegistrationService(
         {
             if (!uowSucceeded)
             {
-                await _uowProvider.RollbackAsync();
+                await uowProvider.RollbackAsync();
             }
         }
     }
@@ -285,21 +234,21 @@ internal class RegistrationService(
     public async Task<RegisterGroupResult> RegisterGroupAsync(RegisterGroupRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Registering group {GroupName}", request.GroupName);
+        logger.LogInformation("Registering group {GroupName}", request.GroupName);
 
-        var result = await _groupProcessor.CreateGroupAsync(
+        var result = await groupProcessor.CreateGroupAsync(
             new(request.GroupName, request.AccountId)
         );
         if (result.ResultCode != CreateGroupResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registering group failed for group name {GroupName}",
                 request.GroupName
             );
             return new RegisterGroupResult(result.ResultCode, result.Message, Guid.Empty);
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Group {GroupName} registered with Id {GroupId}",
             request.GroupName,
             result.CreatedId
@@ -311,19 +260,19 @@ internal class RegistrationService(
     public async Task<RegisterRoleResult> RegisterRoleAsync(RegisterRoleRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Registering role {RoleName}", request.RoleName);
+        logger.LogInformation("Registering role {RoleName}", request.RoleName);
 
-        var result = await _roleProcessor.CreateRoleAsync(new(request.RoleName, request.AccountId));
+        var result = await roleProcessor.CreateRoleAsync(new(request.RoleName, request.AccountId));
         if (result.ResultCode != CreateRoleResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registering role failed for role name {RoleName}",
                 request.RoleName
             );
             return new RegisterRoleResult(result.ResultCode, result.Message, Guid.Empty);
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Role {RoleName} registered with Id {RoleId}",
             request.RoleName,
             result.CreatedId
@@ -337,13 +286,13 @@ internal class RegistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Registering permission for {ResourceType} - {ResourceId}",
             request.ResourceType,
             request.ResourceId
         );
 
-        var result = await _permissionProcessor.CreatePermissionAsync(
+        var result = await permissionProcessor.CreatePermissionAsync(
             new(
                 request.AccountId,
                 request.ResourceType,
@@ -358,7 +307,7 @@ internal class RegistrationService(
         );
         if (result.ResultCode != CreatePermissionResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registering permission failed for {ResourceType} - {ResourceId}",
                 request.ResourceType,
                 request.ResourceId
@@ -366,7 +315,7 @@ internal class RegistrationService(
             return new RegisterPermissionResult(result.ResultCode, result.Message, Guid.Empty);
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Permission for {ResourceType} - {ResourceId} registered with Id {PermissionId}",
             request.ResourceType,
             request.ResourceId,
@@ -381,13 +330,13 @@ internal class RegistrationService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
         var accountId = request.AccountId;
-        _logger.LogInformation(
+        logger.LogInformation(
             "Registering user {UserId} with account {AccountId}",
             request.UserId,
             accountId
         );
 
-        if (await _emailVerificationProcessor.MustConfirmEmailAsync(request.UserId))
+        if (await emailVerificationProcessor.MustConfirmEmailAsync(request.UserId))
         {
             return new RegisterUserWithAccountResult(
                 RegisterUserWithAccountResultCode.EmailNotVerifiedError,
@@ -395,11 +344,11 @@ internal class RegistrationService(
             );
         }
 
-        var result = await _accountProcessor.AddUserToAccountAsync(new(request.UserId, accountId));
+        var result = await accountProcessor.AddUserToAccountAsync(new(request.UserId, accountId));
 
         if (result.ResultCode != AddUserToAccountResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registering user {UserId} with account {AccountId} failed",
                 request.UserId,
                 accountId
@@ -410,7 +359,7 @@ internal class RegistrationService(
             );
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "User {UserId} registered with account {AccountId}",
             request.UserId,
             accountId
@@ -426,13 +375,13 @@ internal class RegistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Registering user ids {@UserIds} with group id {GroupId}",
             request.UserIds,
             request.GroupId
         );
 
-        var result = await _groupProcessor.AddUsersToGroupAsync(
+        var result = await groupProcessor.AddUsersToGroupAsync(
             new(request.UserIds, request.GroupId, request.AccountId)
         );
         if (
@@ -440,7 +389,7 @@ internal class RegistrationService(
             && result.ResultCode != AddUsersToGroupResultCode.PartialSuccess
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registering users with group failed for group id {GroupId}",
                 request.GroupId
             );
@@ -453,12 +402,12 @@ internal class RegistrationService(
         }
 
         using (
-            _logger.BeginScope(
+            logger.BeginScope(
                 new Dictionary<string, object> { ["@InvalidUserIds"] = result.InvalidUserIds }
             )
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registered {RegisteredUserCount} users with group id {GroupId}",
                 result.AddedUserCount,
                 request.GroupId
@@ -478,13 +427,13 @@ internal class RegistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Registering role ids {@RoleIds} with group id {GroupId}",
             request.RoleIds,
             request.GroupId
         );
 
-        var result = await _groupProcessor.AssignRolesToGroupAsync(
+        var result = await groupProcessor.AssignRolesToGroupAsync(
             new(request.RoleIds, request.GroupId, request.AccountId)
         );
         if (
@@ -492,7 +441,7 @@ internal class RegistrationService(
             && result.ResultCode != AssignRolesToGroupResultCode.PartialSuccess
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registering roles with group failed for group id {GroupId}",
                 request.GroupId
             );
@@ -505,12 +454,12 @@ internal class RegistrationService(
         }
 
         using (
-            _logger.BeginScope(
+            logger.BeginScope(
                 new Dictionary<string, object> { ["@InvalidRoleIds"] = result.InvalidRoleIds }
             )
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registered {RegisteredRoleCount} roles with group id {GroupId}",
                 result.AddedRoleCount,
                 request.GroupId
@@ -530,13 +479,13 @@ internal class RegistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Registering role ids {@RoleIds} with user id {UserId}",
             request.RoleIds,
             request.UserId
         );
 
-        var result = await _userProcessor.AssignRolesToUserAsync(
+        var result = await userProcessor.AssignRolesToUserAsync(
             new(request.RoleIds, request.UserId, request.AccountId)
         );
         if (
@@ -544,7 +493,7 @@ internal class RegistrationService(
             && result.ResultCode != AssignRolesToUserResultCode.PartialSuccess
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registering roles with user failed for user id {UserId}",
                 request.UserId
             );
@@ -557,12 +506,12 @@ internal class RegistrationService(
         }
 
         using (
-            _logger.BeginScope(
+            logger.BeginScope(
                 new Dictionary<string, object> { ["@InvalidRoleIds"] = result.InvalidRoleIds }
             )
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registered {RegisteredRoleCount} roles with user id {UserId}",
                 result.AddedRoleCount,
                 request.UserId
@@ -580,21 +529,21 @@ internal class RegistrationService(
     public async Task<RegisterApiKeyResult> RegisterApiKeyAsync(RegisterApiKeyRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Registering API key {ApiKeyName}", request.Name);
+        logger.LogInformation("Registering API key {ApiKeyName}", request.Name);
 
-        var result = await _apiKeyProcessor.CreateApiKeyAsync(
+        var result = await apiKeyProcessor.CreateApiKeyAsync(
             new(request.Name, request.AccountId, request.Description, request.ExpiresUtc)
         );
         if (result.ResultCode != CreateApiKeyResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registering API key failed for API key name {ApiKeyName}",
                 request.Name
             );
             return new RegisterApiKeyResult(result.ResultCode, result.Message, Guid.Empty, null);
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "API key {ApiKeyName} registered with Id {ApiKeyId}",
             request.Name,
             result.CreatedId
@@ -612,17 +561,17 @@ internal class RegistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Registering role ids {@RoleIds} with API key id {ApiKeyId}",
             request.RoleIds,
             request.ApiKeyId
         );
 
-        var result = await _apiKeyProcessor.AssignRolesToApiKeyAsync(
+        var result = await apiKeyProcessor.AssignRolesToApiKeyAsync(
             new(request.RoleIds, request.ApiKeyId, request.AccountId)
         );
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Registered {RegisteredRoleCount} roles with API key id {ApiKeyId}",
             result.AddedRoleCount,
             request.ApiKeyId
@@ -640,17 +589,17 @@ internal class RegistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Registering API key ids {@ApiKeyIds} with group id {GroupId}",
             request.ApiKeyIds,
             request.GroupId
         );
 
-        var result = await _groupProcessor.AddApiKeysToGroupAsync(
+        var result = await groupProcessor.AddApiKeysToGroupAsync(
             new(request.ApiKeyIds, request.GroupId, request.AccountId)
         );
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Registered {RegisteredApiKeyCount} API keys with group id {GroupId}",
             result.AddedApiKeyCount,
             request.GroupId
@@ -668,13 +617,13 @@ internal class RegistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Registering permission ids {@PermissionIds} with role id {RoleId}",
             request.PermissionIds,
             request.RoleId
         );
 
-        var result = await _roleProcessor.AssignPermissionsToRoleAsync(
+        var result = await roleProcessor.AssignPermissionsToRoleAsync(
             new(request.PermissionIds, request.RoleId, request.AccountId)
         );
         if (
@@ -682,7 +631,7 @@ internal class RegistrationService(
             && result.ResultCode != AssignPermissionsToRoleResultCode.PartialSuccess
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registering permissions with role failed for role id {RoleId}",
                 request.RoleId
             );
@@ -695,7 +644,7 @@ internal class RegistrationService(
         }
 
         using (
-            _logger.BeginScope(
+            logger.BeginScope(
                 new Dictionary<string, object>
                 {
                     ["@InvalidPermissionIds"] = result.InvalidPermissionIds,
@@ -703,7 +652,7 @@ internal class RegistrationService(
             )
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Registered {RegisteredPermissionCount} permissions with role id {RoleId}",
                 result.AddedPermissionCount,
                 request.RoleId
@@ -721,11 +670,11 @@ internal class RegistrationService(
     public async Task<RegisterPasswordResult> RegisterPasswordAsync(RegisterPasswordRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
         var userId = context.User!.Id;
-        _logger.LogInformation("Registering password for user {UserId}", userId);
+        logger.LogInformation("Registering password for user {UserId}", userId);
 
-        var secondFactorResult = await _reauthenticationProvider.VerifySecondFactorAsync(
+        var secondFactorResult = await reauthenticationProvider.VerifySecondFactorAsync(
             userId,
             request.SecondFactor
         );
@@ -737,11 +686,11 @@ internal class RegistrationService(
             );
         }
 
-        var createResult = await _basicAuthProcessor.CreateBasicAuthAsync(
+        var createResult = await basicAuthProcessor.CreateBasicAuthAsync(
             new(userId, request.Password)
         );
         if (createResult.ResultCode == CreateBasicAuthResultCode.Success)
-            await _authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
+            await authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
         return new RegisterPasswordResult(
             createResult.ResultCode.ToRegisterPasswordResultCode(),
             createResult.Message
@@ -753,9 +702,9 @@ internal class RegistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var userId = _userContextProvider.GetUserContext()!.User!.Id;
+        var userId = userContextProvider.GetUserContext()!.User!.Id;
 
-        var proof = await _reauthenticationProvider.VerifySecondFactorAsync(
+        var proof = await reauthenticationProvider.VerifySecondFactorAsync(
             userId,
             request.SecondFactor
         );
@@ -768,26 +717,26 @@ internal class RegistrationService(
             );
         }
 
-        return await _passkeyProcessor.StartPasskeyRegistrationAsync(userId);
+        return await passkeyProcessor.StartPasskeyRegistrationAsync(userId);
     }
 
     public async Task<RegisterPasskeyResult> RegisterPasskeyAsync(RegisterPasskeyRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
         var userId = context.User!.Id;
-        _logger.LogInformation("Registering passkey for user {UserId}", userId);
+        logger.LogInformation("Registering passkey for user {UserId}", userId);
 
-        var before = await _secondFactorProvider.GetSecondFactorsAsync(userId);
-        var result = await _passkeyProcessor.RegisterPasskeyAsync(userId, request);
+        var before = await secondFactorProvider.GetSecondFactorsAsync(userId);
+        var result = await passkeyProcessor.RegisterPasskeyAsync(userId, request);
         if (result.ResultCode != RegisterPasskeyResultCode.Success)
             return result;
 
-        var recoveryCodes = await _secondFactorProvider.IssueRecoveryCodesIfFirstAsync(
+        var recoveryCodes = await secondFactorProvider.IssueRecoveryCodesIfFirstAsync(
             userId,
             before
         );
-        await _authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
+        await authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
         return result with { RecoveryCodes = recoveryCodes };
     }
 }

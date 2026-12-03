@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.BasicAuths.Models;
 using Corely.IAM.Extensions;
 using Microsoft.Extensions.Logging;
@@ -10,40 +9,35 @@ internal class BasicAuthProcessorTelemetryDecorator(
     ILogger<BasicAuthProcessorTelemetryDecorator> logger
 ) : IBasicAuthProcessor
 {
-    private readonly IBasicAuthProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<BasicAuthProcessorTelemetryDecorator> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<CreateBasicAuthResult> CreateBasicAuthAsync(CreateBasicAuthRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(BasicAuthProcessor),
             request,
-            () => _inner.CreateBasicAuthAsync(request),
+            () => inner.CreateBasicAuthAsync(request),
             logResult: true
         );
 
     public async Task<UpdateBasicAuthResult> UpdateBasicAuthAsync(UpdateBasicAuthRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(BasicAuthProcessor),
             request,
-            () => _inner.UpdateBasicAuthAsync(request),
+            () => inner.UpdateBasicAuthAsync(request),
             logResult: true
         );
 
     public async Task<VerifyBasicAuthResult> VerifyBasicAuthAsync(VerifyBasicAuthRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(BasicAuthProcessor),
             request,
-            () => _inner.VerifyBasicAuthAsync(request),
+            () => inner.VerifyBasicAuthAsync(request),
             logResult: true
         );
 
     public async Task<DeleteBasicAuthResult> DeleteBasicAuthAsync(Guid userId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(BasicAuthProcessor),
             new { userId },
-            () => _inner.DeleteBasicAuthAsync(userId),
+            () => inner.DeleteBasicAuthAsync(userId),
             logResult: true
         );
 }

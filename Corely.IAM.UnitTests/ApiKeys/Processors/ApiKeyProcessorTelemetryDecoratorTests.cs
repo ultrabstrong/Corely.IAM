@@ -142,18 +142,6 @@ public class ApiKeyProcessorTelemetryDecoratorTests
         VerifyLoggedWithResult(Times.Exactly(2));
     }
 
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new ApiKeyProcessorTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new ApiKeyProcessorTelemetryDecorator(_mockInnerProcessor.Object, null!)
-        );
-
     private void VerifyLoggedWithResult(Times times) =>
         _mockLogger.Verify(
             x =>

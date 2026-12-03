@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Groups.Models;
@@ -18,53 +17,49 @@ internal class ModificationServiceAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IModificationService
 {
-    private readonly IModificationService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public Task<ModifyResult> ModifyAccountAsync(UpdateAccountRequest request) =>
-        _inner.ModifyAccountAsync(request);
+        inner.ModifyAccountAsync(request);
 
     public Task<ModifyResult> ModifyUserAsync(UpdateUserRequest request) =>
-        _inner.ModifyUserAsync(request);
+        inner.ModifyUserAsync(request);
 
     public Task<ModifyResult> ModifyGroupAsync(UpdateGroupRequest request) =>
-        _inner.ModifyGroupAsync(request);
+        inner.ModifyGroupAsync(request);
 
     public Task<ModifyResult> ModifyRoleAsync(UpdateRoleRequest request) =>
-        _inner.ModifyRoleAsync(request);
+        inner.ModifyRoleAsync(request);
 
     public Task<ModifyResult> ModifyPermissionAsync(UpdatePermissionRequest request) =>
-        _inner.ModifyPermissionAsync(request);
+        inner.ModifyPermissionAsync(request);
 
     public Task<ModifyResult> ModifyApiKeyAsync(UpdateApiKeyRequest request) =>
-        _inner.ModifyApiKeyAsync(request);
+        inner.ModifyApiKeyAsync(request);
 
     public Task<RotateApiKeySecretResult> RotateApiKeySecretAsync(
         RotateApiKeySecretRequest request
-    ) => _inner.RotateApiKeySecretAsync(request);
+    ) => inner.RotateApiKeySecretAsync(request);
 
     public Task<ModifyResult> RotateAccountKeyAsync(RotateAccountKeyRequest request) =>
-        _inner.RotateAccountKeyAsync(request);
+        inner.RotateAccountKeyAsync(request);
 
     public Task<CompromiseAccountKeyResult> RotateCompromisedAccountKeyAsync(
         RotateCompromisedAccountKeyRequest request
-    ) => _inner.RotateCompromisedAccountKeyAsync(request);
+    ) => inner.RotateCompromisedAccountKeyAsync(request);
 
     public Task<CompromiseAccountKeyResult> MarkAccountKeyCompromisedAsync(
         MarkAccountKeyCompromisedRequest request
-    ) => _inner.MarkAccountKeyCompromisedAsync(request);
+    ) => inner.MarkAccountKeyCompromisedAsync(request);
 
     public Task<ModifyResult> RotateCurrentUserKeyAsync(KeyType keyType) =>
-        _inner.RotateCurrentUserKeyAsync(keyType);
+        inner.RotateCurrentUserKeyAsync(keyType);
 
     public async Task<ModifyPasswordResult> ModifyPasswordAsync(ModifyPasswordRequest request) =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? await _inner.ModifyPasswordAsync(request)
+        authorizationProvider.IsNonSystemUserContext()
+            ? await inner.ModifyPasswordAsync(request)
             : new ModifyPasswordResult(ModifyPasswordResultCode.UnauthorizedError, "Unauthorized");
 
     public async Task<ModifyResult> ModifyPasskeyAsync(UpdatePasskeyRequest request) =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? await _inner.ModifyPasskeyAsync(request)
+        authorizationProvider.IsNonSystemUserContext()
+            ? await inner.ModifyPasskeyAsync(request)
             : new ModifyResult(ModifyResultCode.UnauthorizedError, "Unauthorized");
 }

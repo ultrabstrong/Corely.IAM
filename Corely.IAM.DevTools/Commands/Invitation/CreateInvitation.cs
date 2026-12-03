@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Invitations.Models;
 using Corely.IAM.Services;
@@ -8,7 +7,10 @@ namespace Corely.IAM.DevTools.Commands.Invitation;
 
 internal partial class Invitation : CommandBase
 {
-    internal class CreateInvitation : CommandBase
+    internal class CreateInvitation(
+        IInvitationService invitationService,
+        IAuthenticationService authenticationService
+    ) : CommandBase("create", "Create a new invitation")
     {
         [Option("-a", "--account-id", Description = "Account ID (GUID)")]
         private string AccountId { get; init; } = null!;
@@ -22,21 +24,6 @@ internal partial class Invitation : CommandBase
         [Option("-x", "--expires", Description = "Expiration in seconds")]
         private int ExpiresInSeconds { get; init; } =
             CreateInvitationRequest.DEFAULT_EXPIRY_SECONDS;
-
-        private readonly IInvitationService _invitationService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public CreateInvitation(
-            IInvitationService invitationService,
-            IAuthenticationService authenticationService
-        )
-            : base("create", "Create a new invitation")
-        {
-            _invitationService = invitationService.ThrowIfNull(nameof(invitationService));
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
 
         protected override async Task ExecuteAsync()
         {
@@ -52,7 +39,7 @@ internal partial class Invitation : CommandBase
                 return;
             }
 
-            if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
+            if (!await SetUserContextFromAuthTokenFileAsync(authenticationService))
                 return;
 
             var request = new CreateInvitationRequest(
@@ -62,7 +49,7 @@ internal partial class Invitation : CommandBase
                 ExpiresInSeconds
             );
 
-            var result = await _invitationService.CreateInvitationAsync(request);
+            var result = await invitationService.CreateInvitationAsync(request);
 
             if (result.ResultCode == CreateInvitationResultCode.Success)
             {

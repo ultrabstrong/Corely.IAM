@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.Common.Filtering;
 using Corely.Common.Filtering.Ordering;
 using Corely.IAM.Extensions;
@@ -12,153 +11,148 @@ internal class RegistrationServiceTelemetryDecorator(
     ILogger<RegistrationServiceTelemetryDecorator> logger
 ) : IRegistrationService
 {
-    private readonly IRegistrationService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<RegistrationServiceTelemetryDecorator> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<RegisterUserResult> RegisterUserAsync(RegisterUserRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterUserAsync(request),
+            () => inner.RegisterUserAsync(request),
             logResult: true
         );
 
     public async Task<RegisterAccountResult> RegisterAccountAsync(RegisterAccountRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterAccountAsync(request),
+            () => inner.RegisterAccountAsync(request),
             logResult: true
         );
 
     public async Task<RegisterGroupResult> RegisterGroupAsync(RegisterGroupRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterGroupAsync(request),
+            () => inner.RegisterGroupAsync(request),
             logResult: true
         );
 
     public async Task<RegisterRoleResult> RegisterRoleAsync(RegisterRoleRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterRoleAsync(request),
+            () => inner.RegisterRoleAsync(request),
             logResult: true
         );
 
     public async Task<RegisterPermissionResult> RegisterPermissionAsync(
         RegisterPermissionRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterPermissionAsync(request),
+            () => inner.RegisterPermissionAsync(request),
             logResult: true
         );
 
     public async Task<RegisterUserWithAccountResult> RegisterUserWithAccountAsync(
         RegisterUserWithAccountRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterUserWithAccountAsync(request),
+            () => inner.RegisterUserWithAccountAsync(request),
             logResult: true
         );
 
     public async Task<RegisterUsersWithGroupResult> RegisterUsersWithGroupAsync(
         RegisterUsersWithGroupRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterUsersWithGroupAsync(request),
+            () => inner.RegisterUsersWithGroupAsync(request),
             logResult: true
         );
 
     public async Task<RegisterRolesWithGroupResult> RegisterRolesWithGroupAsync(
         RegisterRolesWithGroupRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterRolesWithGroupAsync(request),
+            () => inner.RegisterRolesWithGroupAsync(request),
             logResult: true
         );
 
     public async Task<RegisterApiKeyResult> RegisterApiKeyAsync(RegisterApiKeyRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterApiKeyAsync(request)
+            () => inner.RegisterApiKeyAsync(request)
         );
 
     public async Task<RegisterRolesWithApiKeyResult> RegisterRolesWithApiKeyAsync(
         RegisterRolesWithApiKeyRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterRolesWithApiKeyAsync(request),
+            () => inner.RegisterRolesWithApiKeyAsync(request),
             logResult: true
         );
 
     public async Task<RegisterApiKeysWithGroupResult> RegisterApiKeysWithGroupAsync(
         RegisterApiKeysWithGroupRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterApiKeysWithGroupAsync(request),
+            () => inner.RegisterApiKeysWithGroupAsync(request),
             logResult: true
         );
 
     public async Task<RegisterRolesWithUserResult> RegisterRolesWithUserAsync(
         RegisterRolesWithUserRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterRolesWithUserAsync(request),
+            () => inner.RegisterRolesWithUserAsync(request),
             logResult: true
         );
 
     public async Task<RegisterPermissionsWithRoleResult> RegisterPermissionsWithRoleAsync(
         RegisterPermissionsWithRoleRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.RegisterPermissionsWithRoleAsync(request),
+            () => inner.RegisterPermissionsWithRoleAsync(request),
             logResult: true
         );
 
     public async Task<RegisterPasswordResult> RegisterPasswordAsync(
         RegisterPasswordRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
-            () => _inner.RegisterPasswordAsync(request),
+            () => inner.RegisterPasswordAsync(request),
             logResult: true
         );
 
     public async Task<StartPasskeyRegistrationResult> StartPasskeyRegistrationAsync(
         StartPasskeyRegistrationRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
             request,
-            () => _inner.StartPasskeyRegistrationAsync(request),
+            () => inner.StartPasskeyRegistrationAsync(request),
             logResult: false
         );
 
     public async Task<RegisterPasskeyResult> RegisterPasskeyAsync(RegisterPasskeyRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RegistrationService),
-            () => _inner.RegisterPasskeyAsync(request),
+            () => inner.RegisterPasskeyAsync(request),
             logResult: false
         );
 }

@@ -190,16 +190,4 @@ public class InvitationProcessorAuthorizationDecoratorTests
         Assert.Equal(expectedResult, result);
         _mockInnerProcessor.Verify(x => x.ListInvitationsAsync(request), Times.Once);
     }
-
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new InvitationProcessorAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new InvitationProcessorAuthorizationDecorator(_mockInnerProcessor.Object, null!)
-        );
 }

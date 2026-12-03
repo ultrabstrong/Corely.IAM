@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
 using Corely.IAM.Models;
@@ -14,61 +13,56 @@ internal class MfaServiceAuditDecorator(IMfaService inner, IAuditProvider auditP
 {
     private const string SERVICE = nameof(IMfaService);
 
-    private readonly IMfaService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuditProvider _auditProvider = auditProvider.ThrowIfNull(
-        nameof(auditProvider)
-    );
-
     public Task<EnableTotpResult> EnableTotpAsync(EnableTotpRequest request) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Create),
-            () => _inner.EnableTotpAsync(request),
+            () => inner.EnableTotpAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<ConfirmTotpResult> ConfirmTotpAsync(ConfirmTotpRequest request) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Update),
-            () => _inner.ConfirmTotpAsync(request),
+            () => inner.ConfirmTotpAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<DisableTotpResult> DisableTotpAsync(DisableTotpRequest request) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Delete),
-            () => _inner.DisableTotpAsync(request),
+            () => inner.DisableTotpAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<RegenerateRecoveryCodesResult> RegenerateRecoveryCodesAsync(
         RegenerateRecoveryCodesRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Update),
-            () => _inner.RegenerateRecoveryCodesAsync(request),
+            () => inner.RegenerateRecoveryCodesAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<SecondFactorStatusResult> GetSecondFactorStatusAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Read),
-            () => _inner.GetSecondFactorStatusAsync(),
+            () => inner.GetSecondFactorStatusAsync(),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<ModifyResult> ModifyPreferredSecondFactorAsync(
         UpdatePreferredSecondFactorRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Update),
-            () => _inner.ModifyPreferredSecondFactorAsync(request),
+            () => inner.ModifyPreferredSecondFactorAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<StartPasskeyVerificationResult> StartPasskeyReauthenticationAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Read),
-            () => _inner.StartPasskeyReauthenticationAsync(),
+            () => inner.StartPasskeyReauthenticationAsync(),
             r => AuditOutcome.Of(r.ResultCode)
         );
 

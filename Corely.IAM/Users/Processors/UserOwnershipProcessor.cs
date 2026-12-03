@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Roles.Entities;
 using Corely.IAM.Roles.Models;
@@ -12,22 +11,19 @@ internal class UserOwnershipProcessor(
     ILogger<UserOwnershipProcessor> logger
 ) : IUserOwnershipProcessor
 {
-    private readonly IReadonlyRepo<RoleEntity> _roleRepo = roleRepo.ThrowIfNull(nameof(roleRepo));
-    private readonly ILogger<UserOwnershipProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<IsSoleOwnerOfAccountResult> IsSoleOwnerOfAccountAsync(
         Guid userId,
         Guid accountId
     )
     {
-        var hasDirectOwnership = await _roleRepo.AnyAsync(r =>
+        var hasDirectOwnership = await roleRepo.AnyAsync(r =>
             r.AccountId == accountId
             && r.Name == Role.OWNER_ROLE_NAME
             && r.IsSystemDefined
             && r.Users!.Any(u => u.Id == userId)
         );
 
-        var hasGroupOwnership = await _roleRepo.AnyAsync(r =>
+        var hasGroupOwnership = await roleRepo.AnyAsync(r =>
             r.AccountId == accountId
             && r.Name == Role.OWNER_ROLE_NAME
             && r.IsSystemDefined
@@ -38,7 +34,7 @@ internal class UserOwnershipProcessor(
 
         if (!userHasOwnerRole)
         {
-            _logger.LogTrace(
+            logger.LogTrace(
                 "User {UserId} does not have owner role for account {AccountId}",
                 userId,
                 accountId
@@ -52,7 +48,7 @@ internal class UserOwnershipProcessor(
 
         var hasSingleOwnershipSource = !(hasDirectOwnership && hasGroupOwnership);
 
-        var otherOwnerExists = await _roleRepo.AnyAsync(r =>
+        var otherOwnerExists = await roleRepo.AnyAsync(r =>
             r.AccountId == accountId
             && r.Name == Role.OWNER_ROLE_NAME
             && r.IsSystemDefined
@@ -66,7 +62,7 @@ internal class UserOwnershipProcessor(
 
         if (otherOwnerExists)
         {
-            _logger.LogTrace(
+            logger.LogTrace(
                 "User {UserId} is not sole owner of account {AccountId} - other owners exist",
                 userId,
                 accountId
@@ -78,7 +74,7 @@ internal class UserOwnershipProcessor(
             );
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "User {UserId} is the sole owner of account {AccountId}. HasOwnershipAssignedDirectly: {HasOwnershipAssignedDirectly}, HasOwnershipAssignedByGroup: {HasOwnershipAssignedByGroup}",
             userId,
             accountId,
@@ -99,7 +95,7 @@ internal class UserOwnershipProcessor(
         Guid excludeGroupId
     )
     {
-        var hasDirectOwnership = await _roleRepo.AnyAsync(r =>
+        var hasDirectOwnership = await roleRepo.AnyAsync(r =>
             r.AccountId == accountId
             && r.Name == Role.OWNER_ROLE_NAME
             && r.IsSystemDefined
@@ -108,7 +104,7 @@ internal class UserOwnershipProcessor(
 
         if (hasDirectOwnership)
         {
-            _logger.LogTrace(
+            logger.LogTrace(
                 "User {UserId} has direct owner role assignment for account {AccountId}",
                 userId,
                 accountId
@@ -116,7 +112,7 @@ internal class UserOwnershipProcessor(
             return true;
         }
 
-        var hasOwnershipViaOtherGroup = await _roleRepo.AnyAsync(r =>
+        var hasOwnershipViaOtherGroup = await roleRepo.AnyAsync(r =>
             r.AccountId == accountId
             && r.Name == Role.OWNER_ROLE_NAME
             && r.IsSystemDefined
@@ -125,7 +121,7 @@ internal class UserOwnershipProcessor(
 
         if (hasOwnershipViaOtherGroup)
         {
-            _logger.LogTrace(
+            logger.LogTrace(
                 "User {UserId} has owner role via another group for account {AccountId} (excluding group {ExcludeGroupId})",
                 userId,
                 accountId,
@@ -134,7 +130,7 @@ internal class UserOwnershipProcessor(
             return true;
         }
 
-        _logger.LogTrace(
+        logger.LogTrace(
             "User {UserId} has no owner role outside of group {ExcludeGroupId} for account {AccountId}",
             userId,
             excludeGroupId,
@@ -157,7 +153,7 @@ internal class UserOwnershipProcessor(
             }
         }
 
-        _logger.LogTrace(
+        logger.LogTrace(
             "No users in {@UserIds} have owner role outside of group {ExcludeGroupId} for account {AccountId}",
             userIds,
             excludeGroupId,

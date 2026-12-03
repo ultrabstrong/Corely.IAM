@@ -7,8 +7,6 @@ namespace Corely.IAM.WebApp.Pages.Authentication;
 
 public class ResetPasswordModel(IPasswordRecoveryService passwordRecoveryService) : PageModel
 {
-    private readonly IPasswordRecoveryService _passwordRecoveryService = passwordRecoveryService;
-
     [BindProperty(SupportsGet = true)]
     public string Token { get; set; } = string.Empty;
 
@@ -31,7 +29,7 @@ public class ResetPasswordModel(IPasswordRecoveryService passwordRecoveryService
             return Page();
         }
 
-        var result = await _passwordRecoveryService.ValidatePasswordRecoveryTokenAsync(
+        var result = await passwordRecoveryService.ValidatePasswordRecoveryTokenAsync(
             new ValidatePasswordRecoveryTokenRequest(Token)
         );
 
@@ -67,7 +65,7 @@ public class ResetPasswordModel(IPasswordRecoveryService passwordRecoveryService
             return Page();
         }
 
-        var result = await _passwordRecoveryService.ResetPasswordWithRecoveryAsync(
+        var result = await passwordRecoveryService.ResetPasswordWithRecoveryAsync(
             new ResetPasswordWithRecoveryRequest(Token, Password)
         );
 

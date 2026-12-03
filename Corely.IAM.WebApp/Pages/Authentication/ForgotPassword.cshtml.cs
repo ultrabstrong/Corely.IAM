@@ -15,7 +15,6 @@ public class ForgotPasswordModel(
 {
     public const string HUMAN_CHECK_ACTION = "forgot-password";
 
-    private readonly IPasswordRecoveryService _passwordRecoveryService = passwordRecoveryService;
     private readonly DemoFeaturesOptions _demoFeaturesOptions = demoFeaturesOptions.Value;
 
     [BindProperty]
@@ -48,7 +47,7 @@ public class ForgotPasswordModel(
             return Page();
         }
 
-        var result = await _passwordRecoveryService.RequestPasswordRecoveryAsync(
+        var result = await passwordRecoveryService.RequestPasswordRecoveryAsync(
             new RequestPasswordRecoveryRequest(Email.Trim())
         );
 

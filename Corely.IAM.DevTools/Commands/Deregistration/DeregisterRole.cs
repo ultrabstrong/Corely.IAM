@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
@@ -8,30 +7,16 @@ namespace Corely.IAM.DevTools.Commands.Deregistration;
 
 internal partial class Deregistration : CommandBase
 {
-    internal class DeregisterRole : CommandBase
+    internal class DeregisterRole(
+        IDeregistrationService deregistrationService,
+        IAuthenticationService authenticationService
+    ) : CommandBase("role", "Deregister a role")
     {
         [Argument("Filepath to deregister role request json", true)]
         private string RequestJsonFile { get; init; } = null!;
 
         [Option("-c", "--create", Description = "Create sample json file at path")]
         private bool Create { get; init; }
-
-        private readonly IDeregistrationService _deregistrationService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public DeregisterRole(
-            IDeregistrationService deregistrationService,
-            IAuthenticationService authenticationService
-        )
-            : base("role", "Deregister a role")
-        {
-            _deregistrationService = deregistrationService.ThrowIfNull(
-                nameof(deregistrationService)
-            );
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
 
         protected override async Task ExecuteAsync()
         {
@@ -53,7 +38,7 @@ internal partial class Deregistration : CommandBase
 
         private async Task DeregisterRoleAsync()
         {
-            if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
+            if (!await SetUserContextFromAuthTokenFileAsync(authenticationService))
                 return;
 
             var request = SampleJsonFileHelper.ReadMultipleRequestJson<DeregisterRoleRequest>(
@@ -64,7 +49,7 @@ internal partial class Deregistration : CommandBase
 
             foreach (var deregisterRequest in request)
             {
-                var result = await _deregistrationService.DeregisterRoleAsync(deregisterRequest);
+                var result = await deregistrationService.DeregisterRoleAsync(deregisterRequest);
                 Console.WriteLine(JsonSerializer.Serialize(result));
             }
         }

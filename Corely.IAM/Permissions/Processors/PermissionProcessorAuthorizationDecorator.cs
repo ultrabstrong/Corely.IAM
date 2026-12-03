@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Security.Enums;
@@ -12,15 +11,11 @@ internal class PermissionProcessorAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IPermissionProcessor
 {
-    private readonly IPermissionProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public async Task<CreatePermissionResult> CreatePermissionAsync(CreatePermissionRequest request)
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.OwnerAccountId)
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            !authorizationProvider.HasAccountContext(request.OwnerAccountId)
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Create,
                 Permission.RESOURCE_TYPE
             )
@@ -34,7 +29,7 @@ internal class PermissionProcessorAuthorizationDecorator(
         }
 
         if (
-            !await _authorizationProvider.CanGrantAsync(
+            !await authorizationProvider.CanGrantAsync(
                 request.ResourceType,
                 request.ResourceId,
                 request.AllowedActions()
@@ -48,13 +43,13 @@ internal class PermissionProcessorAuthorizationDecorator(
             );
         }
 
-        return await _inner.CreatePermissionAsync(request);
+        return await inner.CreatePermissionAsync(request);
     }
 
     public Task CreateDefaultSystemPermissionsAsync(Guid accountId) =>
-        _inner.CreateDefaultSystemPermissionsAsync(accountId);
+        inner.CreateDefaultSystemPermissionsAsync(accountId);
 
-    public Task<int> CreateMissingOwnerDefaultsAsync() => _inner.CreateMissingOwnerDefaultsAsync();
+    public Task<int> CreateMissingOwnerDefaultsAsync() => inner.CreateMissingOwnerDefaultsAsync();
 
     public async Task<ListResult<Permission>> ListPermissionsAsync(
         ListPermissionsRequest request,
@@ -62,8 +57,8 @@ internal class PermissionProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId)
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            !authorizationProvider.HasAccountContext(request.AccountId)
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Read,
                 Permission.RESOURCE_TYPE
             )
@@ -77,9 +72,9 @@ internal class PermissionProcessorAuthorizationDecorator(
         }
 
         // Never the caller's scope: it could only widen it.
-        return await _inner.ListPermissionsAsync(
+        return await inner.ListPermissionsAsync(
             request,
-            await _authorizationProvider.GetAuthorizedResourceIdsAsync(
+            await authorizationProvider.GetAuthorizedResourceIdsAsync(
                 AuthAction.Read,
                 Permission.RESOURCE_TYPE
             )
@@ -91,13 +86,13 @@ internal class PermissionProcessorAuthorizationDecorator(
         bool hydrate,
         AccountScope accountId
     ) =>
-        _authorizationProvider.HasAccountContext(accountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Permission.RESOURCE_TYPE,
             permissionId
         )
-            ? await _inner.GetPermissionByIdAsync(permissionId, hydrate, accountId)
+            ? await inner.GetPermissionByIdAsync(permissionId, hydrate, accountId)
             : new GetResult<Permission>(
                 RetrieveResultCode.UnauthorizedError,
                 $"Unauthorized to read permission {permissionId}",
@@ -109,16 +104,16 @@ internal class PermissionProcessorAuthorizationDecorator(
         Guid resourceId,
         Guid userId,
         Guid accountId
-    ) => _inner.GetEffectivePermissionsForUserAsync(resourceType, resourceId, userId, accountId);
+    ) => inner.GetEffectivePermissionsForUserAsync(resourceType, resourceId, userId, accountId);
 
     public async Task<ModifyResult> UpdatePermissionAsync(UpdatePermissionRequest request) =>
-        _authorizationProvider.HasAccountContext(request.AccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Permission.RESOURCE_TYPE,
             request.PermissionId
         )
-            ? await _inner.UpdatePermissionAsync(request)
+            ? await inner.UpdatePermissionAsync(request)
             : new ModifyResult(
                 ModifyResultCode.UnauthorizedError,
                 $"Unauthorized to update permission {request.PermissionId}"
@@ -128,13 +123,13 @@ internal class PermissionProcessorAuthorizationDecorator(
         Guid permissionId,
         AccountScope accountId
     ) =>
-        _authorizationProvider.HasAccountContext(accountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Delete,
             Permission.RESOURCE_TYPE,
             permissionId
         )
-            ? await _inner.DeletePermissionAsync(permissionId, accountId)
+            ? await inner.DeletePermissionAsync(permissionId, accountId)
             : new DeletePermissionResult(
                 DeletePermissionResultCode.UnauthorizedError,
                 $"Unauthorized to delete permission {permissionId}"

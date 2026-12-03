@@ -248,18 +248,6 @@ public class RegistrationServiceTelemetryDecoratorTests
         VerifyLoggedWithResult();
     }
 
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerService() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new RegistrationServiceTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new RegistrationServiceTelemetryDecorator(_mockInnerService.Object, null!)
-        );
-
     private void VerifyLoggedWithResult() =>
         _mockLogger.Verify(
             x =>

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
@@ -9,32 +8,20 @@ namespace Corely.IAM.DevTools.Commands.Authentication;
 
 internal partial class Authentication : CommandBase
 {
-    internal class SignOut : CommandBase
+    internal class SignOut(
+        IAuthenticationService authenticationService,
+        IUserContextProvider userContextProvider
+    ) : CommandBase("signout", "Sign out a user by revoking a specific auth token")
     {
         [Argument("Token ID to revoke")]
         private string TokenId { get; init; } = null!;
 
-        private readonly IAuthenticationService _authenticationService;
-        private readonly IUserContextProvider _userContextProvider;
-
-        public SignOut(
-            IAuthenticationService authenticationService,
-            IUserContextProvider userContextProvider
-        )
-            : base("signout", "Sign out a user by revoking a specific auth token")
-        {
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-            _userContextProvider = userContextProvider.ThrowIfNull(nameof(userContextProvider));
-        }
-
         protected override async Task ExecuteAsync()
         {
             var request = new SignOutRequest(TokenId);
-            var result = await _authenticationService.SignOutAsync(request);
+            var result = await authenticationService.SignOutAsync(request);
 
-            var context = _userContextProvider.GetUserContext();
+            var context = userContextProvider.GetUserContext();
             var output = new
             {
                 context?.User,

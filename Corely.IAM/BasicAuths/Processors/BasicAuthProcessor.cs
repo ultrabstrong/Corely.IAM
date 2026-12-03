@@ -1,4 +1,3 @@
-﻿using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.BasicAuths.Entities;
 using Corely.IAM.BasicAuths.Mappers;
@@ -21,29 +20,14 @@ internal class BasicAuthProcessor(
     ILogger<BasicAuthProcessor> logger
 ) : IBasicAuthProcessor
 {
-    private readonly IRepo<BasicAuthEntity> _basicAuthRepo = basicAuthRepo.ThrowIfNull(
-        nameof(basicAuthRepo)
-    );
-    private readonly IReadonlyRepo<FederatedIdentityEntity> _federatedIdentityRepo =
-        federatedIdentityRepo.ThrowIfNull(nameof(federatedIdentityRepo));
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly IHashProviderFactory _hashProviderFactory = hashProviderFactory.ThrowIfNull(
-        nameof(hashProviderFactory)
-    );
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly ILogger<BasicAuthProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<CreateBasicAuthResult> CreateBasicAuthAsync(CreateBasicAuthRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var existingAuth = await _basicAuthRepo.GetAsync(e => e.UserId == request.UserId);
+        var existingAuth = await basicAuthRepo.GetAsync(e => e.UserId == request.UserId);
         if (existingAuth != null)
         {
-            _logger.LogWarning("Basic auth already exists for UserId {UserId}", request.UserId);
+            logger.LogWarning("Basic auth already exists for UserId {UserId}", request.UserId);
             return new CreateBasicAuthResult(
                 CreateBasicAuthResultCode.BasicAuthExistsError,
                 $"Basic auth already exists for UserId {request.UserId}",
@@ -51,8 +35,8 @@ internal class BasicAuthProcessor(
             );
         }
 
-        var basicAuth = request.ToBasicAuth(_hashProviderFactory);
-        var validation = _validationProvider.ValidateAndLog(basicAuth);
+        var basicAuth = request.ToBasicAuth(hashProviderFactory);
+        var validation = validationProvider.ValidateAndLog(basicAuth);
         if (!validation.IsValid)
         {
             return new CreateBasicAuthResult(
@@ -63,7 +47,7 @@ internal class BasicAuthProcessor(
         }
 
         var passwordValidationResults = (
-            await _securityPolicyProvider.GetPolicyAsync()
+            await securityPolicyProvider.GetPolicyAsync()
         ).ValidatePassword(request.Password);
         if (!passwordValidationResults.IsSuccess)
         {
@@ -76,9 +60,9 @@ internal class BasicAuthProcessor(
 
         var basicAuthEntity = basicAuth.ToEntity();
 
-        _logger.LogDebug("Creating basic auth for UserId {UserId}", request.UserId);
+        logger.LogDebug("Creating basic auth for UserId {UserId}", request.UserId);
         basicAuthEntity.Id = Guid.CreateVersion7();
-        var created = await _basicAuthRepo.CreateAsync(basicAuthEntity);
+        var created = await basicAuthRepo.CreateAsync(basicAuthEntity);
         return new CreateBasicAuthResult(
             CreateBasicAuthResultCode.Success,
             string.Empty,
@@ -90,19 +74,19 @@ internal class BasicAuthProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var existingAuth = await _basicAuthRepo.GetAsync(e => e.UserId == request.UserId);
+        var existingAuth = await basicAuthRepo.GetAsync(e => e.UserId == request.UserId);
         if (existingAuth == null)
         {
-            _logger.LogWarning("No basic auth found for UserId {UserId}", request.UserId);
+            logger.LogWarning("No basic auth found for UserId {UserId}", request.UserId);
             return new UpdateBasicAuthResult(
                 UpdateBasicAuthResultCode.BasicAuthNotFoundError,
                 $"No basic auth found for UserId {request.UserId}"
             );
         }
 
-        var basicAuth = request.ToBasicAuth(_hashProviderFactory);
+        var basicAuth = request.ToBasicAuth(hashProviderFactory);
         basicAuth.Id = existingAuth.Id;
-        var validation = _validationProvider.ValidateAndLog(basicAuth);
+        var validation = validationProvider.ValidateAndLog(basicAuth);
         if (!validation.IsValid)
         {
             return new UpdateBasicAuthResult(
@@ -112,7 +96,7 @@ internal class BasicAuthProcessor(
         }
 
         var passwordValidationResults = (
-            await _securityPolicyProvider.GetPolicyAsync()
+            await securityPolicyProvider.GetPolicyAsync()
         ).ValidatePassword(request.Password);
         if (!passwordValidationResults.IsSuccess)
         {
@@ -122,9 +106,9 @@ internal class BasicAuthProcessor(
             );
         }
 
-        _logger.LogDebug("Updating basic auth for UserId {UserId}", request.UserId);
+        logger.LogDebug("Updating basic auth for UserId {UserId}", request.UserId);
         existingAuth.Password = basicAuth.Password.ToHashString()!;
-        await _basicAuthRepo.UpdateAsync(existingAuth);
+        await basicAuthRepo.UpdateAsync(existingAuth);
         return new UpdateBasicAuthResult(UpdateBasicAuthResultCode.Success, string.Empty);
     }
 
@@ -132,12 +116,12 @@ internal class BasicAuthProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var basicAuthEntity = await _basicAuthRepo.GetAsync(e => e.UserId == request.UserId);
-        var basicAuth = basicAuthEntity?.ToModel(_hashProviderFactory);
+        var basicAuthEntity = await basicAuthRepo.GetAsync(e => e.UserId == request.UserId);
+        var basicAuth = basicAuthEntity?.ToModel(hashProviderFactory);
 
         if (basicAuth == null)
         {
-            _logger.LogInformation("No basic auth found for UserId {UserId}", request.UserId);
+            logger.LogInformation("No basic auth found for UserId {UserId}", request.UserId);
             return new VerifyBasicAuthResult(
                 VerifyBasicAuthResultCode.UserNotFoundError,
                 $"No basic auth found for UserId {request.UserId}",
@@ -159,24 +143,24 @@ internal class BasicAuthProcessor(
     {
         try
         {
-            if (!_hashProviderFactory.GetDefaultProvider().NeedsRehash(entity.Password))
+            if (!hashProviderFactory.GetDefaultProvider().NeedsRehash(entity.Password))
             {
                 return;
             }
 
             entity.Password = password
-                .ToHashedValueFromPlainText(_hashProviderFactory)
+                .ToHashedValueFromPlainText(hashProviderFactory)
                 .ToHashString()!;
-            await _basicAuthRepo.UpdateAsync(entity);
+            await basicAuthRepo.UpdateAsync(entity);
 
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Upgraded stored password hash for UserId {UserId}",
                 entity.UserId
             );
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 ex,
                 "Failed to upgrade stored password hash for UserId {UserId}",
                 entity.UserId
@@ -186,7 +170,7 @@ internal class BasicAuthProcessor(
 
     public async Task<DeleteBasicAuthResult> DeleteBasicAuthAsync(Guid userId)
     {
-        var basicAuth = await _basicAuthRepo.GetAsync(e => e.UserId == userId);
+        var basicAuth = await basicAuthRepo.GetAsync(e => e.UserId == userId);
         if (basicAuth == null)
         {
             return new DeleteBasicAuthResult(
@@ -195,7 +179,7 @@ internal class BasicAuthProcessor(
             );
         }
 
-        var hasFederatedIdentity = await _federatedIdentityRepo.AnyAsync(e => e.UserId == userId);
+        var hasFederatedIdentity = await federatedIdentityRepo.AnyAsync(e => e.UserId == userId);
         if (!hasFederatedIdentity)
         {
             return new DeleteBasicAuthResult(
@@ -204,8 +188,8 @@ internal class BasicAuthProcessor(
             );
         }
 
-        await _basicAuthRepo.DeleteAsync(basicAuth);
-        _logger.LogDebug("Basic auth deleted for UserId {UserId}", userId);
+        await basicAuthRepo.DeleteAsync(basicAuth);
+        logger.LogDebug("Basic auth deleted for UserId {UserId}", userId);
         return new DeleteBasicAuthResult(DeleteBasicAuthResultCode.Success, string.Empty);
     }
 }

@@ -34,6 +34,7 @@ namespace Corely.IAM.IntegrationTests.Providers;
 
 public abstract class ProviderMatrixTestsBase(ProviderTestHost host) : IAsyncLifetime
 {
+    public const string COLLECTION = "Provider matrix";
     private const string Password = "Test1234";
 
     private Guid _ownerUserId;
@@ -334,7 +335,7 @@ public abstract class ProviderMatrixTestsBase(ProviderTestHost host) : IAsyncLif
     }
 
     [RequiresDockerFact]
-    public async Task OAuthCodeRedemption_LetsExactlyOneWin()
+    public async Task OAuthCodeRedemption_LetsExactlyOneWin_AndEndsEverySessionOfACodePresentedTwice()
     {
         const string verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
         var code = await ActAsOwnerAsync(async services =>
@@ -377,10 +378,11 @@ public abstract class ProviderMatrixTestsBase(ProviderTestHost host) : IAsyncLif
         );
 
         Assert.Single(results, r => r.ResultCode == RedeemOAuthAuthorizationCodeResultCode.Success);
-        var sessions = await Host.QueryAsync(db =>
-            db.AuthTokens.AsNoTracking().CountAsync(t => t.OAuthClientId == "app")
+        var activeSessions = await Host.QueryAsync(db =>
+            db.AuthTokens.AsNoTracking()
+                .CountAsync(t => t.OAuthClientId == "app" && t.RevokedUtc == null)
         );
-        Assert.Equal(1, sessions);
+        Assert.Equal(0, activeSessions);
     }
 
     [RequiresDockerFact]
@@ -641,8 +643,10 @@ public abstract class ProviderMatrixTestsBase(ProviderTestHost host) : IAsyncLif
         });
 }
 
-public class MsSqlProviderMatrixTests()
-    : ProviderMatrixTestsBase(new ProviderTestHost(DatabaseProvider.MsSql))
+[Collection(ProviderMatrixTestsBase.COLLECTION)]
+public class MsSqlProviderMatrixTests(MsSqlProviderContainer container)
+    : ProviderMatrixTestsBase(new ProviderTestHost(container)),
+        IClassFixture<MsSqlProviderContainer>
 {
     private const string SCRIPT_DATABASE = "corely_iam_script";
 
@@ -697,5 +701,7 @@ public class MsSqlProviderMatrixTests()
     }
 }
 
-public class MySqlProviderMatrixTests()
-    : ProviderMatrixTestsBase(new ProviderTestHost(DatabaseProvider.MySql)) { }
+[Collection(ProviderMatrixTestsBase.COLLECTION)]
+public class MySqlProviderMatrixTests(MySqlProviderContainer container)
+    : ProviderMatrixTestsBase(new ProviderTestHost(container)),
+        IClassFixture<MySqlProviderContainer>;

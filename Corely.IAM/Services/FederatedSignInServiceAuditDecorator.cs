@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
 using Corely.IAM.IdentityProviders.Models;
@@ -16,42 +15,37 @@ internal class FederatedSignInServiceAuditDecorator(
 {
     private const string SERVICE = nameof(IFederatedSignInService);
 
-    private readonly IFederatedSignInService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuditProvider _auditProvider = auditProvider.ThrowIfNull(
-        nameof(auditProvider)
-    );
-
     public Task<IReadOnlyList<IdentityProviderOption>> ListIdentityProvidersAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Read, SecurityPolicy.RESOURCE_TYPE)
             {
                 AccountId = Guid.Empty,
             },
-            _inner.ListIdentityProvidersAsync,
+            inner.ListIdentityProvidersAsync,
             _ => AuditOutcome.Of(RetrieveResultCode.Success)
         );
 
     public Task<StartFederatedSignInResult> StartFederatedSignInAsync(
         StartFederatedSignInRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Execute, User.RESOURCE_TYPE)
             {
                 AccountId = Guid.Empty,
             },
-            () => _inner.StartFederatedSignInAsync(request),
+            () => inner.StartFederatedSignInAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<CompleteFederatedSignInResult> CompleteFederatedSignInAsync(
         CompleteFederatedSignInRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Execute, User.RESOURCE_TYPE)
             {
                 AccountId = request.AccountId ?? Guid.Empty,
             },
-            () => _inner.CompleteFederatedSignInAsync(request),
+            () => inner.CompleteFederatedSignInAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 }

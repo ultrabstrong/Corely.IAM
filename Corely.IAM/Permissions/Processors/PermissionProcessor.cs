@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.Models;
@@ -23,34 +22,15 @@ internal class PermissionProcessor(
     IReadonlyRepo<AccountEntity> accountRepo,
     IResourceTypeRegistry resourceTypeRegistry,
     IValidationProvider validationProvider,
-    IUserContextProvider userContextProvider,
     ILogger<PermissionProcessor> logger
 ) : IPermissionProcessor
 {
-    private readonly IRepo<PermissionEntity> _permissionRepo = permissionRepo.ThrowIfNull(
-        nameof(permissionRepo)
-    );
-    private readonly IRepo<RoleEntity> _roleRepo = roleRepo.ThrowIfNull(nameof(roleRepo));
-    private readonly IReadonlyRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IResourceTypeRegistry _resourceTypeRegistry = resourceTypeRegistry.ThrowIfNull(
-        nameof(resourceTypeRegistry)
-    );
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly ILogger<PermissionProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<CreatePermissionResult> CreatePermissionAsync(CreatePermissionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
         var permission = request.ToPermission();
-        var validation = _validationProvider.ValidateAndLog(permission);
+        var validation = validationProvider.ValidateAndLog(permission);
         if (!validation.IsValid)
         {
             return new CreatePermissionResult(
@@ -60,7 +40,7 @@ internal class PermissionProcessor(
             );
         }
 
-        var check = await _accountRepo.EvaluateAsync(
+        var check = await accountRepo.EvaluateAsync(
             async (q, ct) =>
                 await q.Where(a => a.Id == permission.AccountId)
                     .Select(a => new
@@ -81,7 +61,7 @@ internal class PermissionProcessor(
         );
         if (check == null)
         {
-            _logger.LogWarning("Account with Id {AccountId} not found", permission.AccountId);
+            logger.LogWarning("Account with Id {AccountId} not found", permission.AccountId);
             return new CreatePermissionResult(
                 CreatePermissionResultCode.AccountNotFoundError,
                 $"Account with Id {permission.AccountId} not found",
@@ -91,7 +71,7 @@ internal class PermissionProcessor(
 
         if (check.Existing != null)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Permission {PermissionId} already grants {ResourceType} - {ResourceId}",
                 check.Existing.Id,
                 permission.ResourceType,
@@ -106,7 +86,7 @@ internal class PermissionProcessor(
 
         var permissionEntity = permission.ToEntity();
         permissionEntity.Id = Guid.CreateVersion7();
-        var created = await _permissionRepo.CreateAsync(permissionEntity);
+        var created = await permissionRepo.CreateAsync(permissionEntity);
 
         return new CreatePermissionResult(
             CreatePermissionResultCode.Success,
@@ -117,13 +97,13 @@ internal class PermissionProcessor(
 
     public async Task CreateDefaultSystemPermissionsAsync(Guid accountId)
     {
-        var ownerRole = await _roleRepo.GetAsync(r =>
+        var ownerRole = await roleRepo.GetAsync(r =>
             r.AccountId == accountId && r.Name == Role.OWNER_ROLE_NAME
         );
 
         PermissionEntity[] permissionEntities =
         [
-            .. _resourceTypeRegistry
+            .. resourceTypeRegistry
                 .GetAll()
                 .Where(t => t.OwnerActions.Count > 0)
                 .Select(t =>
@@ -134,21 +114,21 @@ internal class PermissionProcessor(
                 }),
         ];
 
-        await _permissionRepo.CreateAsync(permissionEntities);
+        await permissionRepo.CreateAsync(permissionEntities);
     }
 
     public async Task<int> CreateMissingOwnerDefaultsAsync()
     {
-        var types = _resourceTypeRegistry.GetAll().Where(t => t.OwnerActions.Count > 0).ToList();
+        var types = resourceTypeRegistry.GetAll().Where(t => t.OwnerActions.Count > 0).ToList();
         if (types.Count == 0)
             return 0;
 
-        var platformAccountId = (await _accountRepo.GetAsync(a => a.IsPlatformAccount))?.Id;
-        var ownerRoles = await _roleRepo.ListAsync(r =>
+        var platformAccountId = (await accountRepo.GetAsync(a => a.IsPlatformAccount))?.Id;
+        var ownerRoles = await roleRepo.ListAsync(r =>
             r.IsSystemDefined && r.Name == Role.OWNER_ROLE_NAME && r.AccountId != platformAccountId
         );
         var present = (
-            await _permissionRepo.QueryAsync(q =>
+            await permissionRepo.QueryAsync(q =>
                 q.Where(p => p.IsSystemDefined && p.ResourceId == Guid.Empty)
                     .Select(p => new { p.AccountId, p.ResourceType })
             )
@@ -167,7 +147,7 @@ internal class PermissionProcessor(
             )
             {
                 var owner = type.ToOwnerDefaultEntity(ownerRole.AccountId);
-                var existing = await _permissionRepo.GetAsync(
+                var existing = await permissionRepo.GetAsync(
                     p =>
                         p.AccountId == owner.AccountId
                         && p.ResourceType == owner.ResourceType
@@ -189,18 +169,18 @@ internal class PermissionProcessor(
                 existing.IsSystemDefined = true;
                 if (!existing.Roles!.Any(r => r.Id == ownerRole.Id))
                     existing.Roles!.Add(ownerRole);
-                await _permissionRepo.UpdateAsync(existing);
+                await permissionRepo.UpdateAsync(existing);
                 promoted++;
             }
         }
 
         if (created.Count > 0)
-            await _permissionRepo.CreateAsync([.. created]);
+            await permissionRepo.CreateAsync([.. created]);
 
         var added = created.Count + promoted;
         if (added > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Gave existing Owner roles {Count} missing owner default permissions",
                 added
             );
@@ -214,7 +194,7 @@ internal class PermissionProcessor(
     )
     {
         return await ListQueryHelper.ExecuteListAsync(
-            _permissionRepo,
+            permissionRepo,
             p => p.AccountId == request.AccountId,
             request.Filter,
             request.Order,
@@ -232,17 +212,17 @@ internal class PermissionProcessor(
     )
     {
         var permissionEntity = hydrate
-            ? await _permissionRepo.GetAsync(
+            ? await permissionRepo.GetAsync(
                 accountId.ByIdPredicate<PermissionEntity>(permissionId),
                 include: q => q.Include(p => p.Roles)
             )
-            : await _permissionRepo.GetAsync(
+            : await permissionRepo.GetAsync(
                 accountId.ByIdPredicate<PermissionEntity>(permissionId)
             );
 
         if (permissionEntity == null)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Permission with Id {PermissionId} not found for account {AccountId}",
                 permissionId,
                 accountId
@@ -273,7 +253,7 @@ internal class PermissionProcessor(
         Guid accountId
     )
     {
-        var effectivePermissions = await _permissionRepo.QueryAsync(q =>
+        var effectivePermissions = await permissionRepo.QueryAsync(q =>
             q.Where(p =>
                     (p.AccountId == accountId || (p.Account != null && p.Account.IsPlatformAccount))
                     && p.ResourceType == resourceType
@@ -323,12 +303,12 @@ internal class PermissionProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var entity = await _permissionRepo.GetAsync(
+        var entity = await permissionRepo.GetAsync(
             AccountScope.Of(request.AccountId).ByIdPredicate<PermissionEntity>(request.PermissionId)
         );
         if (entity == null)
         {
-            _logger.LogWarning("Permission with Id {PermissionId} not found", request.PermissionId);
+            logger.LogWarning("Permission with Id {PermissionId} not found", request.PermissionId);
             return new ModifyResult(
                 ModifyResultCode.NotFoundError,
                 $"Permission with Id {request.PermissionId} not found"
@@ -338,7 +318,7 @@ internal class PermissionProcessor(
         entity.Description = string.IsNullOrWhiteSpace(request.Description)
             ? null
             : request.Description.Trim();
-        await _permissionRepo.UpdateAsync(entity);
+        await permissionRepo.UpdateAsync(entity);
         return new ModifyResult(ModifyResultCode.Success, string.Empty);
     }
 
@@ -347,13 +327,13 @@ internal class PermissionProcessor(
         AccountScope accountId
     )
     {
-        var permissionEntity = await _permissionRepo.GetAsync(
+        var permissionEntity = await permissionRepo.GetAsync(
             accountId.ByIdPredicate<PermissionEntity>(permissionId),
             include: q => q.Include(p => p.Roles)
         );
         if (permissionEntity == null)
         {
-            _logger.LogWarning("Permission with Id {PermissionId} not found", permissionId);
+            logger.LogWarning("Permission with Id {PermissionId} not found", permissionId);
             return new DeletePermissionResult(
                 DeletePermissionResultCode.PermissionNotFoundError,
                 $"Permission with Id {permissionId} not found"
@@ -362,7 +342,7 @@ internal class PermissionProcessor(
 
         if (permissionEntity.IsSystemDefined)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Cannot delete system-defined permission with Id {PermissionId}",
                 permissionId
             );
@@ -374,9 +354,9 @@ internal class PermissionProcessor(
 
         permissionEntity.Roles?.Clear();
 
-        await _permissionRepo.DeleteAsync(permissionEntity);
+        await permissionRepo.DeleteAsync(permissionEntity);
 
-        _logger.LogInformation("Permission with Id {PermissionId} deleted", permissionId);
+        logger.LogInformation("Permission with Id {PermissionId} deleted", permissionId);
         return new DeletePermissionResult(DeletePermissionResultCode.Success, string.Empty);
     }
 }

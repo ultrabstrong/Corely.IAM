@@ -40,7 +40,6 @@ public class PermissionProcessorTests
             _serviceFactory.GetRequiredService<IReadonlyRepo<AccountEntity>>(),
             registry,
             _serviceFactory.GetRequiredService<IValidationProvider>(),
-            _serviceFactory.GetRequiredService<IUserContextProvider>(),
             _serviceFactory.GetRequiredService<ILogger<PermissionProcessor>>()
         );
     }
@@ -304,7 +303,6 @@ public class PermissionProcessorTests
             _serviceFactory.GetRequiredService<IReadonlyRepo<AccountEntity>>(),
             registry,
             _serviceFactory.GetRequiredService<IValidationProvider>(),
-            _serviceFactory.GetRequiredService<IUserContextProvider>(),
             _serviceFactory.GetRequiredService<ILogger<PermissionProcessor>>()
         );
     }

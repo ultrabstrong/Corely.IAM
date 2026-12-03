@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Security.Models;
@@ -13,60 +12,55 @@ internal class UserProcessorTelemetryDecorator(
     ILogger<UserProcessorTelemetryDecorator> logger
 ) : IUserProcessor
 {
-    private readonly IUserProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<UserProcessorTelemetryDecorator> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<CreateUserResult> CreateUserAsync(CreateUserRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             request,
-            () => _inner.CreateUserAsync(request),
+            () => inner.CreateUserAsync(request),
             logResult: true
         );
 
     public async Task<GetUserResult> GetUserAsync(Guid userId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             userId,
-            () => _inner.GetUserAsync(userId),
+            () => inner.GetUserAsync(userId),
             logResult: true
         );
 
     public async Task<ModifyResult> UpdateUserAsync(UpdateUserRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             request,
-            () => _inner.UpdateUserAsync(request),
+            () => inner.UpdateUserAsync(request),
             logResult: true
         );
 
     public async Task<GetAsymmetricKeyResult> GetAsymmetricSignatureVerificationKeyAsync(
         Guid userId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             userId,
-            () => _inner.GetAsymmetricSignatureVerificationKeyAsync(userId),
+            () => inner.GetAsymmetricSignatureVerificationKeyAsync(userId),
             logResult: true
         );
 
     public async Task<GetResult<UserEntity>> GetCurrentUserKeysAsync() =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             new { },
-            () => _inner.GetCurrentUserKeysAsync(),
+            () => inner.GetCurrentUserKeysAsync(),
             logResult: true
         );
 
     public async Task<AssignRolesToUserResult> AssignRolesToUserAsync(
         AssignRolesToUserRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             request,
-            () => _inner.AssignRolesToUserAsync(request),
+            () => inner.AssignRolesToUserAsync(request),
             logResult: true
         );
 
@@ -75,7 +69,7 @@ internal class UserProcessorTelemetryDecorator(
         Guid userId,
         Guid accountId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             new
             {
@@ -83,25 +77,25 @@ internal class UserProcessorTelemetryDecorator(
                 userId,
                 accountId,
             },
-            () => _inner.AssignOwnerRolesToUserAsync(roleId, userId, accountId),
+            () => inner.AssignOwnerRolesToUserAsync(roleId, userId, accountId),
             logResult: true
         );
 
     public async Task<RemoveRolesFromUserResult> RemoveRolesFromUserAsync(
         RemoveRolesFromUserRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             request,
-            () => _inner.RemoveRolesFromUserAsync(request),
+            () => inner.RemoveRolesFromUserAsync(request),
             logResult: true
         );
 
     public async Task<DeleteUserResult> DeleteUserAsync(Guid userId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             userId,
-            () => _inner.DeleteUserAsync(userId),
+            () => inner.DeleteUserAsync(userId),
             logResult: true
         );
 
@@ -109,10 +103,10 @@ internal class UserProcessorTelemetryDecorator(
         ListUsersRequest request,
         IReadOnlySet<Guid>? authorizedResourceIds = null
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             request,
-            () => _inner.ListUsersAsync(request, authorizedResourceIds),
+            () => inner.ListUsersAsync(request, authorizedResourceIds),
             logResult: true
         );
 
@@ -121,7 +115,7 @@ internal class UserProcessorTelemetryDecorator(
         bool hydrate,
         AccountScope accountId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(UserProcessor),
             new
             {
@@ -129,7 +123,7 @@ internal class UserProcessorTelemetryDecorator(
                 hydrate,
                 accountId,
             },
-            () => _inner.GetUserByIdAsync(userId, hydrate, accountId),
+            () => inner.GetUserByIdAsync(userId, hydrate, accountId),
             logResult: true
         );
 }

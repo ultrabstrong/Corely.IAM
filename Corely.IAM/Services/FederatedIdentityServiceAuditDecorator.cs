@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
 using Corely.IAM.FederatedIdentities.Models;
@@ -15,24 +14,19 @@ internal class FederatedIdentityServiceAuditDecorator(
 {
     private const string SERVICE = nameof(IFederatedIdentityService);
 
-    private readonly IFederatedIdentityService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuditProvider _auditProvider = auditProvider.ThrowIfNull(
-        nameof(auditProvider)
-    );
-
     public Task<AuthMethodsResult> GetAuthMethodsAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Read),
-            _inner.GetAuthMethodsAsync,
+            inner.GetAuthMethodsAsync,
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<UnlinkFederatedIdentityResult> UnlinkFederatedIdentityAsync(
         IdentityProviderType type
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Delete),
-            () => _inner.UnlinkFederatedIdentityAsync(type),
+            () => inner.UnlinkFederatedIdentityAsync(type),
             r => AuditOutcome.Of(r.ResultCode)
         );
 

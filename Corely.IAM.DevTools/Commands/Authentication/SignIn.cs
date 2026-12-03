@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
@@ -8,23 +7,14 @@ namespace Corely.IAM.DevTools.Commands.Authentication;
 
 internal partial class Authentication : CommandBase
 {
-    internal class SignIn : CommandBase
+    internal class SignIn(IAuthenticationService authenticationService)
+        : CommandBase("signin", "Sign in a user and get an auth token")
     {
         [Argument("Filepath to sign in request json", true)]
         private string RequestJsonFile { get; init; } = null!;
 
         [Option("-c", "--create", Description = "Create sample json file at path")]
         private bool Create { get; init; }
-
-        private readonly IAuthenticationService _authenticationService;
-
-        public SignIn(IAuthenticationService authenticationService)
-            : base("signin", "Sign in a user and get an auth token")
-        {
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
 
         protected override async Task ExecuteAsync()
         {
@@ -52,7 +42,7 @@ internal partial class Authentication : CommandBase
             if (request == null)
                 return;
 
-            var result = await _authenticationService.SignInAsync(request);
+            var result = await authenticationService.SignInAsync(request);
 
             if (result.ResultCode == SignInResultCode.Success)
             {

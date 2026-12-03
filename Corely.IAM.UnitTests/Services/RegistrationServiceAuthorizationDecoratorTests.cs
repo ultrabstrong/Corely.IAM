@@ -494,20 +494,4 @@ public class RegistrationServiceAuthorizationDecoratorTests
     }
 
     #endregion
-
-    #region Constructor Validation
-
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerService() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new RegistrationServiceAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new RegistrationServiceAuthorizationDecorator(_mockInnerService.Object, null!)
-        );
-
-    #endregion
 }

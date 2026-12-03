@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.ApiKeys.Entities;
@@ -34,36 +33,11 @@ internal class ApiKeyProcessor(
     ILogger<ApiKeyProcessor> logger
 ) : IApiKeyProcessor
 {
-    private readonly IRepo<ApiKeyEntity> _apiKeyRepo = apiKeyRepo.ThrowIfNull(nameof(apiKeyRepo));
-    private readonly IRepo<ApiKeySecretEntity> _secretRepo = secretRepo.ThrowIfNull(
-        nameof(secretRepo)
-    );
-    private readonly IReadonlyRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IReadonlyRepo<RoleEntity> _roleRepo = roleRepo.ThrowIfNull(nameof(roleRepo));
-    private readonly IApiKeyAuthenticationProvider _apiKeyAuthenticationProvider =
-        apiKeyAuthenticationProvider.ThrowIfNull(nameof(apiKeyAuthenticationProvider));
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly IHashProviderFactory _hashProviderFactory = hashProviderFactory.ThrowIfNull(
-        nameof(hashProviderFactory)
-    );
-    private readonly IamHashCodes _hashCodes = hashCodes.ThrowIfNull(nameof(hashCodes));
-    private readonly ISecretProvider _secretProvider = secretProvider.ThrowIfNull(
-        nameof(secretProvider)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<ApiKeyProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<CreateApiKeyResult> CreateApiKeyAsync(CreateApiKeyRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         if (!policy.ApiKeysEnabled)
         {
             return new CreateApiKeyResult(
@@ -75,7 +49,7 @@ internal class ApiKeyProcessor(
         }
 
         var apiKey = request.ToApiKey();
-        var validation = _validationProvider.ValidateAndLog(apiKey);
+        var validation = validationProvider.ValidateAndLog(apiKey);
         if (!validation.IsValid)
         {
             return new CreateApiKeyResult(
@@ -86,7 +60,7 @@ internal class ApiKeyProcessor(
             );
         }
 
-        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var expiresUtc = policy.ApiKeySecretExpiresUtc(request.ExpiresUtc, utcNow);
         if (!policy.AllowsApiKeySecretExpiry(expiresUtc, utcNow))
         {
@@ -98,10 +72,10 @@ internal class ApiKeyProcessor(
             );
         }
 
-        var account = await _accountRepo.GetAsync(a => a.Id == apiKey.AccountId);
+        var account = await accountRepo.GetAsync(a => a.Id == apiKey.AccountId);
         if (account == null)
         {
-            _logger.LogWarning("Account with Id {AccountId} not found", apiKey.AccountId);
+            logger.LogWarning("Account with Id {AccountId} not found", apiKey.AccountId);
             return new CreateApiKeyResult(
                 CreateApiKeyResultCode.AccountNotFoundError,
                 $"Account with Id {apiKey.AccountId} not found",
@@ -121,12 +95,10 @@ internal class ApiKeyProcessor(
         }
 
         if (
-            await _apiKeyRepo.AnyAsync(k =>
-                k.AccountId == apiKey.AccountId && k.Name == apiKey.Name
-            )
+            await apiKeyRepo.AnyAsync(k => k.AccountId == apiKey.AccountId && k.Name == apiKey.Name)
         )
         {
-            _logger.LogWarning("API key with name {ApiKeyName} already exists", apiKey.Name);
+            logger.LogWarning("API key with name {ApiKeyName} already exists", apiKey.Name);
             return new CreateApiKeyResult(
                 CreateApiKeyResultCode.ApiKeyExistsError,
                 $"API key with name {apiKey.Name} already exists",
@@ -136,10 +108,10 @@ internal class ApiKeyProcessor(
         }
 
         apiKey.Id = Guid.CreateVersion7();
-        await _apiKeyRepo.CreateAsync(apiKey.ToEntity());
+        await apiKeyRepo.CreateAsync(apiKey.ToEntity());
         var key = await IssueSecretAsync(apiKey.Id, ApiKeySlot.Primary, expiresUtc, null);
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Created API key {ApiKeyId} in account {AccountId}",
             apiKey.Id,
             apiKey.AccountId
@@ -153,7 +125,7 @@ internal class ApiKeyProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         if (!policy.ApiKeysEnabled)
         {
             return new RotateApiKeySecretResult(
@@ -163,7 +135,7 @@ internal class ApiKeyProcessor(
             );
         }
 
-        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var expiresUtc = policy.ApiKeySecretExpiresUtc(request.ExpiresUtc, utcNow);
         if (!policy.AllowsApiKeySecretExpiry(expiresUtc, utcNow))
         {
@@ -174,13 +146,13 @@ internal class ApiKeyProcessor(
             );
         }
 
-        var entity = await _apiKeyRepo.GetAsync(
+        var entity = await apiKeyRepo.GetAsync(
             AccountScope.Of(request.AccountId).ByIdPredicate<ApiKeyEntity>(request.ApiKeyId),
             include: q => q.Include(k => k.Secrets)
         );
         if (entity == null)
         {
-            _logger.LogWarning("API key with Id {ApiKeyId} not found", request.ApiKeyId);
+            logger.LogWarning("API key with Id {ApiKeyId} not found", request.ApiKeyId);
             return new RotateApiKeySecretResult(
                 RotateApiKeySecretResultCode.ApiKeyNotFoundError,
                 $"API key with Id {request.ApiKeyId} not found",
@@ -194,12 +166,9 @@ internal class ApiKeyProcessor(
             expiresUtc,
             entity.Secrets?.FirstOrDefault(s => s.Slot == request.Slot)
         );
-        await _apiKeyAuthenticationProvider.RevokeApiKeySlotAuthTokensAsync(
-            entity.Id,
-            request.Slot
-        );
+        await apiKeyAuthenticationProvider.RevokeApiKeySlotAuthTokensAsync(entity.Id, request.Slot);
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Rotated the {Slot} secret of API key {ApiKeyId}",
             request.Slot,
             entity.Id
@@ -214,18 +183,18 @@ internal class ApiKeyProcessor(
     public async Task<ModifyResult> UpdateApiKeyAsync(UpdateApiKeyRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
         {
             return new ModifyResult(ModifyResultCode.ValidationError, validation.Message);
         }
 
-        var entity = await _apiKeyRepo.GetAsync(
+        var entity = await apiKeyRepo.GetAsync(
             AccountScope.Of(request.AccountId).ByIdPredicate<ApiKeyEntity>(request.ApiKeyId)
         );
         if (entity == null)
         {
-            _logger.LogWarning("API key with Id {ApiKeyId} not found", request.ApiKeyId);
+            logger.LogWarning("API key with Id {ApiKeyId} not found", request.ApiKeyId);
             return new ModifyResult(
                 ModifyResultCode.NotFoundError,
                 $"API key with Id {request.ApiKeyId} not found"
@@ -234,7 +203,7 @@ internal class ApiKeyProcessor(
 
         var name = request.Name.Trim();
         if (
-            await _apiKeyRepo.AnyAsync(k =>
+            await apiKeyRepo.AnyAsync(k =>
                 k.AccountId == request.AccountId && k.Name == name && k.Id != request.ApiKeyId
             )
         )
@@ -249,19 +218,19 @@ internal class ApiKeyProcessor(
         entity.Description = string.IsNullOrWhiteSpace(request.Description)
             ? null
             : request.Description.Trim();
-        await _apiKeyRepo.UpdateAsync(entity);
+        await apiKeyRepo.UpdateAsync(entity);
         return new ModifyResult(ModifyResultCode.Success, string.Empty);
     }
 
     public async Task<DeleteApiKeyResult> DeleteApiKeyAsync(Guid apiKeyId, AccountScope accountId)
     {
-        var entity = await _apiKeyRepo.GetAsync(
+        var entity = await apiKeyRepo.GetAsync(
             accountId.ByIdPredicate<ApiKeyEntity>(apiKeyId),
             include: q => q.Include(k => k.Roles).Include(k => k.Groups)
         );
         if (entity == null)
         {
-            _logger.LogWarning("API key with Id {ApiKeyId} not found", apiKeyId);
+            logger.LogWarning("API key with Id {ApiKeyId} not found", apiKeyId);
             return new DeleteApiKeyResult(
                 DeleteApiKeyResultCode.ApiKeyNotFoundError,
                 $"API key with Id {apiKeyId} not found"
@@ -270,10 +239,10 @@ internal class ApiKeyProcessor(
 
         entity.Roles?.Clear();
         entity.Groups?.Clear();
-        await _apiKeyRepo.UpdateAsync(entity);
-        await _apiKeyRepo.DeleteAsync(entity);
+        await apiKeyRepo.UpdateAsync(entity);
+        await apiKeyRepo.DeleteAsync(entity);
 
-        _logger.LogInformation("Deleted API key {ApiKeyId}", apiKeyId);
+        logger.LogInformation("Deleted API key {ApiKeyId}", apiKeyId);
         return new DeleteApiKeyResult(DeleteApiKeyResultCode.Success, string.Empty);
     }
 
@@ -283,13 +252,13 @@ internal class ApiKeyProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var entity = await _apiKeyRepo.GetAsync(
+        var entity = await apiKeyRepo.GetAsync(
             request.AccountId.ByIdPredicate<ApiKeyEntity>(request.ApiKeyId),
             include: q => q.Include(k => k.Roles)
         );
         if (entity == null)
         {
-            _logger.LogWarning("API key with Id {ApiKeyId} not found", request.ApiKeyId);
+            logger.LogWarning("API key with Id {ApiKeyId} not found", request.ApiKeyId);
             return new AssignRolesToApiKeyResult(
                 AssignRolesToApiKeyResultCode.ApiKeyNotFoundError,
                 $"API key with Id {request.ApiKeyId} not found",
@@ -299,14 +268,14 @@ internal class ApiKeyProcessor(
         }
 
         var heldRoleIds = entity.Roles?.Select(r => r.Id).ToList() ?? [];
-        var roleEntities = await _roleRepo.ListAsync(r =>
+        var roleEntities = await roleRepo.ListAsync(r =>
             request.RoleIds.Contains(r.Id)
             && r.AccountId == entity.AccountId
             && !heldRoleIds.Contains(r.Id)
         );
         if (roleEntities.Count == 0)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "All role ids are invalid (not found, already assigned to API key, or from different account) : {@InvalidRoleIds}",
                 request.RoleIds
             );
@@ -323,7 +292,7 @@ internal class ApiKeyProcessor(
         {
             entity.Roles.Add(role);
         }
-        await _apiKeyRepo.UpdateAsync(entity);
+        await apiKeyRepo.UpdateAsync(entity);
 
         var invalidRoleIds = request.RoleIds.Except(roleEntities.Select(r => r.Id)).ToList();
         return new AssignRolesToApiKeyResult(
@@ -344,13 +313,13 @@ internal class ApiKeyProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var entity = await _apiKeyRepo.GetAsync(
+        var entity = await apiKeyRepo.GetAsync(
             request.AccountId.ByIdPredicate<ApiKeyEntity>(request.ApiKeyId),
             include: q => q.Include(k => k.Roles)
         );
         if (entity == null)
         {
-            _logger.LogWarning("API key with Id {ApiKeyId} not found", request.ApiKeyId);
+            logger.LogWarning("API key with Id {ApiKeyId} not found", request.ApiKeyId);
             return new RemoveRolesFromApiKeyResult(
                 RemoveRolesFromApiKeyResultCode.ApiKeyNotFoundError,
                 $"API key with Id {request.ApiKeyId} not found",
@@ -374,7 +343,7 @@ internal class ApiKeyProcessor(
         {
             entity.Roles!.Remove(role);
         }
-        await _apiKeyRepo.UpdateAsync(entity);
+        await apiKeyRepo.UpdateAsync(entity);
 
         var invalidRoleIds = request.RoleIds.Except(rolesToRemove.Select(r => r.Id)).ToList();
         return new RemoveRolesFromApiKeyResult(
@@ -394,7 +363,7 @@ internal class ApiKeyProcessor(
         IReadOnlySet<Guid>? authorizedResourceIds = null
     ) =>
         await ListQueryHelper.ExecuteListAsync(
-            _apiKeyRepo,
+            apiKeyRepo,
             k => k.AccountId == request.AccountId,
             request.Filter,
             request.Order,
@@ -411,7 +380,7 @@ internal class ApiKeyProcessor(
     )
     {
         var entity = hydrate
-            ? await _apiKeyRepo.GetAsync(
+            ? await apiKeyRepo.GetAsync(
                 accountId.ByIdPredicate<ApiKeyEntity>(apiKeyId),
                 include: q =>
                     q.Include(k => k.Secrets)
@@ -421,14 +390,14 @@ internal class ApiKeyProcessor(
                             .ThenInclude(g => g.Roles!)
                                 .ThenInclude(r => r.Permissions)
             )
-            : await _apiKeyRepo.GetAsync(
+            : await apiKeyRepo.GetAsync(
                 accountId.ByIdPredicate<ApiKeyEntity>(apiKeyId),
                 include: q => q.Include(k => k.Secrets)
             );
 
         if (entity == null)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "API key with Id {ApiKeyId} not found for account {AccountId}",
                 apiKeyId,
                 accountId
@@ -451,17 +420,17 @@ internal class ApiKeyProcessor(
     )
     {
         var prefix = ApiKeyCredential.NewPrefix();
-        while (await _secretRepo.AnyAsync(s => s.Prefix == prefix))
+        while (await secretRepo.AnyAsync(s => s.Prefix == prefix))
             prefix = ApiKeyCredential.NewPrefix();
 
-        var secret = _secretProvider.CreateSecret();
+        var secret = secretProvider.CreateSecret();
         var hash = secret
-            .ToHashedValueFromPlainText(_hashProviderFactory, _hashCodes.TokenHashCode)
+            .ToHashedValueFromPlainText(hashProviderFactory, hashCodes.TokenHashCode)
             .ToHashString()!;
 
         if (existing == null)
         {
-            await _secretRepo.CreateAsync(
+            await secretRepo.CreateAsync(
                 new ApiKeySecretEntity
                 {
                     Id = Guid.CreateVersion7(),
@@ -479,8 +448,8 @@ internal class ApiKeyProcessor(
             existing.SecretHash = hash;
             existing.ExpiresUtc = expiresUtc;
             existing.LastUsedUtc = null;
-            existing.CreatedUtc = _timeProvider.GetUtcNow().UtcDateTime;
-            await _secretRepo.UpdateAsync(existing);
+            existing.CreatedUtc = timeProvider.GetUtcNow().UtcDateTime;
+            await secretRepo.UpdateAsync(existing);
         }
 
         return new ApiKeyCredential(prefix, secret).ToString();

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
 
@@ -7,18 +6,9 @@ namespace Corely.IAM.DevTools.Commands.Authentication;
 
 internal partial class Authentication : CommandBase
 {
-    internal class Renew : CommandBase
+    internal class Renew(IAuthenticationService authenticationService)
+        : CommandBase("renew", "Renew the saved auth token with its refresh token")
     {
-        private readonly IAuthenticationService _authenticationService;
-
-        public Renew(IAuthenticationService authenticationService)
-            : base("renew", "Renew the saved auth token with its refresh token")
-        {
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
-
         protected override async Task ExecuteAsync()
         {
             if (!ConfigurationProvider.HasAuthToken)
@@ -31,7 +21,7 @@ internal partial class Authentication : CommandBase
             if (string.IsNullOrWhiteSpace(refreshToken))
                 return;
 
-            var result = await _authenticationService.RenewAuthTokenAsync(new(refreshToken));
+            var result = await authenticationService.RenewAuthTokenAsync(new(refreshToken));
             if (result.ResultCode != RenewAuthTokenResultCode.Success)
             {
                 Error($"Auth token renewal failed: {result.ResultCode}");

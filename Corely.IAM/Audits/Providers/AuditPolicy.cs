@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.Audits.Entities;
@@ -33,42 +32,33 @@ internal class AuditPolicy(
         (nameof(IModificationService), nameof(IModificationService.MarkAccountKeyCompromisedAsync)),
     ];
 
-    private readonly IReadonlyRepo<PlatformSettingsEntity> _platformSettingsRepo =
-        platformSettingsRepo.ThrowIfNull(nameof(platformSettingsRepo));
-    private readonly IReadonlyRepo<AccountAuditSettingsEntity> _accountSettingsRepo =
-        accountSettingsRepo.ThrowIfNull(nameof(accountSettingsRepo));
-    private readonly IReadonlyRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly AuditSettingsCache _cache = cache.ThrowIfNull(nameof(cache));
-
     public async Task<PlatformSettings> GetPlatformSettingsAsync()
     {
-        if (_cache.TryGetPlatform(out var cached))
+        if (cache.TryGetPlatform(out var cached))
             return cached;
 
-        var entity = await _platformSettingsRepo.GetAsync(p =>
+        var entity = await platformSettingsRepo.GetAsync(p =>
             p.Id == PlatformSettingsEntity.SINGLE_ROW_ID
         );
         var settings = entity?.ToModel() ?? PlatformSettings.Default;
-        _cache.SetPlatform(settings);
+        cache.SetPlatform(settings);
         return settings;
     }
 
     public async Task<AccountAuditSettings?> GetAccountSettingsAsync(Guid accountId)
     {
-        if (_cache.TryGetAccount(accountId, out var cached))
+        if (cache.TryGetAccount(accountId, out var cached))
             return cached;
 
-        var entity = await _accountSettingsRepo.GetAsync(s => s.AccountId == accountId);
+        var entity = await accountSettingsRepo.GetAsync(s => s.AccountId == accountId);
         var settings =
             entity?.ToModel()
             ?? (
-                await _accountRepo.AnyAsync(a => a.Id == accountId)
+                await accountRepo.AnyAsync(a => a.Id == accountId)
                     ? AccountAuditSettings.Default(accountId)
                     : null
             );
-        _cache.SetAccount(accountId, settings);
+        cache.SetAccount(accountId, settings);
         return settings;
     }
 

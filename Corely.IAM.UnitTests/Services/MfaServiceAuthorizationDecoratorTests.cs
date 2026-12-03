@@ -269,20 +269,4 @@ public class MfaServiceAuthorizationDecoratorTests
     }
 
     #endregion
-
-    #region Constructor Validation
-
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerService() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new MfaServiceAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new MfaServiceAuthorizationDecorator(_mockInnerService.Object, null!)
-        );
-
-    #endregion
 }

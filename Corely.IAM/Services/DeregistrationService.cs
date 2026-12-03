@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.Accounts.Models.Extensions;
 using Corely.IAM.Accounts.Processors;
@@ -51,73 +50,27 @@ internal class DeregistrationService(
     ISecondFactorProvider secondFactorProvider
 ) : IDeregistrationService
 {
-    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
-        nameof(passkeyProcessor)
-    );
-    private readonly ISecondFactorProvider _secondFactorProvider = secondFactorProvider.ThrowIfNull(
-        nameof(secondFactorProvider)
-    );
-    private readonly IAccountClosureProcessor _accountClosureProcessor =
-        accountClosureProcessor.ThrowIfNull(nameof(accountClosureProcessor));
-    private readonly IAuthenticationProvider _authenticationProvider =
-        authenticationProvider.ThrowIfNull(nameof(authenticationProvider));
-    private readonly ILogger<DeregistrationService> _logger = logger.ThrowIfNull(nameof(logger));
-    private readonly IPermissionProcessor _permissionProcessor = permissionProcessor.ThrowIfNull(
-        nameof(permissionProcessor)
-    );
-    private readonly IRoleProcessor _roleProcessor = roleProcessor.ThrowIfNull(
-        nameof(roleProcessor)
-    );
-    private readonly IGroupProcessor _groupProcessor = groupProcessor.ThrowIfNull(
-        nameof(groupProcessor)
-    );
-    private readonly IAccountProcessor _accountProcessor = accountProcessor.ThrowIfNull(
-        nameof(accountProcessor)
-    );
-    private readonly IUserProcessor _userProcessor = userProcessor.ThrowIfNull(
-        nameof(userProcessor)
-    );
-    private readonly IBasicAuthProcessor _basicAuthProcessor = basicAuthProcessor.ThrowIfNull(
-        nameof(basicAuthProcessor)
-    );
-    private readonly IApiKeyProcessor _apiKeyProcessor = apiKeyProcessor.ThrowIfNull(
-        nameof(apiKeyProcessor)
-    );
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IUserContextSetter _userContextSetter = userContextSetter.ThrowIfNull(
-        nameof(userContextSetter)
-    );
-    private readonly IAuthorizationCacheClearer _authorizationCacheClearer =
-        authorizationCacheClearer.ThrowIfNull(nameof(authorizationCacheClearer));
-    private readonly IReauthenticationProvider _reauthenticationProvider =
-        reauthenticationProvider.ThrowIfNull(nameof(reauthenticationProvider));
-    private readonly AuditSettingsCache _auditSettingsCache = auditSettingsCache.ThrowIfNull(
-        nameof(auditSettingsCache)
-    );
-
     public async Task<DeregisterUserResult> DeregisterUserAsync()
     {
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
         var userId = context.User!.Id;
-        _logger.LogInformation("Deregistering user {UserId}", userId);
+        logger.LogInformation("Deregistering user {UserId}", userId);
 
-        var result = await _userProcessor.DeleteUserAsync(userId);
+        var result = await userProcessor.DeleteUserAsync(userId);
 
         if (result.ResultCode != DeleteUserResultCode.Success)
         {
-            _logger.LogInformation("Deregistering user failed for user id {UserId}", userId);
+            logger.LogInformation("Deregistering user failed for user id {UserId}", userId);
             return new DeregisterUserResult(
                 result.ResultCode.ToDeregisterUserResultCode(),
                 result.Message
             );
         }
 
-        _userContextSetter.ClearUserContext(userId);
-        _authorizationCacheClearer.ClearCache();
+        userContextSetter.ClearUserContext(userId);
+        authorizationCacheClearer.ClearCache();
 
-        _logger.LogInformation("User {UserId} deregistered", userId);
+        logger.LogInformation("User {UserId} deregistered", userId);
         return new DeregisterUserResult(DeregisterUserResultCode.Success, string.Empty);
     }
 
@@ -126,15 +79,15 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var context = _userContextProvider.GetUserContext();
+        var context = userContextProvider.GetUserContext();
         var accountId = request.AccountId;
 
-        _logger.LogInformation("Deregistering account {AccountId}", accountId);
+        logger.LogInformation("Deregistering account {AccountId}", accountId);
 
-        var purged = await _accountClosureProcessor.PurgeAccountDataAsync(accountId);
+        var purged = await accountClosureProcessor.PurgeAccountDataAsync(accountId);
         if (purged.ResultCode != CloseAccountResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering account failed for account id {AccountId}",
                 accountId
             );
@@ -144,11 +97,11 @@ internal class DeregistrationService(
             );
         }
 
-        var result = await _accountProcessor.DeleteAccountAsync(accountId);
+        var result = await accountProcessor.DeleteAccountAsync(accountId);
 
         if (result.ResultCode != DeleteAccountResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering account failed for account id {AccountId}",
                 accountId
             );
@@ -158,15 +111,15 @@ internal class DeregistrationService(
             );
         }
 
-        _auditSettingsCache.InvalidateAccount(accountId);
+        auditSettingsCache.InvalidateAccount(accountId);
 
         if (!context!.IsSystemContext)
         {
             context.AvailableAccounts.RemoveAll(a => a.Id == accountId);
-            _userContextSetter.SetUserContext(context with { CurrentAccount = null });
+            userContextSetter.SetUserContext(context with { CurrentAccount = null });
         }
 
-        _logger.LogInformation("Account {AccountId} deregistered", accountId);
+        logger.LogInformation("Account {AccountId} deregistered", accountId);
         return new DeregisterAccountResult(DeregisterAccountResultCode.Success, string.Empty);
     }
 
@@ -175,12 +128,12 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var context = _userContextProvider.GetUserContext();
+        var context = userContextProvider.GetUserContext();
         var accountId = request.AccountId;
 
-        _logger.LogInformation("Removing every way into account {AccountId}", accountId);
+        logger.LogInformation("Removing every way into account {AccountId}", accountId);
 
-        var result = await _accountClosureProcessor.RemoveAccountAccessAsync(accountId);
+        var result = await accountClosureProcessor.RemoveAccountAccessAsync(accountId);
         if (result.ResultCode != CloseAccountResultCode.Success)
         {
             return new DeregisterAccountAccessResult(
@@ -189,11 +142,11 @@ internal class DeregistrationService(
             );
         }
 
-        _authorizationCacheClearer.ClearCache();
+        authorizationCacheClearer.ClearCache();
         if (context is { IsSystemContext: false })
         {
             context.AvailableAccounts.RemoveAll(a => a.Id == accountId);
-            _userContextSetter.SetUserContext(context with { CurrentAccount = null });
+            userContextSetter.SetUserContext(context with { CurrentAccount = null });
         }
 
         return new DeregisterAccountAccessResult(
@@ -205,13 +158,13 @@ internal class DeregistrationService(
     public async Task<DeregisterGroupResult> DeregisterGroupAsync(DeregisterGroupRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Deregistering group {GroupId}", request.GroupId);
+        logger.LogInformation("Deregistering group {GroupId}", request.GroupId);
 
-        var result = await _groupProcessor.DeleteGroupAsync(request.GroupId, request.AccountId);
+        var result = await groupProcessor.DeleteGroupAsync(request.GroupId, request.AccountId);
 
         if (result.ResultCode != DeleteGroupResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering group failed for group id {GroupId}",
                 request.GroupId
             );
@@ -221,42 +174,39 @@ internal class DeregistrationService(
             );
         }
 
-        _logger.LogInformation("Group {GroupId} deregistered", request.GroupId);
+        logger.LogInformation("Group {GroupId} deregistered", request.GroupId);
         return new DeregisterGroupResult(DeregisterGroupResultCode.Success, string.Empty);
     }
 
     public async Task<DeregisterRoleResult> DeregisterRoleAsync(DeregisterRoleRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Deregistering role {RoleId}", request.RoleId);
+        logger.LogInformation("Deregistering role {RoleId}", request.RoleId);
 
-        var result = await _roleProcessor.DeleteRoleAsync(request.RoleId, request.AccountId);
+        var result = await roleProcessor.DeleteRoleAsync(request.RoleId, request.AccountId);
 
         if (result.ResultCode != DeleteRoleResultCode.Success)
         {
-            _logger.LogInformation(
-                "Deregistering role failed for role id {RoleId}",
-                request.RoleId
-            );
+            logger.LogInformation("Deregistering role failed for role id {RoleId}", request.RoleId);
             return new DeregisterRoleResult(
                 result.ResultCode.ToDeregisterRoleResultCode(),
                 result.Message
             );
         }
 
-        _logger.LogInformation("Role {RoleId} deregistered", request.RoleId);
+        logger.LogInformation("Role {RoleId} deregistered", request.RoleId);
         return new DeregisterRoleResult(DeregisterRoleResultCode.Success, string.Empty);
     }
 
     public async Task<DeregisterApiKeyResult> DeregisterApiKeyAsync(DeregisterApiKeyRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Deregistering API key {ApiKeyId}", request.ApiKeyId);
+        logger.LogInformation("Deregistering API key {ApiKeyId}", request.ApiKeyId);
 
-        var result = await _apiKeyProcessor.DeleteApiKeyAsync(request.ApiKeyId, request.AccountId);
+        var result = await apiKeyProcessor.DeleteApiKeyAsync(request.ApiKeyId, request.AccountId);
         if (result.ResultCode != DeleteApiKeyResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering API key failed for API key id {ApiKeyId}",
                 request.ApiKeyId
             );
@@ -266,7 +216,7 @@ internal class DeregistrationService(
             );
         }
 
-        _logger.LogInformation("API key {ApiKeyId} deregistered", request.ApiKeyId);
+        logger.LogInformation("API key {ApiKeyId} deregistered", request.ApiKeyId);
         return new DeregisterApiKeyResult(DeregisterApiKeyResultCode.Success, string.Empty);
     }
 
@@ -275,17 +225,17 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Deregistering role ids {@RoleIds} from API key id {ApiKeyId}",
             request.RoleIds,
             request.ApiKeyId
         );
 
-        var result = await _apiKeyProcessor.RemoveRolesFromApiKeyAsync(
+        var result = await apiKeyProcessor.RemoveRolesFromApiKeyAsync(
             new(request.RoleIds, request.ApiKeyId, request.AccountId)
         );
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Deregistered {RemovedRoleCount} roles from API key id {ApiKeyId}",
             result.RemovedRoleCount,
             request.ApiKeyId
@@ -303,17 +253,17 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Deregistering API key ids {@ApiKeyIds} from group id {GroupId}",
             request.ApiKeyIds,
             request.GroupId
         );
 
-        var result = await _groupProcessor.RemoveApiKeysFromGroupAsync(
+        var result = await groupProcessor.RemoveApiKeysFromGroupAsync(
             new(request.ApiKeyIds, request.GroupId, request.AccountId)
         );
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Deregistered {RemovedApiKeyCount} API keys from group id {GroupId}",
             result.RemovedApiKeyCount,
             request.GroupId
@@ -331,16 +281,16 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Deregistering permission {PermissionId}", request.PermissionId);
+        logger.LogInformation("Deregistering permission {PermissionId}", request.PermissionId);
 
-        var result = await _permissionProcessor.DeletePermissionAsync(
+        var result = await permissionProcessor.DeletePermissionAsync(
             request.PermissionId,
             request.AccountId
         );
 
         if (result.ResultCode != DeletePermissionResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering permission failed for permission id {PermissionId}",
                 request.PermissionId
             );
@@ -350,7 +300,7 @@ internal class DeregistrationService(
             );
         }
 
-        _logger.LogInformation("Permission {PermissionId} deregistered", request.PermissionId);
+        logger.LogInformation("Permission {PermissionId} deregistered", request.PermissionId);
         return new DeregisterPermissionResult(DeregisterPermissionResultCode.Success, string.Empty);
     }
 
@@ -359,21 +309,21 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
         var accountId = request.AccountId;
-        _logger.LogInformation(
+        logger.LogInformation(
             "Deregistering user {UserId} from account {AccountId}",
             request.UserId,
             accountId
         );
 
-        var result = await _accountProcessor.RemoveUserFromAccountAsync(
+        var result = await accountProcessor.RemoveUserFromAccountAsync(
             new(request.UserId, accountId)
         );
 
         if (result.ResultCode != RemoveUserFromAccountResultCode.Success)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering user {UserId} from account {AccountId} failed",
                 request.UserId,
                 accountId
@@ -387,11 +337,11 @@ internal class DeregistrationService(
         if (!context.IsSystemContext && request.UserId == context.User?.Id)
         {
             context.AvailableAccounts.RemoveAll(a => a.Id == accountId);
-            _userContextSetter.SetUserContext(context with { CurrentAccount = null });
-            _authorizationCacheClearer.ClearCache();
+            userContextSetter.SetUserContext(context with { CurrentAccount = null });
+            authorizationCacheClearer.ClearCache();
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "User {UserId} deregistered from account {AccountId}",
             request.UserId,
             accountId
@@ -407,19 +357,19 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Deregistering user ids {@UserIds} from group id {GroupId}",
             request.UserIds,
             request.GroupId
         );
 
-        var result = await _groupProcessor.RemoveUsersFromGroupAsync(
+        var result = await groupProcessor.RemoveUsersFromGroupAsync(
             new(request.UserIds, request.GroupId, request.AccountId)
         );
 
         if (result.ResultCode == RemoveUsersFromGroupResultCode.GroupNotFoundError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering users from group failed for group id {GroupId}",
                 request.GroupId
             );
@@ -433,7 +383,7 @@ internal class DeregistrationService(
 
         if (result.ResultCode == RemoveUsersFromGroupResultCode.UserIsSoleOwnerError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering users from group failed - users are sole owners: {@SoleOwnerUserIds}",
                 result.SoleOwnerUserIds
             );
@@ -447,12 +397,12 @@ internal class DeregistrationService(
         }
 
         using (
-            _logger.BeginScope(
+            logger.BeginScope(
                 new Dictionary<string, object> { ["@InvalidUserIds"] = result.InvalidUserIds }
             )
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistered {RemovedUserCount} users from group id {GroupId}",
                 result.RemovedUserCount,
                 request.GroupId
@@ -473,19 +423,19 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Deregistering role ids {@RoleIds} from group id {GroupId}",
             request.RoleIds,
             request.GroupId
         );
 
-        var result = await _groupProcessor.RemoveRolesFromGroupAsync(
+        var result = await groupProcessor.RemoveRolesFromGroupAsync(
             new(request.RoleIds, request.GroupId, request.AccountId)
         );
 
         if (result.ResultCode == RemoveRolesFromGroupResultCode.GroupNotFoundError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering roles from group failed for group id {GroupId}",
                 request.GroupId
             );
@@ -499,7 +449,7 @@ internal class DeregistrationService(
 
         if (result.ResultCode == RemoveRolesFromGroupResultCode.InvalidRoleIdsError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering roles from group failed - all role ids invalid: {@InvalidRoleIds}",
                 result.InvalidRoleIds
             );
@@ -513,7 +463,7 @@ internal class DeregistrationService(
 
         if (result.ResultCode == RemoveRolesFromGroupResultCode.OwnerRoleRemovalBlockedError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering roles from group failed - owner role removal blocked: {@BlockedOwnerRoleIds}",
                 result.BlockedOwnerRoleIds
             );
@@ -527,7 +477,7 @@ internal class DeregistrationService(
         }
 
         using (
-            _logger.BeginScope(
+            logger.BeginScope(
                 new Dictionary<string, object>
                 {
                     ["@InvalidRoleIds"] = result.InvalidRoleIds,
@@ -536,7 +486,7 @@ internal class DeregistrationService(
             )
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistered {RemovedRoleCount} roles from group id {GroupId}",
                 result.RemovedRoleCount,
                 request.GroupId
@@ -557,19 +507,19 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Deregistering role ids {@RoleIds} from user id {UserId}",
             request.RoleIds,
             request.UserId
         );
 
-        var result = await _userProcessor.RemoveRolesFromUserAsync(
+        var result = await userProcessor.RemoveRolesFromUserAsync(
             new(request.RoleIds, request.UserId, request.AccountId)
         );
 
         if (result.ResultCode == RemoveRolesFromUserResultCode.UserNotFoundError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering roles from user failed for user id {UserId}",
                 request.UserId
             );
@@ -583,7 +533,7 @@ internal class DeregistrationService(
 
         if (result.ResultCode == RemoveRolesFromUserResultCode.InvalidRoleIdsError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering roles from user failed - all role ids invalid: {@InvalidRoleIds}",
                 result.InvalidRoleIds
             );
@@ -597,7 +547,7 @@ internal class DeregistrationService(
 
         if (result.ResultCode == RemoveRolesFromUserResultCode.UserIsSoleOwnerError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering roles from user failed - user is sole owner: {@BlockedOwnerRoleIds}",
                 result.BlockedOwnerRoleIds
             );
@@ -611,7 +561,7 @@ internal class DeregistrationService(
         }
 
         using (
-            _logger.BeginScope(
+            logger.BeginScope(
                 new Dictionary<string, object>
                 {
                     ["@InvalidRoleIds"] = result.InvalidRoleIds,
@@ -620,7 +570,7 @@ internal class DeregistrationService(
             )
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistered {RemovedRoleCount} roles from user id {UserId}",
                 result.RemovedRoleCount,
                 request.UserId
@@ -641,19 +591,19 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Deregistering permission ids {@PermissionIds} from role id {RoleId}",
             request.PermissionIds,
             request.RoleId
         );
 
-        var result = await _roleProcessor.RemovePermissionsFromRoleAsync(
+        var result = await roleProcessor.RemovePermissionsFromRoleAsync(
             new(request.PermissionIds, request.RoleId, request.AccountId)
         );
 
         if (result.ResultCode == RemovePermissionsFromRoleResultCode.RoleNotFoundError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering permissions from role failed for role id {RoleId}",
                 request.RoleId
             );
@@ -667,7 +617,7 @@ internal class DeregistrationService(
 
         if (result.ResultCode == RemovePermissionsFromRoleResultCode.InvalidPermissionIdsError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering permissions from role failed - all permission ids invalid: {@InvalidPermissionIds}",
                 result.InvalidPermissionIds
             );
@@ -681,7 +631,7 @@ internal class DeregistrationService(
 
         if (result.ResultCode == RemovePermissionsFromRoleResultCode.SystemPermissionRemovalError)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistering permissions from role failed - cannot remove system permissions from system role: {@SystemPermissionIds}",
                 result.SystemPermissionIds
             );
@@ -695,7 +645,7 @@ internal class DeregistrationService(
         }
 
         using (
-            _logger.BeginScope(
+            logger.BeginScope(
                 new Dictionary<string, object>
                 {
                     ["@InvalidPermissionIds"] = result.InvalidPermissionIds,
@@ -704,7 +654,7 @@ internal class DeregistrationService(
             )
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Deregistered {RemovedPermissionCount} permissions from role id {RoleId}",
                 result.RemovedPermissionCount,
                 request.RoleId
@@ -725,11 +675,11 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
         var userId = context.User!.Id;
-        _logger.LogInformation("Deregistering password for user {UserId}", userId);
+        logger.LogInformation("Deregistering password for user {UserId}", userId);
 
-        var passwordResult = await _reauthenticationProvider.VerifyCurrentPasswordAsync(
+        var passwordResult = await reauthenticationProvider.VerifyCurrentPasswordAsync(
             userId,
             request.CurrentPassword
         );
@@ -741,7 +691,7 @@ internal class DeregistrationService(
             );
         }
 
-        var secondFactorResult = await _reauthenticationProvider.VerifySecondFactorAsync(
+        var secondFactorResult = await reauthenticationProvider.VerifySecondFactorAsync(
             userId,
             request.SecondFactor
         );
@@ -753,9 +703,9 @@ internal class DeregistrationService(
             );
         }
 
-        var result = await _basicAuthProcessor.DeleteBasicAuthAsync(userId);
+        var result = await basicAuthProcessor.DeleteBasicAuthAsync(userId);
         if (result.ResultCode == DeleteBasicAuthResultCode.Success)
-            await _authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
+            await authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
         return new DeregisterBasicAuthResult(
             result.ResultCode.ToDeregisterBasicAuthResultCode(),
             result.Message
@@ -767,15 +717,15 @@ internal class DeregistrationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
         var userId = context.User!.Id;
-        _logger.LogInformation(
+        logger.LogInformation(
             "Deregistering passkey {PasskeyId} for user {UserId}",
             request.PasskeyId,
             userId
         );
 
-        var secondFactorResult = await _reauthenticationProvider.VerifySecondFactorAsync(
+        var secondFactorResult = await reauthenticationProvider.VerifySecondFactorAsync(
             userId,
             request.SecondFactor
         );
@@ -787,11 +737,11 @@ internal class DeregistrationService(
             );
         }
 
-        var result = await _passkeyProcessor.DeregisterPasskeyAsync(userId, request.PasskeyId);
+        var result = await passkeyProcessor.DeregisterPasskeyAsync(userId, request.PasskeyId);
         if (result.ResultCode == DeregisterPasskeyResultCode.Success)
         {
-            await _secondFactorProvider.SettleAfterRemovalAsync(userId);
-            await _authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
+            await secondFactorProvider.SettleAfterRemovalAsync(userId);
+            await authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
         }
         return result;
     }

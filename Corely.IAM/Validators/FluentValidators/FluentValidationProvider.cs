@@ -1,4 +1,4 @@
-﻿using Corely.IAM.Validators.Mappers;
+using Corely.IAM.Validators.Mappers;
 using Microsoft.Extensions.Logging;
 
 namespace Corely.IAM.Validators.FluentValidators;
@@ -8,9 +8,6 @@ internal sealed class FluentValidationProvider(
     ILogger<FluentValidationProvider> logger
 ) : IValidationProvider
 {
-    private readonly IFluentValidatorFactory _fluentValidatorFactory = fluentValidatorFactory;
-    private readonly ILogger<FluentValidationProvider> _logger = logger;
-
     public ValidationResult Validate<T>(T model)
     {
         ValidationResult corelyResult;
@@ -23,7 +20,7 @@ internal sealed class FluentValidationProvider(
         }
         else
         {
-            var validator = _fluentValidatorFactory.GetValidator<T>();
+            var validator = fluentValidatorFactory.GetValidator<T>();
             var fluentResult = validator.Validate(model);
             corelyResult = fluentResult.ToValidationResult();
         }
@@ -41,8 +38,8 @@ internal sealed class FluentValidationProvider(
         if (!result.IsValid)
         {
             var state = new Dictionary<string, object?> { { "@ValidationResult", result } };
-            using var scope = _logger.BeginScope(state);
-            _logger.LogWarning(
+            using var scope = logger.BeginScope(state);
+            logger.LogWarning(
                 "Validation failed for {ModelType}: {Message}",
                 typeof(T).Name,
                 result.Message

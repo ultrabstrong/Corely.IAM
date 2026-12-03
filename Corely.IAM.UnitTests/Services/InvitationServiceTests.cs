@@ -16,10 +16,6 @@ public class InvitationServiceTests
     }
 
     [Fact]
-    public void Constructor_ThrowsOnNullProcessor() =>
-        Assert.Throws<ArgumentNullException>(() => new InvitationService(null!));
-
-    [Fact]
     public async Task CreateInvitationAsync_DelegatesToProcessor()
     {
         var request = new CreateInvitationRequest(Guid.NewGuid(), "user@example.com", "desc", 3600);

@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.TotpAuths.Entities;
@@ -17,23 +16,13 @@ internal class TotpAuthProcessor(
     ILogger<TotpAuthProcessor> logger
 ) : ITotpAuthProcessor
 {
-    private readonly IRepo<TotpAuthEntity> _totpAuthRepo = totpAuthRepo.ThrowIfNull(
-        nameof(totpAuthRepo)
-    );
-    private readonly ITotpProvider _totpProvider = totpProvider.ThrowIfNull(nameof(totpProvider));
-    private readonly ISecurityConfigurationProvider _securityConfigProvider =
-        securityConfigProvider.ThrowIfNull(nameof(securityConfigProvider));
-    private readonly ISymmetricEncryptionProviderFactory _encryptionProviderFactory =
-        encryptionProviderFactory.ThrowIfNull(nameof(encryptionProviderFactory));
-    private readonly ILogger<TotpAuthProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<EnableTotpResult> EnableTotpAsync(
         Guid userId,
         string issuer,
         string userLabel
     )
     {
-        var existing = await _totpAuthRepo.GetAsync(e => e.UserId == userId);
+        var existing = await totpAuthRepo.GetAsync(e => e.UserId == userId);
         if (existing is { IsEnabled: true })
         {
             return new EnableTotpResult(
@@ -45,19 +34,19 @@ internal class TotpAuthProcessor(
             );
         }
 
-        var secret = _totpProvider.GenerateSecret();
-        var setupUri = _totpProvider.GenerateSetupUri(secret, issuer, userLabel);
+        var secret = totpProvider.GenerateSecret();
+        var setupUri = totpProvider.GenerateSetupUri(secret, issuer, userLabel);
         var encryptedSecret = EncryptWithSystemKey(secret);
 
         if (existing != null)
         {
             existing.EncryptedSecret = encryptedSecret;
             existing.IsEnabled = false;
-            await _totpAuthRepo.UpdateAsync(existing);
+            await totpAuthRepo.UpdateAsync(existing);
         }
         else
         {
-            await _totpAuthRepo.CreateAsync(
+            await totpAuthRepo.CreateAsync(
                 new TotpAuthEntity
                 {
                     Id = Guid.CreateVersion7(),
@@ -68,7 +57,7 @@ internal class TotpAuthProcessor(
             );
         }
 
-        _logger.LogDebug("TOTP setup initiated for UserId {UserId}", userId);
+        logger.LogDebug("TOTP setup initiated for UserId {UserId}", userId);
 
         return new EnableTotpResult(
             EnableTotpResultCode.Success,
@@ -81,7 +70,7 @@ internal class TotpAuthProcessor(
 
     public async Task<ConfirmTotpResult> ConfirmTotpAsync(Guid userId, string code)
     {
-        var totpAuth = await _totpAuthRepo.GetAsync(e => e.UserId == userId);
+        var totpAuth = await totpAuthRepo.GetAsync(e => e.UserId == userId);
         if (totpAuth == null)
         {
             return new ConfirmTotpResult(
@@ -99,7 +88,7 @@ internal class TotpAuthProcessor(
         }
 
         var secret = DecryptWithSystemKey(totpAuth.EncryptedSecret);
-        if (!_totpProvider.ValidateCode(secret, code))
+        if (!totpProvider.ValidateCode(secret, code))
         {
             return new ConfirmTotpResult(
                 ConfirmTotpResultCode.InvalidCodeError,
@@ -108,16 +97,16 @@ internal class TotpAuthProcessor(
         }
 
         totpAuth.IsEnabled = true;
-        await _totpAuthRepo.UpdateAsync(totpAuth);
+        await totpAuthRepo.UpdateAsync(totpAuth);
 
-        _logger.LogDebug("TOTP confirmed and enabled for UserId {UserId}", userId);
+        logger.LogDebug("TOTP confirmed and enabled for UserId {UserId}", userId);
 
         return new ConfirmTotpResult(ConfirmTotpResultCode.Success, string.Empty);
     }
 
     public async Task<DisableTotpResult> DisableTotpAsync(Guid userId, string code)
     {
-        var totpAuth = await _totpAuthRepo.GetAsync(e => e.UserId == userId);
+        var totpAuth = await totpAuthRepo.GetAsync(e => e.UserId == userId);
         if (totpAuth is not { IsEnabled: true })
         {
             return new DisableTotpResult(
@@ -127,7 +116,7 @@ internal class TotpAuthProcessor(
         }
 
         var secret = DecryptWithSystemKey(totpAuth.EncryptedSecret);
-        if (!_totpProvider.ValidateCode(secret, code))
+        if (!totpProvider.ValidateCode(secret, code))
         {
             return new DisableTotpResult(
                 DisableTotpResultCode.InvalidCodeError,
@@ -135,38 +124,36 @@ internal class TotpAuthProcessor(
             );
         }
 
-        await _totpAuthRepo.DeleteAsync(totpAuth);
+        await totpAuthRepo.DeleteAsync(totpAuth);
 
-        _logger.LogDebug("TOTP disabled for UserId {UserId}", userId);
+        logger.LogDebug("TOTP disabled for UserId {UserId}", userId);
 
         return new DisableTotpResult(DisableTotpResultCode.Success, string.Empty);
     }
 
     public async Task<bool> VerifyTotpCodeAsync(Guid userId, string code)
     {
-        var totpAuth = await _totpAuthRepo.GetAsync(e => e.UserId == userId);
+        var totpAuth = await totpAuthRepo.GetAsync(e => e.UserId == userId);
         return totpAuth is { IsEnabled: true }
-            && _totpProvider.ValidateCode(DecryptWithSystemKey(totpAuth.EncryptedSecret), code);
+            && totpProvider.ValidateCode(DecryptWithSystemKey(totpAuth.EncryptedSecret), code);
     }
 
     public async Task<bool> IsTotpEnabledAsync(Guid userId)
     {
-        var totpAuth = await _totpAuthRepo.GetAsync(e => e.UserId == userId);
+        var totpAuth = await totpAuthRepo.GetAsync(e => e.UserId == userId);
         return totpAuth is { IsEnabled: true };
     }
 
     private string EncryptWithSystemKey(string plaintext)
     {
-        var systemKeyProvider = _securityConfigProvider.GetSystemSymmetricKey();
-        return _encryptionProviderFactory
-            .GetDefaultProvider()
-            .Encrypt(plaintext, systemKeyProvider);
+        var systemKeyProvider = securityConfigProvider.GetSystemSymmetricKey();
+        return encryptionProviderFactory.GetDefaultProvider().Encrypt(plaintext, systemKeyProvider);
     }
 
     private string DecryptWithSystemKey(string encryptedValue)
     {
-        var systemKeyProvider = _securityConfigProvider.GetSystemSymmetricKey();
-        return _encryptionProviderFactory
+        var systemKeyProvider = securityConfigProvider.GetSystemSymmetricKey();
+        return encryptionProviderFactory
             .GetProviderForDecrypting(encryptedValue)
             .Decrypt(encryptedValue, systemKeyProvider);
     }

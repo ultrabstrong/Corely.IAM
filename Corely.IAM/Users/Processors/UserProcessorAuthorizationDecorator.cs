@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Roles.Models;
@@ -15,16 +14,12 @@ internal class UserProcessorAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IUserProcessor
 {
-    private readonly IUserProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public Task<CreateUserResult> CreateUserAsync(CreateUserRequest request) =>
-        _inner.CreateUserAsync(request);
+        inner.CreateUserAsync(request);
 
     public async Task<GetUserResult> GetUserAsync(Guid userId) =>
-        await _authorizationProvider.IsAuthorizedAsync(AuthAction.Read, User.RESOURCE_TYPE, userId)
-            ? await _inner.GetUserAsync(userId)
+        await authorizationProvider.IsAuthorizedAsync(AuthAction.Read, User.RESOURCE_TYPE, userId)
+            ? await inner.GetUserAsync(userId)
             : new GetUserResult(
                 GetUserResultCode.UnauthorizedError,
                 $"Unauthorized to read user {userId}",
@@ -32,8 +27,8 @@ internal class UserProcessorAuthorizationDecorator(
             );
 
     public async Task<ModifyResult> UpdateUserAsync(UpdateUserRequest request) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(request.UserId)
-            ? await _inner.UpdateUserAsync(request)
+        authorizationProvider.IsAuthorizedForOwnUser(request.UserId)
+            ? await inner.UpdateUserAsync(request)
             : new ModifyResult(
                 ModifyResultCode.UnauthorizedError,
                 $"Unauthorized to update user {request.UserId}"
@@ -42,8 +37,8 @@ internal class UserProcessorAuthorizationDecorator(
     public async Task<GetAsymmetricKeyResult> GetAsymmetricSignatureVerificationKeyAsync(
         Guid userId
     ) =>
-        await _authorizationProvider.IsAuthorizedAsync(AuthAction.Read, User.RESOURCE_TYPE, userId)
-            ? await _inner.GetAsymmetricSignatureVerificationKeyAsync(userId)
+        await authorizationProvider.IsAuthorizedAsync(AuthAction.Read, User.RESOURCE_TYPE, userId)
+            ? await inner.GetAsymmetricSignatureVerificationKeyAsync(userId)
             : new GetAsymmetricKeyResult(
                 GetAsymmetricKeyResultCode.UnauthorizedError,
                 $"Unauthorized to read user {userId}",
@@ -51,8 +46,8 @@ internal class UserProcessorAuthorizationDecorator(
             );
 
     public async Task<GetResult<UserEntity>> GetCurrentUserKeysAsync() =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? await _inner.GetCurrentUserKeysAsync()
+        authorizationProvider.IsNonSystemUserContext()
+            ? await inner.GetCurrentUserKeysAsync()
             : new GetResult<UserEntity>(
                 RetrieveResultCode.UnauthorizedError,
                 "Unauthorized to get user keys",
@@ -64,13 +59,13 @@ internal class UserProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId.Id)
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            !authorizationProvider.HasAccountContext(request.AccountId.Id)
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Update,
                 User.RESOURCE_TYPE,
                 request.UserId
             )
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Read,
                 Role.RESOURCE_TYPE,
                 [.. request.RoleIds]
@@ -85,7 +80,7 @@ internal class UserProcessorAuthorizationDecorator(
             );
         }
 
-        if (!await _authorizationProvider.CanGrantRolesAsync(request.RoleIds))
+        if (!await authorizationProvider.CanGrantRolesAsync(request.RoleIds))
         {
             return new AssignRolesToUserResult(
                 AssignRolesToUserResultCode.UnauthorizedError,
@@ -95,30 +90,30 @@ internal class UserProcessorAuthorizationDecorator(
             );
         }
 
-        return await _inner.AssignRolesToUserAsync(request);
+        return await inner.AssignRolesToUserAsync(request);
     }
 
     public Task<AssignRolesToUserResult> AssignOwnerRolesToUserAsync(
         Guid roleId,
         Guid userId,
         Guid accountId
-    ) => _inner.AssignOwnerRolesToUserAsync(roleId, userId, accountId);
+    ) => inner.AssignOwnerRolesToUserAsync(roleId, userId, accountId);
 
     public async Task<RemoveRolesFromUserResult> RemoveRolesFromUserAsync(
         RemoveRolesFromUserRequest request
     ) =>
-        _authorizationProvider.HasAccountContext(request.AccountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             User.RESOURCE_TYPE,
             request.UserId
         )
-        && await _authorizationProvider.IsAuthorizedAsync(
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Role.RESOURCE_TYPE,
             [.. request.RoleIds]
         )
-            ? await _inner.RemoveRolesFromUserAsync(request)
+            ? await inner.RemoveRolesFromUserAsync(request)
             : new RemoveRolesFromUserResult(
                 RemoveRolesFromUserResultCode.UnauthorizedError,
                 $"Unauthorized to update user {request.UserId} or read roles",
@@ -127,8 +122,8 @@ internal class UserProcessorAuthorizationDecorator(
             );
 
     public async Task<DeleteUserResult> DeleteUserAsync(Guid userId) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(userId)
-            ? await _inner.DeleteUserAsync(userId)
+        authorizationProvider.IsAuthorizedForOwnUser(userId)
+            ? await inner.DeleteUserAsync(userId)
             : new DeleteUserResult(
                 DeleteUserResultCode.UnauthorizedError,
                 $"Unauthorized to delete user {userId}"
@@ -140,8 +135,8 @@ internal class UserProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId)
-            || !await _authorizationProvider.IsAuthorizedAsync(AuthAction.Read, User.RESOURCE_TYPE)
+            !authorizationProvider.HasAccountContext(request.AccountId)
+            || !await authorizationProvider.IsAuthorizedAsync(AuthAction.Read, User.RESOURCE_TYPE)
         )
         {
             return new ListResult<User>(
@@ -152,9 +147,9 @@ internal class UserProcessorAuthorizationDecorator(
         }
 
         // Never the caller's scope: it could only widen it.
-        return await _inner.ListUsersAsync(
+        return await inner.ListUsersAsync(
             request,
-            await _authorizationProvider.GetAuthorizedResourceIdsAsync(
+            await authorizationProvider.GetAuthorizedResourceIdsAsync(
                 AuthAction.Read,
                 User.RESOURCE_TYPE
             )
@@ -166,16 +161,16 @@ internal class UserProcessorAuthorizationDecorator(
         bool hydrate,
         AccountScope accountId
     ) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(userId)
+        authorizationProvider.IsAuthorizedForOwnUser(userId)
         || (
-            _authorizationProvider.HasAccountContext(accountId.Id)
-            && await _authorizationProvider.IsAuthorizedAsync(
+            authorizationProvider.HasAccountContext(accountId.Id)
+            && await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Read,
                 User.RESOURCE_TYPE,
                 userId
             )
         )
-            ? await _inner.GetUserByIdAsync(userId, hydrate, accountId)
+            ? await inner.GetUserByIdAsync(userId, hydrate, accountId)
             : new GetResult<User>(
                 RetrieveResultCode.UnauthorizedError,
                 $"Unauthorized to read user {userId}",

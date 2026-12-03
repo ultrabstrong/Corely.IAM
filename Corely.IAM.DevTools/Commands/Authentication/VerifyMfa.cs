@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
@@ -8,7 +7,8 @@ namespace Corely.IAM.DevTools.Commands.Authentication;
 
 internal partial class Authentication : CommandBase
 {
-    internal class VerifyMfa : CommandBase
+    internal class VerifyMfa(IAuthenticationService authenticationService)
+        : CommandBase("verify-mfa", "Complete MFA verification after sign in")
     {
         [Argument("MFA challenge token from sign in", true)]
         private string ChallengeToken { get; init; } = null!;
@@ -16,20 +16,10 @@ internal partial class Authentication : CommandBase
         [Argument("TOTP code or recovery code", true)]
         private string Code { get; init; } = null!;
 
-        private readonly IAuthenticationService _authenticationService;
-
-        public VerifyMfa(IAuthenticationService authenticationService)
-            : base("verify-mfa", "Complete MFA verification after sign in")
-        {
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
-
         protected override async Task ExecuteAsync()
         {
             var request = new VerifyMfaRequest(ChallengeToken, Code);
-            var result = await _authenticationService.VerifyMfaAsync(request);
+            var result = await authenticationService.VerifyMfaAsync(request);
 
             if (result.ResultCode == SignInResultCode.Success)
             {

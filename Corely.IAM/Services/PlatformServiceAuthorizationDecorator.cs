@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Audits.Providers;
 using Corely.IAM.IdentityProviders.Enums;
 using Corely.IAM.IdentityProviders.Models;
@@ -18,17 +17,9 @@ internal class PlatformServiceAuthorizationDecorator(
 {
     private const string UNAUTHORIZED = "Unauthorized";
 
-    private readonly IPlatformService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuditAccessProvider _auditAccessProvider = auditAccessProvider.ThrowIfNull(
-        nameof(auditAccessProvider)
-    );
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-
     public Task<BootstrapPlatformResult> BootstrapPlatformAsync(BootstrapPlatformRequest request) =>
-        _userContextProvider.GetUserContext() is null or { IsSystemContext: true }
-            ? _inner.BootstrapPlatformAsync(request)
+        userContextProvider.GetUserContext() is null or { IsSystemContext: true }
+            ? inner.BootstrapPlatformAsync(request)
             : Task.FromResult(
                 new BootstrapPlatformResult(
                     BootstrapPlatformResultCode.UnauthorizedError,
@@ -38,14 +29,14 @@ internal class PlatformServiceAuthorizationDecorator(
             );
 
     public Task<int> CompletePlatformOwnerPermissionsAsync() =>
-        _inner.CompletePlatformOwnerPermissionsAsync();
+        inner.CompletePlatformOwnerPermissionsAsync();
 
     public async Task<GetSecuritySettingsResult> GetSecuritySettingsAsync() =>
-        await _auditAccessProvider.HoldsInPlatformAccountAsync(
+        await auditAccessProvider.HoldsInPlatformAccountAsync(
             AuthAction.Read,
             SecurityPolicy.RESOURCE_TYPE
         )
-            ? await _inner.GetSecuritySettingsAsync()
+            ? await inner.GetSecuritySettingsAsync()
             : new GetSecuritySettingsResult(
                 RetrieveResultCode.UnauthorizedError,
                 UNAUTHORIZED,
@@ -53,16 +44,16 @@ internal class PlatformServiceAuthorizationDecorator(
             );
 
     public async Task<ModifyResult> UpdateSecuritySettingsAsync(SecurityPolicy settings) =>
-        await _auditAccessProvider.HoldsInPlatformAccountAsync(
+        await auditAccessProvider.HoldsInPlatformAccountAsync(
             AuthAction.Update,
             SecurityPolicy.RESOURCE_TYPE
         )
-            ? await _inner.UpdateSecuritySettingsAsync(settings)
+            ? await inner.UpdateSecuritySettingsAsync(settings)
             : new ModifyResult(ModifyResultCode.UnauthorizedError, UNAUTHORIZED);
 
     public async Task<GetIdentityProvidersResult> GetIdentityProvidersAsync() =>
         await HoldsSecuritySettingsAsync(AuthAction.Read)
-            ? await _inner.GetIdentityProvidersAsync()
+            ? await inner.GetIdentityProvidersAsync()
             : new GetIdentityProvidersResult(
                 RetrieveResultCode.UnauthorizedError,
                 UNAUTHORIZED,
@@ -73,19 +64,19 @@ internal class PlatformServiceAuthorizationDecorator(
         UpdateIdentityProviderRequest request
     ) =>
         await HoldsSecuritySettingsAsync(AuthAction.Update)
-            ? await _inner.UpdateIdentityProviderAsync(request)
+            ? await inner.UpdateIdentityProviderAsync(request)
             : new ModifyResult(ModifyResultCode.UnauthorizedError, UNAUTHORIZED);
 
     public async Task<CountSoleSignInUsersResult> CountSoleSignInUsersAsync(
         IdentityProviderType type
     ) =>
         await HoldsSecuritySettingsAsync(AuthAction.Read)
-            ? await _inner.CountSoleSignInUsersAsync(type)
+            ? await inner.CountSoleSignInUsersAsync(type)
             : new CountSoleSignInUsersResult(RetrieveResultCode.UnauthorizedError, UNAUTHORIZED, 0);
 
     public async Task<CountPasskeyOnlyUsersResult> CountPasskeyOnlyUsersAsync() =>
         await HoldsSecuritySettingsAsync(AuthAction.Read)
-            ? await _inner.CountPasskeyOnlyUsersAsync()
+            ? await inner.CountPasskeyOnlyUsersAsync()
             : new CountPasskeyOnlyUsersResult(
                 RetrieveResultCode.UnauthorizedError,
                 UNAUTHORIZED,
@@ -93,5 +84,5 @@ internal class PlatformServiceAuthorizationDecorator(
             );
 
     private Task<bool> HoldsSecuritySettingsAsync(AuthAction action) =>
-        _auditAccessProvider.HoldsInPlatformAccountAsync(action, SecurityPolicy.RESOURCE_TYPE);
+        auditAccessProvider.HoldsInPlatformAccountAsync(action, SecurityPolicy.RESOURCE_TYPE);
 }

@@ -473,25 +473,6 @@ public class DeregistrationServiceAuthorizationDecoratorTests
 
     #endregion
 
-    #region Constructor Validation
-
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerService() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new DeregistrationServiceAuthorizationDecorator(
-                null!,
-                _mockAuthorizationProvider.Object
-            )
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new DeregistrationServiceAuthorizationDecorator(_mockInnerService.Object, null!)
-        );
-
-    #endregion
-
     #region DeregisterBasicAuthAsync
 
     [Fact]

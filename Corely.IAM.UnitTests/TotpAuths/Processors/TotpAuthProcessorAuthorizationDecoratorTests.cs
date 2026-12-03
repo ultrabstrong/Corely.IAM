@@ -113,16 +113,4 @@ public class TotpAuthProcessorAuthorizationDecoratorTests
             Times.Never
         );
     }
-
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new TotpAuthProcessorAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new TotpAuthProcessorAuthorizationDecorator(_mockInnerProcessor.Object, null!)
-        );
 }

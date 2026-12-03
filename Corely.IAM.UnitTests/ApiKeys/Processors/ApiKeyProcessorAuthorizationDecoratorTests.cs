@@ -257,16 +257,4 @@ public class ApiKeyProcessorAuthorizationDecoratorTests
             Times.Once
         );
     }
-
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new ApiKeyProcessorAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new ApiKeyProcessorAuthorizationDecorator(_mockInnerProcessor.Object, null!)
-        );
 }

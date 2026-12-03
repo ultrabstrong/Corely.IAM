@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
@@ -8,28 +7,16 @@ namespace Corely.IAM.DevTools.Commands.Registration;
 
 internal partial class Registration : CommandBase
 {
-    internal class RegisterUserWithAccount : CommandBase
+    internal class RegisterUserWithAccount(
+        IRegistrationService registrationService,
+        IAuthenticationService authenticationService
+    ) : CommandBase("user-with-account", "Register an existing user with an existing account")
     {
         [Argument("Filepath to register user with account request json", true)]
         private string RequestJsonFile { get; init; } = null!;
 
         [Option("-c", "--create", Description = "Create sample json file at path")]
         private bool Create { get; init; }
-
-        private readonly IRegistrationService _registrationService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public RegisterUserWithAccount(
-            IRegistrationService registrationService,
-            IAuthenticationService authenticationService
-        )
-            : base("user-with-account", "Register an existing user with an existing account")
-        {
-            _registrationService = registrationService.ThrowIfNull(nameof(registrationService));
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
 
         protected override async Task ExecuteAsync()
         {
@@ -51,7 +38,7 @@ internal partial class Registration : CommandBase
 
         private async Task RegisterUserWithAccountAsync()
         {
-            _authenticationService.AuthenticateAsSystem("devtools");
+            authenticationService.AuthenticateAsSystem("devtools");
 
             var request =
                 SampleJsonFileHelper.ReadMultipleRequestJson<RegisterUserWithAccountRequest>(
@@ -62,7 +49,7 @@ internal partial class Registration : CommandBase
 
             foreach (var registerRequest in request)
             {
-                var result = await _registrationService.RegisterUserWithAccountAsync(
+                var result = await registrationService.RegisterUserWithAccountAsync(
                     registerRequest
                 );
                 Console.WriteLine(JsonSerializer.Serialize(result));

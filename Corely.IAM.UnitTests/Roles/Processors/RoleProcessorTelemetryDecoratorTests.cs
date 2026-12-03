@@ -122,18 +122,6 @@ public class RoleProcessorTelemetryDecoratorTests
         VerifyLoggedWithResult();
     }
 
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new RoleProcessorTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new RoleProcessorTelemetryDecorator(_mockInnerProcessor.Object, null!)
-        );
-
     private void VerifyLoggedWithResult() =>
         _mockLogger.Verify(
             x =>

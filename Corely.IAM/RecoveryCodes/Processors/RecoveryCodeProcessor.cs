@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Extensions;
 using Corely.IAM.Platform.Providers;
@@ -20,22 +19,11 @@ internal class RecoveryCodeProcessor(
 {
     private const string CODE_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
-    private readonly IRepo<RecoveryCodeEntity> _recoveryCodeRepo = recoveryCodeRepo.ThrowIfNull(
-        nameof(recoveryCodeRepo)
-    );
-    private readonly IHashProviderFactory _hashProviderFactory = hashProviderFactory.ThrowIfNull(
-        nameof(hashProviderFactory)
-    );
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<RecoveryCodeProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<string[]> IssueRecoveryCodesAsync(Guid userId)
     {
-        await _recoveryCodeRepo.ExecuteDeleteAsync(c => c.UserId == userId);
+        await recoveryCodeRepo.ExecuteDeleteAsync(c => c.UserId == userId);
 
-        var count = (await _securityPolicyProvider.GetPolicyAsync()).RecoveryCodeCount;
+        var count = (await securityPolicyProvider.GetPolicyAsync()).RecoveryCodeCount;
         var codes = new string[count];
         var entities = new RecoveryCodeEntity[count];
         for (var i = 0; i < count; i++)
@@ -49,12 +37,12 @@ internal class RecoveryCodeProcessor(
             {
                 Id = Guid.CreateVersion7(),
                 UserId = userId,
-                CodeHash = rawCode.ToHashedValueFromPlainText(_hashProviderFactory).Hash!,
+                CodeHash = rawCode.ToHashedValueFromPlainText(hashProviderFactory).Hash!,
             };
         }
-        await _recoveryCodeRepo.CreateAsync(entities);
+        await recoveryCodeRepo.CreateAsync(entities);
 
-        _logger.LogDebug("Recovery codes issued for UserId {UserId}", userId);
+        logger.LogDebug("Recovery codes issued for UserId {UserId}", userId);
         return codes;
     }
 
@@ -64,17 +52,17 @@ internal class RecoveryCodeProcessor(
             return false;
 
         var normalizedCode = code.Replace("-", string.Empty).Trim().ToUpperInvariant();
-        var unusedCodes = await _recoveryCodeRepo.ListAsync(c =>
+        var unusedCodes = await recoveryCodeRepo.ListAsync(c =>
             c.UserId == userId && c.UsedUtc == null
         );
 
         foreach (var recoveryCode in unusedCodes)
         {
-            if (recoveryCode.CodeHash.ToHashedValue(_hashProviderFactory).Verify(normalizedCode))
+            if (recoveryCode.CodeHash.ToHashedValue(hashProviderFactory).Verify(normalizedCode))
             {
-                recoveryCode.UsedUtc = _timeProvider.GetUtcNow().UtcDateTime;
-                await _recoveryCodeRepo.UpdateAsync(recoveryCode);
-                _logger.LogDebug("Recovery code used for UserId {UserId}", userId);
+                recoveryCode.UsedUtc = timeProvider.GetUtcNow().UtcDateTime;
+                await recoveryCodeRepo.UpdateAsync(recoveryCode);
+                logger.LogDebug("Recovery code used for UserId {UserId}", userId);
                 return true;
             }
         }
@@ -83,11 +71,11 @@ internal class RecoveryCodeProcessor(
     }
 
     public Task<int> CountRemainingRecoveryCodesAsync(Guid userId) =>
-        _recoveryCodeRepo.CountAsync(c => c.UserId == userId && c.UsedUtc == null);
+        recoveryCodeRepo.CountAsync(c => c.UserId == userId && c.UsedUtc == null);
 
     public async Task DeleteRecoveryCodesAsync(Guid userId)
     {
-        await _recoveryCodeRepo.ExecuteDeleteAsync(c => c.UserId == userId);
-        _logger.LogDebug("Recovery codes deleted for UserId {UserId}", userId);
+        await recoveryCodeRepo.ExecuteDeleteAsync(c => c.UserId == userId);
+        logger.LogDebug("Recovery codes deleted for UserId {UserId}", userId);
     }
 }

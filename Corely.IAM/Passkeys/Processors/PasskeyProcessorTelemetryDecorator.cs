@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Passkeys.Enums;
@@ -12,16 +11,11 @@ internal class PasskeyProcessorTelemetryDecorator(
     ILogger<PasskeyProcessorTelemetryDecorator> logger
 ) : IPasskeyProcessor
 {
-    private readonly IPasskeyProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<PasskeyProcessorTelemetryDecorator> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<StartPasskeyRegistrationResult> StartPasskeyRegistrationAsync(Guid userId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasskeyProcessor),
             new { userId },
-            () => _inner.StartPasskeyRegistrationAsync(userId),
+            () => inner.StartPasskeyRegistrationAsync(userId),
             logResult: false
         );
 
@@ -29,26 +23,26 @@ internal class PasskeyProcessorTelemetryDecorator(
         Guid userId,
         RegisterPasskeyRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasskeyProcessor),
             new { userId, request.Name },
-            () => _inner.RegisterPasskeyAsync(userId, request),
+            () => inner.RegisterPasskeyAsync(userId, request),
             logResult: true
         );
 
     public async Task<RetrieveSingleResult<List<Passkey>>> ListPasskeysAsync(Guid userId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasskeyProcessor),
             new { userId },
-            () => _inner.ListPasskeysAsync(userId),
+            () => inner.ListPasskeysAsync(userId),
             logResult: true
         );
 
     public async Task<ModifyResult> ModifyPasskeyAsync(Guid userId, UpdatePasskeyRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasskeyProcessor),
             new { userId, request },
-            () => _inner.ModifyPasskeyAsync(userId, request),
+            () => inner.ModifyPasskeyAsync(userId, request),
             logResult: true
         );
 
@@ -56,10 +50,10 @@ internal class PasskeyProcessorTelemetryDecorator(
         Guid userId,
         Guid passkeyId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasskeyProcessor),
             new { userId, passkeyId },
-            () => _inner.DeregisterPasskeyAsync(userId, passkeyId),
+            () => inner.DeregisterPasskeyAsync(userId, passkeyId),
             logResult: true
         );
 
@@ -68,7 +62,7 @@ internal class PasskeyProcessorTelemetryDecorator(
         PasskeyChallengePurpose purpose,
         Guid? mfaChallengeId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasskeyProcessor),
             new
             {
@@ -76,7 +70,7 @@ internal class PasskeyProcessorTelemetryDecorator(
                 purpose,
                 mfaChallengeId,
             },
-            () => _inner.StartPasskeyVerificationAsync(userId, purpose, mfaChallengeId),
+            () => inner.StartPasskeyVerificationAsync(userId, purpose, mfaChallengeId),
             logResult: false
         );
 
@@ -86,7 +80,7 @@ internal class PasskeyProcessorTelemetryDecorator(
         PasskeyChallengePurpose purpose,
         Guid? mfaChallengeId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasskeyProcessor),
             new
             {
@@ -94,22 +88,22 @@ internal class PasskeyProcessorTelemetryDecorator(
                 purpose,
                 mfaChallengeId,
             },
-            () => _inner.VerifyPasskeyAsync(userId, assertion, purpose, mfaChallengeId),
+            () => inner.VerifyPasskeyAsync(userId, assertion, purpose, mfaChallengeId),
             logResult: true
         );
 
     public async Task<int> CountPasskeysAsync(Guid userId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasskeyProcessor),
             new { userId },
-            () => _inner.CountPasskeysAsync(userId),
+            () => inner.CountPasskeysAsync(userId),
             logResult: true
         );
 
     public async Task<int> CountPasskeyOnlyUsersAsync() =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasskeyProcessor),
-            _inner.CountPasskeyOnlyUsersAsync,
+            inner.CountPasskeyOnlyUsersAsync,
             logResult: true
         );
 }

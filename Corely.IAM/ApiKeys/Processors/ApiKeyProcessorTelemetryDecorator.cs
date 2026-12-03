@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Extensions;
 using Corely.IAM.Models;
@@ -12,32 +11,27 @@ internal class ApiKeyProcessorTelemetryDecorator(
     ILogger<ApiKeyProcessorTelemetryDecorator> logger
 ) : IApiKeyProcessor
 {
-    private readonly IApiKeyProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<ApiKeyProcessorTelemetryDecorator> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<CreateApiKeyResult> CreateApiKeyAsync(CreateApiKeyRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ApiKeyProcessor),
             request,
-            () => _inner.CreateApiKeyAsync(request)
+            () => inner.CreateApiKeyAsync(request)
         );
 
     public async Task<RotateApiKeySecretResult> RotateApiKeySecretAsync(
         RotateApiKeySecretRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ApiKeyProcessor),
             request,
-            () => _inner.RotateApiKeySecretAsync(request)
+            () => inner.RotateApiKeySecretAsync(request)
         );
 
     public async Task<ModifyResult> UpdateApiKeyAsync(UpdateApiKeyRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ApiKeyProcessor),
             request,
-            () => _inner.UpdateApiKeyAsync(request),
+            () => inner.UpdateApiKeyAsync(request),
             logResult: true
         );
 
@@ -45,30 +39,30 @@ internal class ApiKeyProcessorTelemetryDecorator(
         Guid apiKeyId,
         AccountScope accountId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ApiKeyProcessor),
             new { apiKeyId, accountId },
-            () => _inner.DeleteApiKeyAsync(apiKeyId, accountId),
+            () => inner.DeleteApiKeyAsync(apiKeyId, accountId),
             logResult: true
         );
 
     public async Task<AssignRolesToApiKeyResult> AssignRolesToApiKeyAsync(
         AssignRolesToApiKeyRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ApiKeyProcessor),
             request,
-            () => _inner.AssignRolesToApiKeyAsync(request),
+            () => inner.AssignRolesToApiKeyAsync(request),
             logResult: true
         );
 
     public async Task<RemoveRolesFromApiKeyResult> RemoveRolesFromApiKeyAsync(
         RemoveRolesFromApiKeyRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ApiKeyProcessor),
             request,
-            () => _inner.RemoveRolesFromApiKeyAsync(request),
+            () => inner.RemoveRolesFromApiKeyAsync(request),
             logResult: true
         );
 
@@ -76,10 +70,10 @@ internal class ApiKeyProcessorTelemetryDecorator(
         ListApiKeysRequest request,
         IReadOnlySet<Guid>? authorizedResourceIds = null
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ApiKeyProcessor),
             request,
-            () => _inner.ListApiKeysAsync(request, authorizedResourceIds),
+            () => inner.ListApiKeysAsync(request, authorizedResourceIds),
             logResult: true
         );
 
@@ -88,7 +82,7 @@ internal class ApiKeyProcessorTelemetryDecorator(
         bool hydrate,
         AccountScope accountId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ApiKeyProcessor),
             new
             {
@@ -96,7 +90,7 @@ internal class ApiKeyProcessorTelemetryDecorator(
                 hydrate,
                 accountId,
             },
-            () => _inner.GetApiKeyByIdAsync(apiKeyId, hydrate, accountId),
+            () => inner.GetApiKeyByIdAsync(apiKeyId, hydrate, accountId),
             logResult: true
         );
 }

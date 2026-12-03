@@ -1,8 +1,6 @@
 using Corely.DataAccess.EntityFramework.Configurations;
 using Corely.IAM.DataAccess;
 using Corely.IAM.IntegrationTests.Infrastructure;
-using DotNet.Testcontainers.Containers;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -11,29 +9,25 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Testcontainers.MsSql;
-using Testcontainers.MySql;
 
 namespace Corely.IAM.IntegrationTests.Providers;
 
-public sealed class ProviderTestHost(DatabaseProvider provider) : IAsyncLifetime
+public sealed class ProviderTestHost(ProviderContainer container) : IAsyncLifetime
 {
-    private IContainer? _container;
-    private string _connectionString = string.Empty;
+    private readonly string _database = $"corely_iam_{Guid.NewGuid():N}";
     private ServiceProvider? _serviceProvider;
 
     public TestTimeProvider TimeProvider { get; } =
         new(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
-    public DatabaseProvider Provider => provider;
+    public DatabaseProvider Provider => container.Provider;
 
     public IServiceScopeFactory ScopeFactory =>
         _serviceProvider!.GetRequiredService<IServiceScopeFactory>();
 
-    public async ValueTask InitializeAsync()
+    public ValueTask InitializeAsync()
     {
-        var connectionString = await StartContainerAsync();
-        _connectionString = connectionString;
+        var connectionString = container.ConnectionStringFor(_database);
 
         var services = new ServiceCollection();
         services.AddLogging(builder =>
@@ -67,38 +61,18 @@ public sealed class ProviderTestHost(DatabaseProvider provider) : IAsyncLifetime
         services.AddSingleton<TimeProvider>(TimeProvider);
 
         _serviceProvider = services.BuildServiceProvider();
-    }
-
-    private async Task<string> StartContainerAsync()
-    {
-        switch (provider)
-        {
-            case DatabaseProvider.MsSql:
-                var mssql = new MsSqlBuilder().Build();
-                _container = mssql;
-                await mssql.StartAsync();
-                return mssql.GetConnectionString();
-
-            case DatabaseProvider.MySql:
-                var mysql = new MySqlBuilder().WithDatabase("corely_iam").Build();
-                _container = mysql;
-                await mysql.StartAsync();
-                return mysql.GetConnectionString();
-
-            default:
-                throw new NotSupportedException($"Unsupported provider {provider}.");
-        }
+        return ValueTask.CompletedTask;
     }
 
     private IEFConfiguration CreateEFConfiguration(string connectionString) =>
-        provider switch
+        container.Provider switch
         {
             DatabaseProvider.MsSql => new TestMsSqlConfiguration(connectionString),
             DatabaseProvider.MySql => new TestMySqlConfiguration(
                 connectionString,
                 TestMySqlConfiguration.MYSQL_MIGRATIONS_ASSEMBLY
             ),
-            _ => throw new NotSupportedException($"Unsupported provider {provider}."),
+            _ => throw new NotSupportedException($"Unsupported provider {container.Provider}."),
         };
 
     public Task MigrateAsync() =>
@@ -116,11 +90,7 @@ public sealed class ProviderTestHost(DatabaseProvider provider) : IAsyncLifetime
             )
         );
 
-    public string ConnectionStringFor(string database) =>
-        new SqlConnectionStringBuilder(_connectionString)
-        {
-            InitialCatalog = database,
-        }.ConnectionString;
+    public string ConnectionStringFor(string database) => container.ConnectionStringFor(database);
 
     public async Task<T> WithScopeAsync<T>(Func<IServiceProvider, Task<T>> work)
     {
@@ -139,8 +109,12 @@ public sealed class ProviderTestHost(DatabaseProvider provider) : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        _serviceProvider?.Dispose();
-        if (_container is not null)
-            await _container.DisposeAsync();
+        if (_serviceProvider is null)
+            return;
+
+        await WithScopeAsync(services =>
+            services.GetRequiredService<IamDbContext>().Database.EnsureDeletedAsync()
+        );
+        await _serviceProvider.DisposeAsync();
     }
 }

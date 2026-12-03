@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Extensions;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Models;
@@ -12,90 +11,85 @@ internal class GroupProcessorTelemetryDecorator(
     ILogger<GroupProcessorTelemetryDecorator> logger
 ) : IGroupProcessor
 {
-    private readonly IGroupProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<GroupProcessorTelemetryDecorator> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<CreateGroupResult> CreateGroupAsync(CreateGroupRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             request,
-            () => _inner.CreateGroupAsync(request),
+            () => inner.CreateGroupAsync(request),
             logResult: true
         );
 
     public async Task<AddUsersToGroupResult> AddUsersToGroupAsync(AddUsersToGroupRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             request,
-            () => _inner.AddUsersToGroupAsync(request),
+            () => inner.AddUsersToGroupAsync(request),
             logResult: true
         );
 
     public async Task<RemoveUsersFromGroupResult> RemoveUsersFromGroupAsync(
         RemoveUsersFromGroupRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             request,
-            () => _inner.RemoveUsersFromGroupAsync(request),
+            () => inner.RemoveUsersFromGroupAsync(request),
             logResult: true
         );
 
     public async Task<AddApiKeysToGroupResult> AddApiKeysToGroupAsync(
         AddApiKeysToGroupRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             request,
-            () => _inner.AddApiKeysToGroupAsync(request),
+            () => inner.AddApiKeysToGroupAsync(request),
             logResult: true
         );
 
     public async Task<RemoveApiKeysFromGroupResult> RemoveApiKeysFromGroupAsync(
         RemoveApiKeysFromGroupRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             request,
-            () => _inner.RemoveApiKeysFromGroupAsync(request),
+            () => inner.RemoveApiKeysFromGroupAsync(request),
             logResult: true
         );
 
     public async Task<AssignRolesToGroupResult> AssignRolesToGroupAsync(
         AssignRolesToGroupRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             request,
-            () => _inner.AssignRolesToGroupAsync(request),
+            () => inner.AssignRolesToGroupAsync(request),
             logResult: true
         );
 
     public async Task<RemoveRolesFromGroupResult> RemoveRolesFromGroupAsync(
         RemoveRolesFromGroupRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             request,
-            () => _inner.RemoveRolesFromGroupAsync(request),
+            () => inner.RemoveRolesFromGroupAsync(request),
             logResult: true
         );
 
     public async Task<ModifyResult> UpdateGroupAsync(UpdateGroupRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             request,
-            () => _inner.UpdateGroupAsync(request),
+            () => inner.UpdateGroupAsync(request),
             logResult: true
         );
 
     public async Task<DeleteGroupResult> DeleteGroupAsync(Guid groupId, AccountScope accountId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             new { groupId, accountId },
-            () => _inner.DeleteGroupAsync(groupId, accountId),
+            () => inner.DeleteGroupAsync(groupId, accountId),
             logResult: true
         );
 
@@ -103,10 +97,10 @@ internal class GroupProcessorTelemetryDecorator(
         ListGroupsRequest request,
         IReadOnlySet<Guid>? authorizedResourceIds = null
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             request,
-            () => _inner.ListGroupsAsync(request, authorizedResourceIds),
+            () => inner.ListGroupsAsync(request, authorizedResourceIds),
             logResult: true
         );
 
@@ -115,7 +109,7 @@ internal class GroupProcessorTelemetryDecorator(
         bool hydrate,
         AccountScope accountId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(GroupProcessor),
             new
             {
@@ -123,7 +117,7 @@ internal class GroupProcessorTelemetryDecorator(
                 hydrate,
                 accountId,
             },
-            () => _inner.GetGroupByIdAsync(groupId, hydrate, accountId),
+            () => inner.GetGroupByIdAsync(groupId, hydrate, accountId),
             logResult: true
         );
 }

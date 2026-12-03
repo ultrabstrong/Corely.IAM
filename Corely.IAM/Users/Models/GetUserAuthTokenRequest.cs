@@ -8,5 +8,6 @@ internal record GetUserAuthTokenRequest(
     Guid? AccountId = null,
     Guid? ContinuedTokenId = null,
     string? OAuthClientId = null,
-    SessionDevice? Device = null
+    SessionDevice? Device = null,
+    Guid? SessionId = null
 );

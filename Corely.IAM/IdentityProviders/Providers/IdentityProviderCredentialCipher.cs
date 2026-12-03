@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Security.Providers;
 using Corely.Security.Encryption.Factories;
 
@@ -9,18 +8,13 @@ internal sealed class IdentityProviderCredentialCipher(
     ISymmetricEncryptionProviderFactory encryptionProviderFactory
 )
 {
-    private readonly ISecurityConfigurationProvider _securityConfigurationProvider =
-        securityConfigurationProvider.ThrowIfNull(nameof(securityConfigurationProvider));
-    private readonly ISymmetricEncryptionProviderFactory _encryptionProviderFactory =
-        encryptionProviderFactory.ThrowIfNull(nameof(encryptionProviderFactory));
-
     public string Encrypt(string plaintext) =>
-        _encryptionProviderFactory
+        encryptionProviderFactory
             .GetDefaultProvider()
-            .Encrypt(plaintext, _securityConfigurationProvider.GetSystemSymmetricKey());
+            .Encrypt(plaintext, securityConfigurationProvider.GetSystemSymmetricKey());
 
     public string Decrypt(string encrypted) =>
-        _encryptionProviderFactory
+        encryptionProviderFactory
             .GetProviderForDecrypting(encrypted)
-            .Decrypt(encrypted, _securityConfigurationProvider.GetSystemSymmetricKey());
+            .Decrypt(encrypted, securityConfigurationProvider.GetSystemSymmetricKey());
 }

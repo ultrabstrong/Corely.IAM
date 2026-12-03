@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
@@ -16,18 +15,13 @@ internal class PlatformServiceAuditDecorator(IPlatformService inner, IAuditProvi
 {
     private const string SERVICE = nameof(IPlatformService);
 
-    private readonly IPlatformService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuditProvider _auditProvider = auditProvider.ThrowIfNull(
-        nameof(auditProvider)
-    );
-
     public Task<BootstrapPlatformResult> BootstrapPlatformAsync(BootstrapPlatformRequest request) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Create, Account.RESOURCE_TYPE)
             {
                 AccountId = Guid.Empty,
             },
-            () => _inner.BootstrapPlatformAsync(request),
+            () => inner.BootstrapPlatformAsync(request),
             r =>
                 AuditOutcome.Of(r.ResultCode, r.Credentials?.AccountId) with
                 {
@@ -36,47 +30,47 @@ internal class PlatformServiceAuditDecorator(IPlatformService inner, IAuditProvi
         );
 
     public Task<int> CompletePlatformOwnerPermissionsAsync() =>
-        _inner.CompletePlatformOwnerPermissionsAsync();
+        inner.CompletePlatformOwnerPermissionsAsync();
 
     public Task<GetSecuritySettingsResult> GetSecuritySettingsAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Read, SecurityPolicy.RESOURCE_TYPE),
-            () => _inner.GetSecuritySettingsAsync(),
+            () => inner.GetSecuritySettingsAsync(),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<ModifyResult> UpdateSecuritySettingsAsync(SecurityPolicy settings) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Update, SecurityPolicy.RESOURCE_TYPE),
-            () => _inner.UpdateSecuritySettingsAsync(settings),
+            () => inner.UpdateSecuritySettingsAsync(settings),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<GetIdentityProvidersResult> GetIdentityProvidersAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Read, SecurityPolicy.RESOURCE_TYPE),
-            _inner.GetIdentityProvidersAsync,
+            inner.GetIdentityProvidersAsync,
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<ModifyResult> UpdateIdentityProviderAsync(UpdateIdentityProviderRequest request) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Update, SecurityPolicy.RESOURCE_TYPE),
-            () => _inner.UpdateIdentityProviderAsync(request),
+            () => inner.UpdateIdentityProviderAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<CountPasskeyOnlyUsersResult> CountPasskeyOnlyUsersAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Read, SecurityPolicy.RESOURCE_TYPE),
-            () => _inner.CountPasskeyOnlyUsersAsync(),
+            () => inner.CountPasskeyOnlyUsersAsync(),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<CountSoleSignInUsersResult> CountSoleSignInUsersAsync(IdentityProviderType type) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Read, SecurityPolicy.RESOURCE_TYPE),
-            () => _inner.CountSoleSignInUsersAsync(type),
+            () => inner.CountSoleSignInUsersAsync(type),
             r => AuditOutcome.Of(r.ResultCode)
         );
 }

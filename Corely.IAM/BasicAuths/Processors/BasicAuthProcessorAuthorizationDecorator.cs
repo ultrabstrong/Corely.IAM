@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.BasicAuths.Models;
 using Corely.IAM.Security.Providers;
 
@@ -9,18 +8,14 @@ internal class BasicAuthProcessorAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IBasicAuthProcessor
 {
-    private readonly IBasicAuthProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public Task<CreateBasicAuthResult> CreateBasicAuthAsync(CreateBasicAuthRequest request)
     {
-        return _inner.CreateBasicAuthAsync(request);
+        return inner.CreateBasicAuthAsync(request);
     }
 
     public async Task<UpdateBasicAuthResult> UpdateBasicAuthAsync(UpdateBasicAuthRequest request) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(request.UserId)
-            ? await _inner.UpdateBasicAuthAsync(request)
+        authorizationProvider.IsAuthorizedForOwnUser(request.UserId)
+            ? await inner.UpdateBasicAuthAsync(request)
             : new UpdateBasicAuthResult(
                 UpdateBasicAuthResultCode.UnauthorizedError,
                 $"Unauthorized to update basic auth for user {request.UserId}"
@@ -28,12 +23,12 @@ internal class BasicAuthProcessorAuthorizationDecorator(
 
     public Task<VerifyBasicAuthResult> VerifyBasicAuthAsync(VerifyBasicAuthRequest request)
     {
-        return _inner.VerifyBasicAuthAsync(request);
+        return inner.VerifyBasicAuthAsync(request);
     }
 
     public async Task<DeleteBasicAuthResult> DeleteBasicAuthAsync(Guid userId) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(userId)
-            ? await _inner.DeleteBasicAuthAsync(userId)
+        authorizationProvider.IsAuthorizedForOwnUser(userId)
+            ? await inner.DeleteBasicAuthAsync(userId)
             : new DeleteBasicAuthResult(
                 DeleteBasicAuthResultCode.UnauthorizedError,
                 $"Unauthorized to delete basic auth for user {userId}"

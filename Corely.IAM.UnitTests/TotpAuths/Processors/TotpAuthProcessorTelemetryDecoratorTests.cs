@@ -89,18 +89,6 @@ public class TotpAuthProcessorTelemetryDecoratorTests
         VerifyLoggedWithResult();
     }
 
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new TotpAuthProcessorTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new TotpAuthProcessorTelemetryDecorator(_mockInnerProcessor.Object, null!)
-        );
-
     private void VerifyLoggedWithResult(Times? times = null) =>
         _mockLogger.Verify(
             x =>

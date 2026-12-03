@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Services;
 
@@ -7,7 +6,10 @@ namespace Corely.IAM.DevTools.Commands.Retrieval;
 
 internal partial class Retrieval : CommandBase
 {
-    internal class GetRole : CommandBase
+    internal class GetRole(
+        IRetrievalService retrievalService,
+        IAuthenticationService authenticationService
+    ) : CommandBase("get-role", "Get a role by ID")
     {
         private static readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
 
@@ -17,27 +19,12 @@ internal partial class Retrieval : CommandBase
         [Option("-h", "--hydrate", Description = "Hydrate related entities")]
         private bool Hydrate { get; init; } = false;
 
-        private readonly IRetrievalService _retrievalService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public GetRole(
-            IRetrievalService retrievalService,
-            IAuthenticationService authenticationService
-        )
-            : base("get-role", "Get a role by ID")
-        {
-            _retrievalService = retrievalService.ThrowIfNull(nameof(retrievalService));
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
-
         protected override async Task ExecuteAsync()
         {
-            if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
+            if (!await SetUserContextFromAuthTokenFileAsync(authenticationService))
                 return;
 
-            var result = await _retrievalService.GetRoleAsync(Guid.Parse(Id), Hydrate);
+            var result = await retrievalService.GetRoleAsync(Guid.Parse(Id), Hydrate);
             Console.WriteLine(JsonSerializer.Serialize(result, _jsonOptions));
         }
     }

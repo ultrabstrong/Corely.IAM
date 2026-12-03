@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
@@ -7,7 +6,15 @@ namespace Corely.IAM.DevTools.Commands.Retrieval;
 
 internal partial class Retrieval : CommandBase
 {
-    internal class UserAsymEncrypt : CommandBase
+    internal class UserAsymEncrypt(
+        IRetrievalService retrievalService,
+        IAuthenticationService authenticationService
+    )
+        : CommandBase(
+            "user-asym-encrypt",
+            "Asymmetric encryption operations using the current user's key",
+            "Requires authentication. Use flags to perform operations."
+        )
     {
         [Option("-e", "--encrypt", Description = "Encrypt a value")]
         private string ToEncrypt { get; init; } = null!;
@@ -18,28 +25,9 @@ internal partial class Retrieval : CommandBase
         [Option("-r", "--reencrypt", Description = "Re-encrypt a value")]
         private string ToReEncrypt { get; init; } = null!;
 
-        private readonly IRetrievalService _retrievalService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public UserAsymEncrypt(
-            IRetrievalService retrievalService,
-            IAuthenticationService authenticationService
-        )
-            : base(
-                "user-asym-encrypt",
-                "Asymmetric encryption operations using the current user's key",
-                "Requires authentication. Use flags to perform operations."
-            )
-        {
-            _retrievalService = retrievalService.ThrowIfNull(nameof(retrievalService));
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
-
         protected override async Task ExecuteAsync()
         {
-            if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
+            if (!await SetUserContextFromAuthTokenFileAsync(authenticationService))
                 return;
 
             if (
@@ -52,7 +40,7 @@ internal partial class Retrieval : CommandBase
                 return;
             }
 
-            var result = await _retrievalService.GetUserAsymmetricEncryptionProviderAsync();
+            var result = await retrievalService.GetUserAsymmetricEncryptionProviderAsync();
             if (result.ResultCode != RetrieveResultCode.Success || result.Item == null)
             {
                 Error($"Failed to get provider: {result.ResultCode} - {result.Message}");

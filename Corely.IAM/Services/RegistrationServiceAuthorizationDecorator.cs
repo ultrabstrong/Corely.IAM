@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.Common.Filtering;
 using Corely.Common.Filtering.Ordering;
 using Corely.IAM.Groups.Models;
@@ -15,62 +14,58 @@ internal class RegistrationServiceAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IRegistrationService
 {
-    private readonly IRegistrationService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public Task<RegisterUserResult> RegisterUserAsync(RegisterUserRequest request) =>
-        _inner.RegisterUserAsync(request);
+        inner.RegisterUserAsync(request);
 
     public async Task<RegisterAccountResult> RegisterAccountAsync(RegisterAccountRequest request) =>
-        await _inner.RegisterAccountAsync(request);
+        await inner.RegisterAccountAsync(request);
 
     public async Task<RegisterGroupResult> RegisterGroupAsync(RegisterGroupRequest request) =>
-        await _inner.RegisterGroupAsync(request);
+        await inner.RegisterGroupAsync(request);
 
     public async Task<RegisterRoleResult> RegisterRoleAsync(RegisterRoleRequest request) =>
-        await _inner.RegisterRoleAsync(request);
+        await inner.RegisterRoleAsync(request);
 
     public async Task<RegisterPermissionResult> RegisterPermissionAsync(
         RegisterPermissionRequest request
-    ) => await _inner.RegisterPermissionAsync(request);
+    ) => await inner.RegisterPermissionAsync(request);
 
     public async Task<RegisterUserWithAccountResult> RegisterUserWithAccountAsync(
         RegisterUserWithAccountRequest request
-    ) => await _inner.RegisterUserWithAccountAsync(request);
+    ) => await inner.RegisterUserWithAccountAsync(request);
 
     public async Task<RegisterUsersWithGroupResult> RegisterUsersWithGroupAsync(
         RegisterUsersWithGroupRequest request
-    ) => await _inner.RegisterUsersWithGroupAsync(request);
+    ) => await inner.RegisterUsersWithGroupAsync(request);
 
     public async Task<RegisterRolesWithGroupResult> RegisterRolesWithGroupAsync(
         RegisterRolesWithGroupRequest request
-    ) => await _inner.RegisterRolesWithGroupAsync(request);
+    ) => await inner.RegisterRolesWithGroupAsync(request);
 
     public async Task<RegisterRolesWithUserResult> RegisterRolesWithUserAsync(
         RegisterRolesWithUserRequest request
-    ) => await _inner.RegisterRolesWithUserAsync(request);
+    ) => await inner.RegisterRolesWithUserAsync(request);
 
     public async Task<RegisterApiKeyResult> RegisterApiKeyAsync(RegisterApiKeyRequest request) =>
-        await _inner.RegisterApiKeyAsync(request);
+        await inner.RegisterApiKeyAsync(request);
 
     public async Task<RegisterRolesWithApiKeyResult> RegisterRolesWithApiKeyAsync(
         RegisterRolesWithApiKeyRequest request
-    ) => await _inner.RegisterRolesWithApiKeyAsync(request);
+    ) => await inner.RegisterRolesWithApiKeyAsync(request);
 
     public async Task<RegisterApiKeysWithGroupResult> RegisterApiKeysWithGroupAsync(
         RegisterApiKeysWithGroupRequest request
-    ) => await _inner.RegisterApiKeysWithGroupAsync(request);
+    ) => await inner.RegisterApiKeysWithGroupAsync(request);
 
     public async Task<RegisterPermissionsWithRoleResult> RegisterPermissionsWithRoleAsync(
         RegisterPermissionsWithRoleRequest request
-    ) => await _inner.RegisterPermissionsWithRoleAsync(request);
+    ) => await inner.RegisterPermissionsWithRoleAsync(request);
 
     public async Task<RegisterPasswordResult> RegisterPasswordAsync(
         RegisterPasswordRequest request
     ) =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? await _inner.RegisterPasswordAsync(request)
+        authorizationProvider.IsNonSystemUserContext()
+            ? await inner.RegisterPasswordAsync(request)
             : new RegisterPasswordResult(
                 RegisterPasswordResultCode.UnauthorizedError,
                 "Unauthorized"
@@ -79,8 +74,8 @@ internal class RegistrationServiceAuthorizationDecorator(
     public async Task<StartPasskeyRegistrationResult> StartPasskeyRegistrationAsync(
         StartPasskeyRegistrationRequest request
     ) =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? await _inner.StartPasskeyRegistrationAsync(request)
+        authorizationProvider.IsNonSystemUserContext()
+            ? await inner.StartPasskeyRegistrationAsync(request)
             : new StartPasskeyRegistrationResult(
                 StartPasskeyRegistrationResultCode.UnauthorizedError,
                 "Unauthorized",
@@ -88,8 +83,8 @@ internal class RegistrationServiceAuthorizationDecorator(
             );
 
     public async Task<RegisterPasskeyResult> RegisterPasskeyAsync(RegisterPasskeyRequest request) =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? await _inner.RegisterPasskeyAsync(request)
+        authorizationProvider.IsNonSystemUserContext()
+            ? await inner.RegisterPasskeyAsync(request)
             : new RegisterPasskeyResult(
                 RegisterPasskeyResultCode.UnauthorizedError,
                 "Unauthorized",

@@ -1,6 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using Corely.Common.Extensions;
 using Corely.IAM.Extensions;
 using Corely.IAM.OAuthAuthorizationCodes.Models;
 using Corely.IAM.Security.Models;
@@ -20,25 +19,17 @@ internal class IdTokenProvider(
     public const string EMAIL_CLAIM = "email";
     public const string EMAIL_VERIFIED_CLAIM = "email_verified";
 
-    private readonly IIssuerKeyProcessor _issuerKeyProcessor = issuerKeyProcessor.ThrowIfNull(
-        nameof(issuerKeyProcessor)
-    );
-    private readonly ISecurityProvider _securityProvider = securityProvider.ThrowIfNull(
-        nameof(securityProvider)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-
     public async Task<string> WriteAsync(IdTokenSubject subject)
     {
-        var key = await _issuerKeyProcessor.GetSigningKeyAsync();
-        var credentials = _securityProvider.GetAsymmetricSigningCredentials(
+        var key = await issuerKeyProcessor.GetSigningKeyAsync();
+        var credentials = securityProvider.GetAsymmetricSigningCredentials(
             key.ProviderName,
-            _securityProvider.DecryptWithSystemKey(key.EncryptedPrivateKey),
+            securityProvider.DecryptWithSystemKey(key.EncryptedPrivateKey),
             true
         );
         credentials.Key.KeyId = AccountJsonWebKey.IssuerKeyIdFor(key.Version);
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         List<Claim> claims =
         [
             new(JwtRegisteredClaimNames.Sub, subject.User.Id.ToString()),

@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.BasicAuths.Entities;
 using Corely.IAM.EmailVerifications.Entities;
@@ -41,49 +40,9 @@ internal class EmailVerificationProcessor(
     ILogger<EmailVerificationProcessor> logger
 ) : IEmailVerificationProcessor
 {
-    private readonly IRepo<EmailVerificationEntity> _verificationRepo =
-        verificationRepo.ThrowIfNull(nameof(verificationRepo));
-    private readonly IRepo<EmailVerificationChallengeEntity> _challengeRepo =
-        challengeRepo.ThrowIfNull(nameof(challengeRepo));
-    private readonly IRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IRepo<BasicAuthEntity> _basicAuthRepo = basicAuthRepo.ThrowIfNull(
-        nameof(basicAuthRepo)
-    );
-    private readonly IRepo<TotpAuthEntity> _totpAuthRepo = totpAuthRepo.ThrowIfNull(
-        nameof(totpAuthRepo)
-    );
-    private readonly IRepo<PasskeyEntity> _passkeyRepo = passkeyRepo.ThrowIfNull(
-        nameof(passkeyRepo)
-    );
-    private readonly IRepo<RecoveryCodeEntity> _recoveryCodeRepo = recoveryCodeRepo.ThrowIfNull(
-        nameof(recoveryCodeRepo)
-    );
-    private readonly IRepo<FederatedIdentityEntity> _federatedIdentityRepo =
-        federatedIdentityRepo.ThrowIfNull(nameof(federatedIdentityRepo));
-    private readonly IRepo<PasswordRecoveryEntity> _passwordRecoveryRepo =
-        passwordRecoveryRepo.ThrowIfNull(nameof(passwordRecoveryRepo));
-    private readonly IAuthenticationProvider _authenticationProvider =
-        authenticationProvider.ThrowIfNull(nameof(authenticationProvider));
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly EmailVerificationRequirement _requirement = requirement.ThrowIfNull(
-        nameof(requirement)
-    );
-    private readonly IHashProviderFactory _hashProviderFactory = hashProviderFactory.ThrowIfNull(
-        nameof(hashProviderFactory)
-    );
-    private readonly IamHashCodes _hashCodes = hashCodes.ThrowIfNull(nameof(hashCodes));
-    private readonly ISecretProvider _secretProvider = secretProvider.ThrowIfNull(
-        nameof(secretProvider)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<EmailVerificationProcessor> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<RequestEmailVerificationResult> RequestForUserAsync(Guid userId)
     {
-        var user = await _userRepo.GetAsync(u => u.Id == userId);
+        var user = await userRepo.GetAsync(u => u.Id == userId);
         if (user == null)
             return new(RequestEmailVerificationResultCode.UserNotFoundError, "User not found");
 
@@ -101,7 +60,7 @@ internal class EmailVerificationProcessor(
                 "Sign in again to get a new link"
             );
 
-        var user = await _userRepo.GetAsync(u => u.Id == challenge.UserId);
+        var user = await userRepo.GetAsync(u => u.Id == challenge.UserId);
         if (user == null)
             return new(RequestEmailVerificationResultCode.UserNotFoundError, "User not found");
 
@@ -123,7 +82,7 @@ internal class EmailVerificationProcessor(
                 "This link is not valid"
             );
 
-        var user = await _userRepo.GetAsync(u => u.Id == verification.UserId);
+        var user = await userRepo.GetAsync(u => u.Id == verification.UserId);
         if (user == null)
             return new(
                 VerifyEmailResultCode.EmailVerificationNotFoundError,
@@ -160,10 +119,10 @@ internal class EmailVerificationProcessor(
             );
 
         verification.CompletedUtc = utcNow;
-        await _verificationRepo.UpdateAsync(verification);
+        await verificationRepo.UpdateAsync(verification);
         await MarkVerifiedAsync(user, EmailProof.Link, keptIdentityId: null, utcNow);
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Email verification {EmailVerificationId} confirmed for user {UserId}",
             verification.Id,
             user.Id
@@ -181,7 +140,7 @@ internal class EmailVerificationProcessor(
                 null
             );
 
-        var user = await _userRepo.GetAsync(u => u.Id == challenge.UserId);
+        var user = await userRepo.GetAsync(u => u.Id == challenge.UserId);
         if (user == null)
             return new(
                 GetEmailVerificationStatusResultCode.ChallengeNotFoundError,
@@ -189,7 +148,7 @@ internal class EmailVerificationProcessor(
                 null
             );
 
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         var latest = await LatestLinkAsync(user.Id, user.Email);
         var utcNow = Now();
         var nextResendUtc = latest?.SentUtc.AddSeconds(policy.EmailVerificationResendSeconds);
@@ -217,10 +176,10 @@ internal class EmailVerificationProcessor(
     public async Task<string> CreateChallengeAsync(Guid userId, string deviceId, Guid? accountId)
     {
         var user =
-            await _userRepo.GetAsync(u => u.Id == userId)
+            await userRepo.GetAsync(u => u.Id == userId)
             ?? throw new InvalidOperationException($"User {userId} not found");
 
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         var utcNow = Now();
         var latest = await LatestLinkAsync(user.Id, user.Email);
         var linkExpiresUtc =
@@ -233,7 +192,7 @@ internal class EmailVerificationProcessor(
                 : (await SendLinkAsync(user)).ExpiresUtc
                     ?? utcNow.AddSeconds(policy.EmailVerificationTtlSeconds);
 
-        var secret = _secretProvider.CreateSecret();
+        var secret = secretProvider.CreateSecret();
         var challenge = new EmailVerificationChallengeEntity
         {
             Id = Guid.CreateVersion7(),
@@ -243,7 +202,7 @@ internal class EmailVerificationProcessor(
             AccountId = accountId,
             ExpiresUtc = ChallengeExpiresUtc(linkExpiresUtc, policy.EmailVerificationTtlSeconds),
         };
-        await _challengeRepo.CreateAsync(challenge);
+        await challengeRepo.CreateAsync(challenge);
 
         return new EmailVerificationToken(challenge.Id, secret).ToString();
     }
@@ -256,7 +215,7 @@ internal class EmailVerificationProcessor(
         if (challenge == null)
             return new(EmailVerificationChallengeOutcomeCode.NotFound);
 
-        var user = await _userRepo.GetAsync(u => u.Id == challenge.UserId);
+        var user = await userRepo.GetAsync(u => u.Id == challenge.UserId);
         if (user == null)
             return new(EmailVerificationChallengeOutcomeCode.NotFound);
 
@@ -264,7 +223,7 @@ internal class EmailVerificationProcessor(
             return new(EmailVerificationChallengeOutcomeCode.Pending);
 
         challenge.CompletedUtc = Now();
-        await _challengeRepo.UpdateAsync(challenge);
+        await challengeRepo.UpdateAsync(challenge);
 
         return new(
             EmailVerificationChallengeOutcomeCode.Confirmed,
@@ -276,23 +235,23 @@ internal class EmailVerificationProcessor(
 
     public async Task MarkVerifiedAsync(Guid userId, EmailProof proof, Guid? keptIdentityId = null)
     {
-        var user = await _userRepo.GetAsync(u => u.Id == userId);
+        var user = await userRepo.GetAsync(u => u.Id == userId);
         if (user != null)
             await MarkVerifiedAsync(user, proof, keptIdentityId, Now());
     }
 
     public async Task<bool> ReplaceUnconfirmedHolderAsync(string email)
     {
-        if (!await _requirement.AppliesAsync())
+        if (!await requirement.AppliesAsync())
             return false;
 
-        var holder = await _userRepo.GetAsync(u => u.Email == email);
+        var holder = await userRepo.GetAsync(u => u.Email == email);
         if (holder == null || holder.EmailVerifiedUtc != null)
             return false;
 
         var deleted = await DeleteUnconfirmedAsync(holder.Id);
         if (deleted)
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Replaced unconfirmed user {UserId} holding an email a new sign up claimed",
                 holder.Id
             );
@@ -305,9 +264,7 @@ internal class EmailVerificationProcessor(
 
         var verification = await FindVerificationAsync(request.Token);
         var user =
-            verification == null
-                ? null
-                : await _userRepo.GetAsync(u => u.Id == verification.UserId);
+            verification == null ? null : await userRepo.GetAsync(u => u.Id == verification.UserId);
         if (
             verification == null
             || user == null
@@ -336,16 +293,16 @@ internal class EmailVerificationProcessor(
 
         // Only while confirmation applies is an unconfirmed user sure to have done nothing; on a
         // host without it the user may be in real use, so it is signed out rather than deleted.
-        var removed = await _requirement.AppliesAsync() && await DeleteUnconfirmedAsync(user.Id);
+        var removed = await requirement.AppliesAsync() && await DeleteUnconfirmedAsync(user.Id);
         if (!removed)
         {
             var utcNow = Now();
             await InvalidatePendingLinksAsync(user.Id, utcNow);
-            await _challengeRepo.ExecuteDeleteAsync(c => c.UserId == user.Id);
-            await _authenticationProvider.RevokeAllUserAuthTokensAsync(user.Id);
+            await challengeRepo.ExecuteDeleteAsync(c => c.UserId == user.Id);
+            await authenticationProvider.RevokeAllUserAuthTokensAsync(user.Id);
         }
 
-        _logger.LogWarning(
+        logger.LogWarning(
             "The owner of the email on unconfirmed user {UserId} said they did not sign up",
             user.Id
         );
@@ -354,7 +311,7 @@ internal class EmailVerificationProcessor(
 
     private async Task<bool> DeleteUnconfirmedAsync(Guid userId)
     {
-        var holder = await _userRepo.GetAsync(
+        var holder = await userRepo.GetAsync(
             u => u.Id == userId,
             include: q => q.Include(u => u.Accounts).Include(u => u.Groups).Include(u => u.Roles)
         );
@@ -365,13 +322,13 @@ internal class EmailVerificationProcessor(
         holder.Accounts?.Clear();
         holder.Groups?.Clear();
         holder.Roles?.Clear();
-        await _userRepo.DeleteAsync(holder);
+        await userRepo.DeleteAsync(holder);
         return true;
     }
 
     public async Task<bool> MustConfirmEmailAsync(Guid userId) =>
-        await _requirement.AppliesAsync()
-        && await _userRepo.AnyAsync(u => u.Id == userId && u.EmailVerifiedUtc == null);
+        await requirement.AppliesAsync()
+        && await userRepo.AnyAsync(u => u.Id == userId && u.EmailVerifiedUtc == null);
 
     private async Task MarkVerifiedAsync(
         UserEntity user,
@@ -387,38 +344,38 @@ internal class EmailVerificationProcessor(
         // on a host without it every user is unconfirmed, real ones included.
         if (
             (proof is EmailProof.PasswordRecovery or EmailProof.IdentityProviderClaim)
-            && await _requirement.AppliesAsync()
+            && await requirement.AppliesAsync()
         )
             await TakeOverAsync(user, proof, keptIdentityId);
 
         user.EmailVerifiedUtc = utcNow;
-        await _userRepo.UpdateAsync(user);
+        await userRepo.UpdateAsync(user);
         await InvalidatePendingLinksAsync(user.Id, utcNow);
     }
 
     private async Task TakeOverAsync(UserEntity user, EmailProof proof, Guid? keptIdentityId)
     {
         if (proof != EmailProof.PasswordRecovery)
-            await _basicAuthRepo.ExecuteDeleteAsync(b => b.UserId == user.Id);
+            await basicAuthRepo.ExecuteDeleteAsync(b => b.UserId == user.Id);
 
-        await _totpAuthRepo.ExecuteDeleteAsync(t => t.UserId == user.Id);
-        await _passkeyRepo.ExecuteDeleteAsync(p => p.UserId == user.Id);
-        await _recoveryCodeRepo.ExecuteDeleteAsync(r => r.UserId == user.Id);
+        await totpAuthRepo.ExecuteDeleteAsync(t => t.UserId == user.Id);
+        await passkeyRepo.ExecuteDeleteAsync(p => p.UserId == user.Id);
+        await recoveryCodeRepo.ExecuteDeleteAsync(r => r.UserId == user.Id);
         user.PreferredSecondFactor = null;
         user.WebAuthnUserHandle = null;
-        await _federatedIdentityRepo.ExecuteDeleteAsync(f =>
+        await federatedIdentityRepo.ExecuteDeleteAsync(f =>
             f.UserId == user.Id && (!keptIdentityId.HasValue || f.Id != keptIdentityId.Value)
         );
-        await _authenticationProvider.RevokeAllUserAuthTokensAsync(user.Id);
+        await authenticationProvider.RevokeAllUserAuthTokensAsync(user.Id);
 
         var utcNow = Now();
-        await _passwordRecoveryRepo.ExecuteUpdateAsync(
+        await passwordRecoveryRepo.ExecuteUpdateAsync(
             r => r.UserId == user.Id && r.CompletedUtc == null && r.InvalidatedUtc == null,
             s => s.SetProperty(r => r.InvalidatedUtc, utcNow)
         );
-        await _challengeRepo.ExecuteDeleteAsync(c => c.UserId == user.Id);
+        await challengeRepo.ExecuteDeleteAsync(c => c.UserId == user.Id);
 
-        _logger.LogWarning(
+        logger.LogWarning(
             "Took over unconfirmed user {UserId} on proof of its email by {EmailProof}",
             user.Id,
             proof
@@ -433,7 +390,7 @@ internal class EmailVerificationProcessor(
                 "This email is already confirmed"
             );
 
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         var utcNow = Now();
 
         var latest = await LatestLinkAsync(user.Id, email: null);
@@ -447,7 +404,7 @@ internal class EmailVerificationProcessor(
 
         await InvalidatePendingLinksAsync(user.Id, utcNow);
 
-        var secret = _secretProvider.CreateSecret();
+        var secret = secretProvider.CreateSecret();
         var verification = new EmailVerificationEntity
         {
             Id = Guid.CreateVersion7(),
@@ -457,7 +414,7 @@ internal class EmailVerificationProcessor(
             ExpiresUtc = utcNow.AddSeconds(policy.EmailVerificationTtlSeconds),
             SentUtc = utcNow,
         };
-        await _verificationRepo.CreateAsync(verification);
+        await verificationRepo.CreateAsync(verification);
 
         var token = new EmailVerificationToken(verification.Id, secret).ToString();
         var (delivery, deliveryMessage) = await DeliverAsync(
@@ -471,7 +428,7 @@ internal class EmailVerificationProcessor(
             )
         );
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Created email verification {EmailVerificationId} for user {UserId}: {Delivery}",
             verification.Id,
             user.Id,
@@ -493,19 +450,19 @@ internal class EmailVerificationProcessor(
         EmailVerificationDelivery delivery
     )
     {
-        if (_requirement.Sender == null)
+        if (requirement.Sender == null)
             return (EmailVerificationDeliveryStatus.NotAttempted, null);
 
         try
         {
-            var result = await _requirement.Sender.SendAsync(delivery);
+            var result = await requirement.Sender.SendAsync(delivery);
             return result.ResultCode == EmailVerificationSendResultCode.Sent
                 ? (EmailVerificationDeliveryStatus.Sent, result.Message)
                 : (EmailVerificationDeliveryStatus.Failed, result.Message);
         }
         catch (Exception ex)
         {
-            _logger.LogError(
+            logger.LogError(
                 ex,
                 "Email verification sender failed for verification {EmailVerificationId}",
                 delivery.VerificationId
@@ -515,13 +472,13 @@ internal class EmailVerificationProcessor(
     }
 
     private Task<EmailVerificationEntity?> LatestLinkAsync(Guid userId, string? email) =>
-        _verificationRepo.GetAsync(
+        verificationRepo.GetAsync(
             v => v.UserId == userId && (email == null || v.Email == email),
             orderBy: q => q.OrderByDescending(v => v.SentUtc)
         );
 
     private Task InvalidatePendingLinksAsync(Guid userId, DateTime utcNow) =>
-        _verificationRepo.ExecuteUpdateAsync(
+        verificationRepo.ExecuteUpdateAsync(
             v => v.UserId == userId && v.CompletedUtc == null && v.InvalidatedUtc == null,
             s => s.SetProperty(v => v.InvalidatedUtc, utcNow)
         );
@@ -531,7 +488,7 @@ internal class EmailVerificationProcessor(
         if (!EmailVerificationToken.TryParse(token, out var parsed))
             return null;
 
-        var verification = await _verificationRepo.GetAsync(v => v.Id == parsed.Id);
+        var verification = await verificationRepo.GetAsync(v => v.Id == parsed.Id);
         return verification != null && Verify(verification.SecretHash, parsed.Secret)
             ? verification
             : null;
@@ -542,7 +499,7 @@ internal class EmailVerificationProcessor(
         if (!EmailVerificationToken.TryParse(token, out var parsed))
             return null;
 
-        var challenge = await _challengeRepo.GetAsync(c => c.Id == parsed.Id);
+        var challenge = await challengeRepo.GetAsync(c => c.Id == parsed.Id);
         return
             challenge != null
             && challenge.CompletedUtc == null
@@ -557,12 +514,12 @@ internal class EmailVerificationProcessor(
         DateTime linkExpiresUtc
     )
     {
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         challenge.ExpiresUtc = ChallengeExpiresUtc(
             linkExpiresUtc,
             policy.EmailVerificationTtlSeconds
         );
-        await _challengeRepo.UpdateAsync(challenge);
+        await challengeRepo.UpdateAsync(challenge);
     }
 
     internal static DateTime ChallengeExpiresUtc(DateTime linkExpiresUtc, int ttlSeconds) =>
@@ -570,11 +527,11 @@ internal class EmailVerificationProcessor(
 
     private string Hash(string secret) =>
         secret
-            .ToHashedValueFromPlainText(_hashProviderFactory, _hashCodes.TokenHashCode)
+            .ToHashedValueFromPlainText(hashProviderFactory, hashCodes.TokenHashCode)
             .ToHashString()!;
 
     private bool Verify(string storedHash, string secret) =>
-        storedHash.ToHashedValue(_hashProviderFactory).Verify(secret);
+        storedHash.ToHashedValue(hashProviderFactory).Verify(secret);
 
-    private DateTime Now() => _timeProvider.GetUtcNow().UtcDateTime;
+    private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
 }

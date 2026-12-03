@@ -12,6 +12,7 @@ using Corely.IAM.Models;
 using Corely.IAM.Passkeys.Enums;
 using Corely.IAM.Passkeys.Models;
 using Corely.IAM.Passkeys.Processors;
+using Corely.IAM.Security.Entities;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Security.Models;
 using Corely.IAM.Security.Providers;
@@ -1182,6 +1183,52 @@ public class AuthenticationServiceTests
 
         Assert.Equal(RenewAuthTokenResultCode.SessionExpiredError, result.ResultCode);
         _userContextSetterMock.Verify(m => m.SetUserContext(It.IsAny<UserContext>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("another-app")]
+    public async Task RenewAuthTokenAsync_RefusesWithoutRenewing_WhenTheTokenBelongsToAnotherClient(
+        string? issuedTo
+    )
+    {
+        _sessionTokenProviderMock
+            .Setup(m => m.BeginRenewalAsync(It.IsAny<string>()))
+            .ReturnsAsync(
+                new SessionTokenRenewal(
+                    SessionTokenRenewalCode.Ready,
+                    new AuthTokenEntity { OAuthClientId = issuedTo }
+                )
+            );
+
+        var result = await _authenticationService.RenewAuthTokenAsync(
+            new RenewAuthTokenRequest("token", "this-app")
+        );
+
+        Assert.Equal(RenewAuthTokenResultCode.InvalidAuthTokenError, result.ResultCode);
+        _authenticationProviderMock.Verify(
+            m => m.RenewUserAuthTokenAsync(It.IsAny<SessionTokenRenewal>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task RenewAuthTokenAsync_Renews_WhenTheTokenBelongsToTheClient()
+    {
+        _sessionTokenProviderMock
+            .Setup(m => m.BeginRenewalAsync(It.IsAny<string>()))
+            .ReturnsAsync(
+                new SessionTokenRenewal(
+                    SessionTokenRenewalCode.Ready,
+                    new AuthTokenEntity { OAuthClientId = "this-app" }
+                )
+            );
+
+        var result = await _authenticationService.RenewAuthTokenAsync(
+            new RenewAuthTokenRequest("token", "this-app")
+        );
+
+        Assert.Equal(RenewAuthTokenResultCode.Success, result.ResultCode);
     }
 
     [Fact]

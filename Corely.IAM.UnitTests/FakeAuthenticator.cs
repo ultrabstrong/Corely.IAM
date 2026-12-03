@@ -7,7 +7,7 @@ using Corely.IAM.Passkeys.Models;
 
 namespace Corely.IAM.UnitTests;
 
-internal sealed class FakeAuthenticator : IDisposable
+internal sealed class FakeAuthenticator(ECDsa? ecdsa, RSA? rsa) : IDisposable
 {
     public const string RP_ID = "example.com";
     public const string ORIGIN = "https://example.com";
@@ -16,15 +16,6 @@ internal sealed class FakeAuthenticator : IDisposable
     private const byte ATTESTED_CREDENTIAL_DATA = 0x40;
     private const int ES256 = -7;
     private const int RS256 = -257;
-
-    private readonly ECDsa? _ecdsa;
-    private readonly RSA? _rsa;
-
-    private FakeAuthenticator(ECDsa? ecdsa, RSA? rsa)
-    {
-        _ecdsa = ecdsa;
-        _rsa = rsa;
-    }
 
     public static FakeAuthenticator Es256() =>
         new(ECDsa.Create(ECCurve.NamedCurves.nistP256), null);
@@ -35,11 +26,11 @@ internal sealed class FakeAuthenticator : IDisposable
 
     public string CredentialId => Base64Url.EncodeToString(CredentialIdBytes);
 
-    public int Algorithm => _ecdsa != null ? ES256 : RS256;
+    public int Algorithm => ecdsa != null ? ES256 : RS256;
 
     public string PublicKey =>
         Base64Url.EncodeToString(
-            _ecdsa?.ExportSubjectPublicKeyInfo() ?? _rsa!.ExportSubjectPublicKeyInfo()
+            ecdsa?.ExportSubjectPublicKeyInfo() ?? rsa!.ExportSubjectPublicKeyInfo()
         );
 
     public uint SignCount { get; set; }
@@ -77,11 +68,8 @@ internal sealed class FakeAuthenticator : IDisposable
             .. SHA256.HashData(Base64Url.DecodeFromChars(clientData)),
         ];
         var signature =
-            _ecdsa?.SignData(
-                signed,
-                HashAlgorithmName.SHA256,
-                DSASignatureFormat.Rfc3279DerSequence
-            ) ?? _rsa!.SignData(signed, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            ecdsa?.SignData(signed, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)
+            ?? rsa!.SignData(signed, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         return new(
             CredentialId,
             Base64Url.EncodeToString(authenticatorData),
@@ -134,7 +122,7 @@ internal sealed class FakeAuthenticator : IDisposable
 
     public void Dispose()
     {
-        _ecdsa?.Dispose();
-        _rsa?.Dispose();
+        ecdsa?.Dispose();
+        rsa?.Dispose();
     }
 }

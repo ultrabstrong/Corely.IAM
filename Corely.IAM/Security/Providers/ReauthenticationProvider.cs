@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.BasicAuths.Entities;
 using Corely.IAM.BasicAuths.Models;
@@ -25,28 +24,6 @@ internal class ReauthenticationProvider(
     IUserContextProvider userContextProvider
 ) : IReauthenticationProvider
 {
-    private readonly IRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IBasicAuthProcessor _basicAuthProcessor = basicAuthProcessor.ThrowIfNull(
-        nameof(basicAuthProcessor)
-    );
-    private readonly ISecondFactorProvider _secondFactorProvider = secondFactorProvider.ThrowIfNull(
-        nameof(secondFactorProvider)
-    );
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly IReadonlyRepo<BasicAuthEntity> _basicAuthRepo = basicAuthRepo.ThrowIfNull(
-        nameof(basicAuthRepo)
-    );
-    private readonly IReadonlyRepo<AuthTokenEntity> _authTokenRepo = authTokenRepo.ThrowIfNull(
-        nameof(authTokenRepo)
-    );
-    private readonly IFederatedIdentityProcessor _federatedIdentityProcessor =
-        federatedIdentityProcessor.ThrowIfNull(nameof(federatedIdentityProcessor));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-
     public async Task<ReauthenticationResult> VerifyAccountKeyProofAsync(
         Guid userId,
         AccountKeyProof proof
@@ -63,12 +40,12 @@ internal class ReauthenticationProvider(
         string? currentPassword
     )
     {
-        if (await _basicAuthRepo.AnyAsync(b => b.UserId == userId))
+        if (await basicAuthRepo.AnyAsync(b => b.UserId == userId))
         {
             return await VerifyCurrentPasswordAsync(userId, currentPassword);
         }
 
-        if (!await _federatedIdentityProcessor.HasAnyAsync(userId))
+        if (!await federatedIdentityProcessor.HasAnyAsync(userId))
         {
             return new(
                 ReauthenticationResultCode.NoReauthenticationMethodError,
@@ -76,21 +53,21 @@ internal class ReauthenticationProvider(
             );
         }
 
-        var userEntity = await _userRepo.GetAsync(u => u.Id == userId);
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var userEntity = await userRepo.GetAsync(u => u.Id == userId);
+        var policy = await securityPolicyProvider.GetPolicyAsync();
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         if (userEntity?.LockedUtc?.AddSeconds(policy.LockoutCooldownSeconds) > now)
         {
             return new(ReauthenticationResultCode.UserLockedError, "User is locked out");
         }
 
-        var tokenId = _userContextProvider.GetUserContext()?.AuthTokenId;
+        var tokenId = userContextProvider.GetUserContext()?.AuthTokenId;
         var sessionId = tokenId is null
             ? null
-            : (await _authTokenRepo.GetAsync(t => t.Id == tokenId))?.SessionId;
+            : (await authTokenRepo.GetAsync(t => t.Id == tokenId))?.SessionId;
         return
             sessionId is { } id
-            && await _federatedIdentityProcessor.ConsumeReauthenticationAsync(userId, id)
+            && await federatedIdentityProcessor.ConsumeReauthenticationAsync(userId, id)
             ? ReauthenticationResult.Succeeded
             : new(
                 ReauthenticationResultCode.FederatedSignInRequiredError,
@@ -111,7 +88,7 @@ internal class ReauthenticationProvider(
             );
         }
 
-        var userEntity = await _userRepo.GetAsync(u => u.Id == userId);
+        var userEntity = await userRepo.GetAsync(u => u.Id == userId);
         if (userEntity == null)
         {
             return new(
@@ -120,8 +97,8 @@ internal class ReauthenticationProvider(
             );
         }
 
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var policy = await securityPolicyProvider.GetPolicyAsync();
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         if (userEntity.LockedUtc != null)
         {
             if (userEntity.LockedUtc.Value.AddSeconds(policy.LockoutCooldownSeconds) > now)
@@ -133,7 +110,7 @@ internal class ReauthenticationProvider(
             userEntity.FailedLoginsSinceLastSuccess = 0;
         }
 
-        var verifyResult = await _basicAuthProcessor.VerifyBasicAuthAsync(
+        var verifyResult = await basicAuthProcessor.VerifyBasicAuthAsync(
             new(userId, currentPassword)
         );
         if (verifyResult.ResultCode == VerifyBasicAuthResultCode.UserNotFoundError)
@@ -156,7 +133,7 @@ internal class ReauthenticationProvider(
         {
             userEntity.LockedUtc = now;
         }
-        await _userRepo.UpdateAsync(userEntity);
+        await userRepo.UpdateAsync(userEntity);
 
         return new(
             ReauthenticationResultCode.InvalidCurrentPasswordError,
@@ -169,7 +146,7 @@ internal class ReauthenticationProvider(
         SecondFactorProof proof
     )
     {
-        if (!(await _secondFactorProvider.GetSecondFactorsAsync(userId)).Any)
+        if (!(await secondFactorProvider.GetSecondFactorsAsync(userId)).Any)
         {
             return ReauthenticationResult.Succeeded;
         }
@@ -183,12 +160,12 @@ internal class ReauthenticationProvider(
         }
 
         var verified = proof.PasskeyAssertion is { } assertion
-            ? await _secondFactorProvider.VerifyPasskeyAsync(
+            ? await secondFactorProvider.VerifyPasskeyAsync(
                 userId,
                 assertion,
                 PasskeyChallengePurpose.Reauthenticate
             )
-            : await _secondFactorProvider.VerifyCodeAsync(userId, proof.Code!);
+            : await secondFactorProvider.VerifyCodeAsync(userId, proof.Code!);
         return verified
             ? ReauthenticationResult.Succeeded
             : new(ReauthenticationResultCode.InvalidSecondFactorError, "Invalid second factor");

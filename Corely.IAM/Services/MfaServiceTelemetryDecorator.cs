@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.RecoveryCodes.Models;
@@ -13,66 +12,61 @@ internal class MfaServiceTelemetryDecorator(
     ILogger<MfaServiceTelemetryDecorator> logger
 ) : IMfaService
 {
-    private readonly IMfaService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<MfaServiceTelemetryDecorator> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<EnableTotpResult> EnableTotpAsync(EnableTotpRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(MfaService),
             request,
-            () => _inner.EnableTotpAsync(request),
+            () => inner.EnableTotpAsync(request),
             logResult: false
         );
 
     public async Task<ConfirmTotpResult> ConfirmTotpAsync(ConfirmTotpRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(MfaService),
             request,
-            () => _inner.ConfirmTotpAsync(request),
+            () => inner.ConfirmTotpAsync(request),
             logResult: true
         );
 
     public async Task<DisableTotpResult> DisableTotpAsync(DisableTotpRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(MfaService),
             request,
-            () => _inner.DisableTotpAsync(request),
+            () => inner.DisableTotpAsync(request),
             logResult: true
         );
 
     public async Task<RegenerateRecoveryCodesResult> RegenerateRecoveryCodesAsync(
         RegenerateRecoveryCodesRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(MfaService),
             request,
-            () => _inner.RegenerateRecoveryCodesAsync(request),
+            () => inner.RegenerateRecoveryCodesAsync(request),
             logResult: false
         );
 
     public async Task<SecondFactorStatusResult> GetSecondFactorStatusAsync() =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(MfaService),
-            _inner.GetSecondFactorStatusAsync,
+            inner.GetSecondFactorStatusAsync,
             logResult: true
         );
 
     public async Task<ModifyResult> ModifyPreferredSecondFactorAsync(
         UpdatePreferredSecondFactorRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(MfaService),
             request,
-            () => _inner.ModifyPreferredSecondFactorAsync(request),
+            () => inner.ModifyPreferredSecondFactorAsync(request),
             logResult: true
         );
 
     public async Task<StartPasskeyVerificationResult> StartPasskeyReauthenticationAsync() =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(MfaService),
-            _inner.StartPasskeyReauthenticationAsync,
+            inner.StartPasskeyReauthenticationAsync,
             logResult: false
         );
 }

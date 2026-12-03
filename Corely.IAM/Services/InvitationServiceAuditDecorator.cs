@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
@@ -16,44 +15,39 @@ internal class InvitationServiceAuditDecorator(
 {
     private const string SERVICE = nameof(IInvitationService);
 
-    private readonly IInvitationService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuditProvider _auditProvider = auditProvider.ThrowIfNull(
-        nameof(auditProvider)
-    );
-
     public Task<CreateInvitationResult> CreateInvitationAsync(CreateInvitationRequest request) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnAccount(AuthAction.Update, request.AccountId),
-            () => _inner.CreateInvitationAsync(request),
+            () => inner.CreateInvitationAsync(request),
             r => AuditOutcome.Of(r.ResultCode, r.InvitationId)
         );
 
     public Task<AcceptInvitationResult> AcceptInvitationAsync(AcceptInvitationRequest request) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Update, Account.RESOURCE_TYPE)
             {
                 AccountId = Guid.Empty,
             },
-            () => _inner.AcceptInvitationAsync(request),
+            () => inner.AcceptInvitationAsync(request),
             r => AuditOutcome.Of(r.ResultCode, r.AccountId) with { AccountId = r.AccountId }
         );
 
     public Task<RevokeInvitationResult> RevokeInvitationAsync(RevokeInvitationRequest request) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnAccount(AuthAction.Update, request.AccountId) with
             {
                 ResourceIds = [request.AccountId, request.InvitationId],
             },
-            () => _inner.RevokeInvitationAsync(request),
+            () => inner.RevokeInvitationAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<RetrieveListResult<Invitation>> ListInvitationsAsync(
         ListInvitationsRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnAccount(AuthAction.Read, request.AccountId),
-            () => _inner.ListInvitationsAsync(request),
+            () => inner.ListInvitationsAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 

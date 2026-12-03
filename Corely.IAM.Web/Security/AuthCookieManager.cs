@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Microsoft.AspNetCore.Http;
 
 namespace Corely.IAM.Web.Security;
@@ -13,8 +12,6 @@ internal class AuthCookieManager(TimeProvider timeProvider) : IAuthCookieManager
     // The request still carries the old cookie after the middleware renews, so the new token
     // travels with the request for whatever signs in later in it.
     internal const string RENEWED_AUTH_TOKEN_ITEM = "Corely.IAM.Web.RenewedAuthToken";
-
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
 
     public void SetAuthCookies(
         IResponseCookies cookies,
@@ -67,7 +64,7 @@ internal class AuthCookieManager(TimeProvider timeProvider) : IAuthCookieManager
                     Secure = context.Request.IsHttps,
                     SameSite = SameSiteMode.Strict,
                     Path = "/",
-                    Expires = _timeProvider.GetUtcNow().AddDays(90),
+                    Expires = timeProvider.GetUtcNow().AddDays(90),
                 }
             );
         }

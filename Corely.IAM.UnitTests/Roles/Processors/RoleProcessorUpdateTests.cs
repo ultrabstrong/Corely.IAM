@@ -39,7 +39,6 @@ public class RoleProcessorUpdateTests
             _serviceFactory.GetRequiredService<IRepo<RoleEntity>>(),
             _serviceFactory.GetRequiredService<IReadonlyRepo<AccountEntity>>(),
             _serviceFactory.GetRequiredService<IReadonlyRepo<PermissionEntity>>(),
-            _mockUserContextProvider.Object,
             _serviceFactory.GetRequiredService<IValidationProvider>(),
             _serviceFactory.GetRequiredService<ILogger<RoleProcessor>>()
         );

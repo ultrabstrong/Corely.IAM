@@ -6,7 +6,6 @@ namespace Corely.IAM.UnitTests.Audits.Decorators;
 
 public class AuditDecoratorCoverageTests
 {
-    private const string INNER_FIELD = "_inner";
     private const string AUDIT_DECORATOR_SUFFIX = "AuditDecorator";
     private const string AUTHORIZATION_DECORATOR_SUFFIX = "AuthorizationDecorator";
     private const string TELEMETRY_DECORATOR_SUFFIX = "TelemetryDecorator";
@@ -77,7 +76,8 @@ public class AuditDecoratorCoverageTests
             chain.Add(current.GetType());
             current = current
                 .GetType()
-                .GetField(INNER_FIELD, BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+                .FirstOrDefault(f => f.FieldType == serviceInterface)
                 ?.GetValue(current);
         }
         return chain;

@@ -581,6 +581,16 @@ What turned out differently:
     browser session and an app session side by side, with the app named and its device under it.
 17. **Proved in DocsToData on a local build**, with its `iam-schema.sql` regenerated: its web app,
     unit and integration tests pass.
+18. **A code's session takes the code's id as its session id.** A request that finds the code already
+    used ends every session from that code with one update by session id, so it never has to re-read
+    the code, whose stale tracked copy would not show the winning session. The session is created
+    before the code is claimed, and the claim records `RedeemedUtc` and `AuthTokenId` together. Of
+    requests presenting one code at once, one gets tokens and the session ends anyway, as RFC 6749
+    asks for a code used twice.
+19. **The refresh grant is bound to its client.** It needs a registered `client_id` and refuses a refresh
+    token whose session belongs to another app, or to none, before the token rotates
+    (`RenewAuthTokenRequest.OAuthClientId`).
+
 ## Sources
 
 | # | Source |

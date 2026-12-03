@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Models;
 using Corely.IAM.Passkeys.Entities;
@@ -28,30 +27,9 @@ internal class PasskeyProcessor(
 {
     private const string NOT_CONFIGURED = "Passkeys are not set up on this host";
 
-    private readonly IRepo<PasskeyEntity> _passkeyRepo = passkeyRepo.ThrowIfNull(
-        nameof(passkeyRepo)
-    );
-    private readonly IRepo<PasskeyChallengeEntity> _challengeRepo = challengeRepo.ThrowIfNull(
-        nameof(challengeRepo)
-    );
-    private readonly IRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IReadonlyRepo<TotpAuthEntity> _totpAuthRepo = totpAuthRepo.ThrowIfNull(
-        nameof(totpAuthRepo)
-    );
-    private readonly IWebAuthnProvider _webAuthnProvider = webAuthnProvider.ThrowIfNull(
-        nameof(webAuthnProvider)
-    );
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<PasskeyProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<StartPasskeyRegistrationResult> StartPasskeyRegistrationAsync(Guid userId)
     {
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         if (policy.PasskeyRelyingParty is not { } relyingParty)
         {
             return new(
@@ -61,7 +39,7 @@ internal class PasskeyProcessor(
             );
         }
 
-        var user = await _userRepo.GetAsync(u => u.Id == userId);
+        var user = await userRepo.GetAsync(u => u.Id == userId);
         if (user == null)
         {
             return new(
@@ -73,8 +51,8 @@ internal class PasskeyProcessor(
 
         if (user.WebAuthnUserHandle == null)
         {
-            user.WebAuthnUserHandle = _webAuthnProvider.CreateUserHandle();
-            await _userRepo.UpdateAsync(user);
+            user.WebAuthnUserHandle = webAuthnProvider.CreateUserHandle();
+            await userRepo.UpdateAsync(user);
         }
 
         var challenge = await CreateChallengeAsync(
@@ -83,12 +61,12 @@ internal class PasskeyProcessor(
             null,
             policy.MfaChallengeTimeoutSeconds
         );
-        var existing = await _passkeyRepo.ListAsync(p => p.UserId == userId);
+        var existing = await passkeyRepo.ListAsync(p => p.UserId == userId);
 
         return new(
             StartPasskeyRegistrationResultCode.Success,
             string.Empty,
-            _webAuthnProvider.CreationOptionsJson(
+            webAuthnProvider.CreationOptionsJson(
                 relyingParty,
                 user.WebAuthnUserHandle,
                 user.Username,
@@ -105,11 +83,11 @@ internal class PasskeyProcessor(
         RegisterPasskeyRequest request
     )
     {
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
             return Failed(RegisterPasskeyResultCode.ValidationError, validation.Message);
 
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         if (policy.PasskeyRelyingParty is not { } relyingParty)
             return Failed(RegisterPasskeyResultCode.PasskeysNotConfiguredError, NOT_CONFIGURED);
 
@@ -127,14 +105,14 @@ internal class PasskeyProcessor(
             );
         }
 
-        var check = _webAuthnProvider.CheckAttestation(
+        var check = webAuthnProvider.CheckAttestation(
             request.Attestation,
             challenge.Challenge,
             relyingParty
         );
         if (!check.IsValid)
         {
-            _logger.LogDebug(
+            logger.LogDebug(
                 "Passkey attestation for UserId {UserId} refused: {ResultCode}",
                 userId,
                 check.ResultCode
@@ -145,7 +123,7 @@ internal class PasskeyProcessor(
             );
         }
 
-        if (await _passkeyRepo.AnyAsync(p => p.CredentialId == request.Attestation.CredentialId))
+        if (await passkeyRepo.AnyAsync(p => p.CredentialId == request.Attestation.CredentialId))
         {
             return Failed(
                 RegisterPasskeyResultCode.CredentialExistsError,
@@ -155,21 +133,21 @@ internal class PasskeyProcessor(
 
         var name = string.IsNullOrWhiteSpace(request.Name)
             ? Passkey.DefaultName(
-                await _passkeyRepo.QueryAsync(q =>
+                await passkeyRepo.QueryAsync(q =>
                     q.Where(p => p.UserId == userId).Select(p => p.Name)
                 )
             )
             : request.Name.Trim();
         var entity = request.Attestation.ToEntity(userId, name, check);
-        await _passkeyRepo.CreateAsync(entity);
+        await passkeyRepo.CreateAsync(entity);
 
-        _logger.LogDebug("Passkey {PasskeyId} registered for UserId {UserId}", entity.Id, userId);
+        logger.LogDebug("Passkey {PasskeyId} registered for UserId {UserId}", entity.Id, userId);
         return new(RegisterPasskeyResultCode.Success, string.Empty, entity.Id, null);
     }
 
     public async Task<RetrieveSingleResult<List<Passkey>>> ListPasskeysAsync(Guid userId)
     {
-        var passkeys = await _passkeyRepo.ListAsync(
+        var passkeys = await passkeyRepo.ListAsync(
             p => p.UserId == userId,
             orderBy: q => q.OrderBy(p => p.CreatedUtc)
         );
@@ -183,30 +161,30 @@ internal class PasskeyProcessor(
 
     public async Task<ModifyResult> ModifyPasskeyAsync(Guid userId, UpdatePasskeyRequest request)
     {
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
             return new(ModifyResultCode.ValidationError, validation.Message);
 
-        var passkey = await _passkeyRepo.GetAsync(p =>
+        var passkey = await passkeyRepo.GetAsync(p =>
             p.Id == request.PasskeyId && p.UserId == userId
         );
         if (passkey == null)
             return new(ModifyResultCode.NotFoundError, "Passkey not found");
 
         passkey.Name = request.Name.Trim();
-        await _passkeyRepo.UpdateAsync(passkey);
+        await passkeyRepo.UpdateAsync(passkey);
         return new(ModifyResultCode.Success, string.Empty);
     }
 
     public async Task<DeregisterPasskeyResult> DeregisterPasskeyAsync(Guid userId, Guid passkeyId)
     {
-        var passkey = await _passkeyRepo.GetAsync(p => p.Id == passkeyId && p.UserId == userId);
+        var passkey = await passkeyRepo.GetAsync(p => p.Id == passkeyId && p.UserId == userId);
         if (passkey == null)
             return new(DeregisterPasskeyResultCode.NotFoundError, "Passkey not found");
 
-        await _passkeyRepo.DeleteAsync(passkey);
+        await passkeyRepo.DeleteAsync(passkey);
 
-        _logger.LogDebug("Passkey {PasskeyId} removed for UserId {UserId}", passkeyId, userId);
+        logger.LogDebug("Passkey {PasskeyId} removed for UserId {UserId}", passkeyId, userId);
         return new(DeregisterPasskeyResultCode.Success, string.Empty);
     }
 
@@ -216,7 +194,7 @@ internal class PasskeyProcessor(
         Guid? mfaChallengeId
     )
     {
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         if (policy.PasskeyRelyingParty is not { } relyingParty)
         {
             return new(
@@ -226,7 +204,7 @@ internal class PasskeyProcessor(
             );
         }
 
-        var passkeys = await _passkeyRepo.ListAsync(p => p.UserId == userId);
+        var passkeys = await passkeyRepo.ListAsync(p => p.UserId == userId);
         if (passkeys.Count == 0)
         {
             return new(
@@ -246,7 +224,7 @@ internal class PasskeyProcessor(
         return new(
             StartPasskeyVerificationResultCode.Success,
             string.Empty,
-            _webAuthnProvider.RequestOptionsJson(
+            webAuthnProvider.RequestOptionsJson(
                 relyingParty,
                 challenge,
                 policy.MfaChallengeTimeoutSeconds,
@@ -262,7 +240,7 @@ internal class PasskeyProcessor(
         Guid? mfaChallengeId
     )
     {
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
         if (policy.PasskeyRelyingParty is not { } relyingParty)
             return false;
 
@@ -275,7 +253,7 @@ internal class PasskeyProcessor(
         if (challenge == null)
             return false;
 
-        var passkey = await _passkeyRepo.GetAsync(p =>
+        var passkey = await passkeyRepo.GetAsync(p =>
             p.CredentialId == assertion.CredentialId && p.UserId == userId
         );
         if (passkey == null)
@@ -283,12 +261,12 @@ internal class PasskeyProcessor(
 
         if (assertion.UserHandle != null)
         {
-            var user = await _userRepo.GetAsync(u => u.Id == userId);
+            var user = await userRepo.GetAsync(u => u.Id == userId);
             if (user?.WebAuthnUserHandle != assertion.UserHandle)
                 return false;
         }
 
-        var check = _webAuthnProvider.CheckAssertion(
+        var check = webAuthnProvider.CheckAssertion(
             assertion,
             challenge.Challenge,
             relyingParty,
@@ -296,7 +274,7 @@ internal class PasskeyProcessor(
         );
         if (!check.IsValid)
         {
-            _logger.LogDebug(
+            logger.LogDebug(
                 "Passkey assertion for UserId {UserId} refused: {ResultCode}",
                 userId,
                 check.ResultCode
@@ -306,21 +284,21 @@ internal class PasskeyProcessor(
 
         passkey.SignCount = check.SignCount;
         passkey.IsUserVerified = check.UserVerified;
-        passkey.LastUsedUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        await _passkeyRepo.UpdateAsync(passkey);
+        passkey.LastUsedUtc = timeProvider.GetUtcNow().UtcDateTime;
+        await passkeyRepo.UpdateAsync(passkey);
         return true;
     }
 
     public Task<int> CountPasskeysAsync(Guid userId) =>
-        _passkeyRepo.CountAsync(p => p.UserId == userId);
+        passkeyRepo.CountAsync(p => p.UserId == userId);
 
     public async Task<int> CountPasskeyOnlyUsersAsync()
     {
-        var userIds = await _passkeyRepo.QueryAsync(q => q.Select(p => p.UserId).Distinct());
+        var userIds = await passkeyRepo.QueryAsync(q => q.Select(p => p.UserId).Distinct());
         if (userIds.Count == 0)
             return 0;
 
-        var withTotp = await _totpAuthRepo.QueryAsync(q =>
+        var withTotp = await totpAuthRepo.QueryAsync(q =>
             q.Where(t => t.IsEnabled && userIds.Contains(t.UserId)).Select(t => t.UserId)
         );
         return userIds.Except(withTotp).Count();
@@ -333,8 +311,8 @@ internal class PasskeyProcessor(
         int timeoutSeconds
     )
     {
-        var challenge = _webAuthnProvider.CreateChallenge();
-        await _challengeRepo.CreateAsync(
+        var challenge = webAuthnProvider.CreateChallenge();
+        await challengeRepo.CreateAsync(
             new PasskeyChallengeEntity
             {
                 Id = Guid.CreateVersion7(),
@@ -342,7 +320,7 @@ internal class PasskeyProcessor(
                 Purpose = purpose,
                 Challenge = challenge,
                 MfaChallengeId = mfaChallengeId,
-                ExpiresUtc = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(timeoutSeconds),
+                ExpiresUtc = timeProvider.GetUtcNow().UtcDateTime.AddSeconds(timeoutSeconds),
             }
         );
         return challenge;
@@ -358,8 +336,8 @@ internal class PasskeyProcessor(
         if (ClientData.Parse(clientDataJson) is not { } clientData)
             return null;
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var challenge = await _challengeRepo.GetAsync(c =>
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var challenge = await challengeRepo.GetAsync(c =>
             c.Challenge == clientData.Challenge
             && c.UserId == userId
             && c.Purpose == purpose
@@ -370,7 +348,7 @@ internal class PasskeyProcessor(
             return null;
 
         challenge.UsedUtc = now;
-        await _challengeRepo.UpdateAsync(challenge);
+        await challengeRepo.UpdateAsync(challenge);
         return challenge.ExpiresUtc > now ? challenge : null;
     }
 

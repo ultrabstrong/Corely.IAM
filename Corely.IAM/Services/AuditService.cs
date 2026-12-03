@@ -1,5 +1,4 @@
 using System.Text;
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.ApiKeys.Entities;
@@ -36,28 +35,6 @@ internal class AuditService(
     private const int ID_BATCH_SIZE = 500;
     private const string CSV_LINE_BREAK = "\r\n";
 
-    private readonly IRepo<AuditEntryEntity> _entryRepo = entryRepo.ThrowIfNull(nameof(entryRepo));
-    private readonly IRepo<AccountAuditSettingsEntity> _accountSettingsRepo =
-        accountSettingsRepo.ThrowIfNull(nameof(accountSettingsRepo));
-    private readonly IRepo<PlatformSettingsEntity> _platformSettingsRepo =
-        platformSettingsRepo.ThrowIfNull(nameof(platformSettingsRepo));
-    private readonly IReadonlyRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IReadonlyRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IReadonlyRepo<ApiKeyEntity> _apiKeyRepo = apiKeyRepo.ThrowIfNull(
-        nameof(apiKeyRepo)
-    );
-    private readonly IAuditAccessProvider _auditAccessProvider = auditAccessProvider.ThrowIfNull(
-        nameof(auditAccessProvider)
-    );
-    private readonly IAuditPolicy _auditPolicy = auditPolicy.ThrowIfNull(nameof(auditPolicy));
-    private readonly AuditSettingsCache _auditSettingsCache = auditSettingsCache.ThrowIfNull(
-        nameof(auditSettingsCache)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<AuditService> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<RetrieveListResult<AuditEntry>> ListEntriesAsync(
         ListAuditEntriesRequest request
     )
@@ -68,11 +45,11 @@ internal class AuditService(
         if (request.Take <= 0)
             throw new ArgumentOutOfRangeException(nameof(request), "Take must be positive.");
 
-        var access = await _auditAccessProvider.GetAccessAsync(AuthAction.Read);
+        var access = await auditAccessProvider.GetAccessAsync(AuthAction.Read);
         var visible = access.VisibleEntries();
         var matching = (request.Filter ?? new AuditEntryFilter()).ToPredicate();
 
-        var entities = await _entryRepo.QueryAsync(q =>
+        var entities = await entryRepo.QueryAsync(q =>
             q.Where(visible)
                 .Where(matching)
                 .OrderByDescending(e => e.OccurredUtc)
@@ -80,7 +57,7 @@ internal class AuditService(
                 .Skip(request.Skip)
                 .Take(request.Take)
         );
-        var totalCount = await _entryRepo.EvaluateAsync(
+        var totalCount = await entryRepo.EvaluateAsync(
             (q, ct) => q.Where(visible).Where(matching).CountAsync(ct)
         );
 
@@ -94,11 +71,11 @@ internal class AuditService(
 
     public async Task<RetrieveSingleResult<AuditEntry>> GetEntryAsync(Guid entryId)
     {
-        var access = await _auditAccessProvider.GetAccessAsync(AuthAction.Read);
+        var access = await auditAccessProvider.GetAccessAsync(AuthAction.Read);
         var visible = access.VisibleEntries();
 
         var entity = (
-            await _entryRepo.QueryAsync(q => q.Where(e => e.Id == entryId).Where(visible).Take(1))
+            await entryRepo.QueryAsync(q => q.Where(e => e.Id == entryId).Where(visible).Take(1))
         ).FirstOrDefault();
         if (entity is null)
         {
@@ -123,11 +100,11 @@ internal class AuditService(
     {
         ArgumentNullException.ThrowIfNull(filter, nameof(filter));
 
-        var access = await _auditAccessProvider.GetAccessAsync(AuthAction.Read);
+        var access = await auditAccessProvider.GetAccessAsync(AuthAction.Read);
         var visible = access.VisibleEntries();
         var matching = filter.ToPredicate();
 
-        var entities = await _entryRepo.QueryAsync(q =>
+        var entities = await entryRepo.QueryAsync(q =>
             q.Where(visible)
                 .Where(matching)
                 .OrderByDescending(e => e.OccurredUtc)
@@ -157,10 +134,10 @@ internal class AuditService(
 
     public async Task<ListAuditAccountsResult> ListAuditAccountsAsync(AuthAction action)
     {
-        var access = await _auditAccessProvider.GetAccessAsync(action);
+        var access = await auditAccessProvider.GetAccessAsync(action);
         var accountIds = access.AccountIds.ToList();
 
-        var accounts = await _accountRepo.QueryAsync(q =>
+        var accounts = await accountRepo.QueryAsync(q =>
             (access.Everything ? q : q.Where(a => accountIds.Contains(a.Id)))
                 .OrderBy(a => a.AccountName)
                 .Select(a => new AuditAccountOption(a.Id, a.AccountName))
@@ -177,7 +154,7 @@ internal class AuditService(
 
     private async Task<List<AuditAccountOption>> DeletedAccountsAsync(HashSet<Guid> liveAccountIds)
     {
-        var entryAccountIds = await _entryRepo.QueryAsync(q =>
+        var entryAccountIds = await entryRepo.QueryAsync(q =>
             q.Where(e => e.AccountId != null).Select(e => e.AccountId!.Value).Distinct()
         );
         var deletedIds = entryAccountIds.Where(id => !liveAccountIds.Contains(id)).ToList();
@@ -202,7 +179,7 @@ internal class AuditService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
         var predicate = request.ToPredicate();
-        var count = await _entryRepo.EvaluateAsync((q, ct) => q.Where(predicate).CountAsync(ct));
+        var count = await entryRepo.EvaluateAsync((q, ct) => q.Where(predicate).CountAsync(ct));
         return new PurgeAuditEntriesResult(
             PurgeAuditEntriesResultCode.Success,
             string.Empty,
@@ -214,11 +191,11 @@ internal class AuditService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
         var predicate = request.ToPredicate();
-        var count = await _entryRepo.EvaluateAsync(
+        var count = await entryRepo.EvaluateAsync(
             (q, ct) => q.Where(predicate).ExecuteDeleteAsync(ct)
         );
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Purged {Count} audit entries for account {AccountId} older than {OlderThanUtc}",
             count,
             request.AccountId,
@@ -233,8 +210,8 @@ internal class AuditService(
 
     public async Task<GetAccountAuditSettingsResult> GetAccountSettingsAsync(Guid accountId)
     {
-        var platform = await _auditPolicy.GetPlatformSettingsAsync();
-        var settings = await _auditPolicy.GetAccountSettingsAsync(accountId);
+        var platform = await auditPolicy.GetPlatformSettingsAsync();
+        var settings = await auditPolicy.GetAccountSettingsAsync(accountId);
         return settings is null
             ? new GetAccountAuditSettingsResult(
                 RetrieveResultCode.NotFoundError,
@@ -258,7 +235,7 @@ internal class AuditService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        if (!await _accountRepo.AnyAsync(a => a.Id == request.AccountId))
+        if (!await accountRepo.AnyAsync(a => a.Id == request.AccountId))
             return new ModifyResult(
                 ModifyResultCode.NotFoundError,
                 $"Account {request.AccountId} not found"
@@ -267,7 +244,7 @@ internal class AuditService(
         if (!request.AccountMemberActions.IsKnown() || !request.PlatformMemberActions.IsKnown())
             return new ModifyResult(ModifyResultCode.ValidationError, "Unknown audit actions");
 
-        var platform = await _auditPolicy.GetPlatformSettingsAsync();
+        var platform = await auditPolicy.GetPlatformSettingsAsync();
         if (request.RetentionDays < 0 || request.RetentionDays > platform.AuditMaxRetentionDays)
             return new ModifyResult(
                 ModifyResultCode.ValidationError,
@@ -280,27 +257,23 @@ internal class AuditService(
             request.PlatformMemberActions,
             request.RetentionDays
         );
-        var entity = await _accountSettingsRepo.GetAsync(s => s.AccountId == request.AccountId);
+        var entity = await accountSettingsRepo.GetAsync(s => s.AccountId == request.AccountId);
         if (entity is null)
         {
-            await _accountSettingsRepo.CreateAsync(settings.ToEntity());
+            await accountSettingsRepo.CreateAsync(settings.ToEntity());
         }
         else
         {
             entity.Apply(settings);
-            await _accountSettingsRepo.UpdateAsync(entity);
+            await accountSettingsRepo.UpdateAsync(entity);
         }
 
-        _auditSettingsCache.InvalidateAccount(request.AccountId);
+        auditSettingsCache.InvalidateAccount(request.AccountId);
         return new ModifyResult(ModifyResultCode.Success, string.Empty);
     }
 
     public async Task<GetPlatformSettingsResult> GetPlatformSettingsAsync() =>
-        new(
-            RetrieveResultCode.Success,
-            string.Empty,
-            await _auditPolicy.GetPlatformSettingsAsync()
-        );
+        new(RetrieveResultCode.Success, string.Empty, await auditPolicy.GetPlatformSettingsAsync());
 
     public async Task<ModifyResult> UpdatePlatformSettingsAsync(PlatformSettings settings)
     {
@@ -319,41 +292,41 @@ internal class AuditService(
                 "Maximum retention cannot be negative"
             );
 
-        var entity = await _platformSettingsRepo.GetAsync(p =>
+        var entity = await platformSettingsRepo.GetAsync(p =>
             p.Id == PlatformSettingsEntity.SINGLE_ROW_ID
         );
         if (entity is null)
         {
-            await _platformSettingsRepo.CreateAsync(settings.ToEntity());
+            await platformSettingsRepo.CreateAsync(settings.ToEntity());
         }
         else
         {
             entity.Apply(settings);
-            await _platformSettingsRepo.UpdateAsync(entity);
+            await platformSettingsRepo.UpdateAsync(entity);
         }
 
-        _auditSettingsCache.InvalidatePlatform();
+        auditSettingsCache.InvalidatePlatform();
         return new ModifyResult(ModifyResultCode.Success, string.Empty);
     }
 
     public async Task<DeleteExpiredAuditEntriesResult> DeleteExpiredEntriesAsync()
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var maxRetentionDays = await _auditPolicy.RetentionDaysAsync(null);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var maxRetentionDays = await auditPolicy.RetentionDaysAsync(null);
 
         var maxCutoff = now.AddDays(-maxRetentionDays);
-        var deleted = await _entryRepo.EvaluateAsync(
+        var deleted = await entryRepo.EvaluateAsync(
             (q, ct) => q.Where(e => e.OccurredUtc < maxCutoff).ExecuteDeleteAsync(ct)
         );
 
-        var accountIds = await _entryRepo.QueryAsync(q =>
+        var accountIds = await entryRepo.QueryAsync(q =>
             q.Where(e => e.AccountId != null).Select(e => e.AccountId!.Value).Distinct()
         );
 
         var byRetention = new Dictionary<int, List<Guid>>();
         foreach (var accountId in accountIds)
         {
-            var days = await _auditPolicy.RetentionDaysAsync(accountId);
+            var days = await auditPolicy.RetentionDaysAsync(accountId);
             if (days >= maxRetentionDays)
                 continue;
             if (!byRetention.TryGetValue(days, out var ids))
@@ -367,7 +340,7 @@ internal class AuditService(
             foreach (var batch in ids.Chunk(ID_BATCH_SIZE))
             {
                 var batchIds = batch.ToList();
-                deleted += await _entryRepo.EvaluateAsync(
+                deleted += await entryRepo.EvaluateAsync(
                     (q, ct) =>
                         q.Where(e =>
                                 e.AccountId != null
@@ -379,7 +352,7 @@ internal class AuditService(
             }
         }
 
-        _logger.LogInformation("Deleted {Count} expired audit entries", deleted);
+        logger.LogInformation("Deleted {Count} expired audit entries", deleted);
         return new DeleteExpiredAuditEntriesResult(
             DeleteExpiredAuditEntriesResultCode.Success,
             string.Empty,
@@ -400,7 +373,7 @@ internal class AuditService(
             apiKeyIds.Count == 0
                 ? []
                 : (
-                    await _apiKeyRepo.QueryAsync(q =>
+                    await apiKeyRepo.QueryAsync(q =>
                         q.Where(k => apiKeyIds.Contains(k.Id)).Select(k => new { k.Id, k.Name })
                     )
                 ).ToDictionary(k => k.Id, k => k.Name);
@@ -429,7 +402,7 @@ internal class AuditService(
             return [];
 
         var names = (
-            await _userRepo.QueryAsync(q =>
+            await userRepo.QueryAsync(q =>
                 q.Where(u => userIds.Contains(u.Id)).Select(u => new { u.Id, u.Username })
             )
         ).ToDictionary(u => u.Id, u => u.Username);
@@ -438,7 +411,7 @@ internal class AuditService(
         if (missing.Count == 0)
             return names;
 
-        var deletions = await _entryRepo.QueryAsync(q =>
+        var deletions = await entryRepo.QueryAsync(q =>
             q.Where(e =>
                     e.Service == nameof(IDeregistrationService)
                     && e.Operation == nameof(IDeregistrationService.DeregisterUserAsync)
@@ -461,7 +434,7 @@ internal class AuditService(
             return [];
 
         var names = (
-            await _accountRepo.QueryAsync(q =>
+            await accountRepo.QueryAsync(q =>
                 q.Where(a => accountIds.Contains(a.Id)).Select(a => new { a.Id, a.AccountName })
             )
         ).ToDictionary(a => a.Id, a => a.AccountName);
@@ -470,7 +443,7 @@ internal class AuditService(
         if (missing.Count == 0)
             return names;
 
-        var deletions = await _entryRepo.QueryAsync(q =>
+        var deletions = await entryRepo.QueryAsync(q =>
             q.Where(e =>
                     e.Service == nameof(IDeregistrationService)
                     && e.Operation == nameof(IDeregistrationService.DeregisterAccountAsync)

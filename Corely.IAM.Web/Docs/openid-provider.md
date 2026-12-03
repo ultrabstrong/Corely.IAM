@@ -82,6 +82,8 @@ response carries `Cache-Control: no-store`.
    `openid`) and `scope`. The access token is an IAM session token: send it as
    `Authorization: Bearer` to the host's API, renew it with the `refresh_token` grant, and end it with
    `POST {prefix}/signout` from [`MapIAMTokenEndpoints`](bearer-api.md).
+8. The `refresh_token` grant takes the app's `client_id` too, and refuses a refresh token issued to
+   any other app, or to a browser, with `invalid_grant` before anything is renewed.
 
 `prompt` takes `login` (sign in again first), `select_account`, `create` (open sign up) and `none`
 (answer `login_required`, `account_selection_required` or `interaction_required` without showing

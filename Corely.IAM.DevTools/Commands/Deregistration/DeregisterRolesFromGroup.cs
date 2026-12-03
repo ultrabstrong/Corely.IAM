@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
@@ -8,30 +7,16 @@ namespace Corely.IAM.DevTools.Commands.Deregistration;
 
 internal partial class Deregistration : CommandBase
 {
-    internal class DeregisterRolesFromGroup : CommandBase
+    internal class DeregisterRolesFromGroup(
+        IDeregistrationService deregistrationService,
+        IAuthenticationService authenticationService
+    ) : CommandBase("roles-from-group", "Deregister roles from a group")
     {
         [Argument("Filepath to deregister roles from group request json", true)]
         private string RequestJsonFile { get; init; } = null!;
 
         [Option("-c", "--create", Description = "Create sample json file at path")]
         private bool Create { get; init; }
-
-        private readonly IDeregistrationService _deregistrationService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public DeregisterRolesFromGroup(
-            IDeregistrationService deregistrationService,
-            IAuthenticationService authenticationService
-        )
-            : base("roles-from-group", "Deregister roles from a group")
-        {
-            _deregistrationService = deregistrationService.ThrowIfNull(
-                nameof(deregistrationService)
-            );
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
 
         protected override async Task ExecuteAsync()
         {
@@ -53,7 +38,7 @@ internal partial class Deregistration : CommandBase
 
         private async Task DeregisterRolesFromGroupAsync()
         {
-            if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
+            if (!await SetUserContextFromAuthTokenFileAsync(authenticationService))
                 return;
 
             var request =
@@ -65,7 +50,7 @@ internal partial class Deregistration : CommandBase
 
             foreach (var deregisterRequest in request)
             {
-                var result = await _deregistrationService.DeregisterRolesFromGroupAsync(
+                var result = await deregistrationService.DeregisterRolesFromGroupAsync(
                     deregisterRequest
                 );
                 Console.WriteLine(JsonSerializer.Serialize(result));

@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.Accounts.Processors;
 using Corely.IAM.ApiKeys.Models;
@@ -38,49 +37,16 @@ internal class RetrievalService(
     IPasskeyProcessor passkeyProcessor
 ) : IRetrievalService
 {
-    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
-        nameof(passkeyProcessor)
-    );
-    private readonly IPermissionProcessor _permissionProcessor = permissionProcessor.ThrowIfNull(
-        nameof(permissionProcessor)
-    );
-    private readonly IGroupProcessor _groupProcessor = groupProcessor.ThrowIfNull(
-        nameof(groupProcessor)
-    );
-    private readonly IRoleProcessor _roleProcessor = roleProcessor.ThrowIfNull(
-        nameof(roleProcessor)
-    );
-    private readonly IUserProcessor _userProcessor = userProcessor.ThrowIfNull(
-        nameof(userProcessor)
-    );
-    private readonly IAccountProcessor _accountProcessor = accountProcessor.ThrowIfNull(
-        nameof(accountProcessor)
-    );
-    private readonly IApiKeyProcessor _apiKeyProcessor = apiKeyProcessor.ThrowIfNull(
-        nameof(apiKeyProcessor)
-    );
-    private readonly ISecurityProvider _securityProvider = securityProvider.ThrowIfNull(
-        nameof(securityProvider)
-    );
-    private readonly ISymmetricEncryptionProviderFactory _symmetricEncryptionProviderFactory =
-        symmetricEncryptionProviderFactory.ThrowIfNull(nameof(symmetricEncryptionProviderFactory));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IAccountKeyProcessor _accountKeyProcessor = accountKeyProcessor.ThrowIfNull(
-        nameof(accountKeyProcessor)
-    );
-
     public async Task<RetrieveListResult<Permission>> ListPermissionsAsync(
         ListPermissionsRequest request
-    ) => (await _permissionProcessor.ListPermissionsAsync(request)).ToRetrieveListResult();
+    ) => (await permissionProcessor.ListPermissionsAsync(request)).ToRetrieveListResult();
 
     public async Task<RetrieveSingleResult<Permission>> GetPermissionAsync(
         Guid permissionId,
         bool hydrate = false
     )
     {
-        var result = await _permissionProcessor.GetPermissionByIdAsync(
+        var result = await permissionProcessor.GetPermissionByIdAsync(
             permissionId,
             hydrate,
             GetCurrentAccountScope()
@@ -98,11 +64,11 @@ internal class RetrievalService(
     }
 
     public async Task<RetrieveListResult<Group>> ListGroupsAsync(ListGroupsRequest request) =>
-        (await _groupProcessor.ListGroupsAsync(request)).ToRetrieveListResult();
+        (await groupProcessor.ListGroupsAsync(request)).ToRetrieveListResult();
 
     public async Task<RetrieveSingleResult<Group>> GetGroupAsync(Guid groupId, bool hydrate = false)
     {
-        var result = await _groupProcessor.GetGroupByIdAsync(
+        var result = await groupProcessor.GetGroupByIdAsync(
             groupId,
             hydrate,
             GetCurrentAccountScope()
@@ -117,11 +83,11 @@ internal class RetrievalService(
     }
 
     public async Task<RetrieveListResult<Role>> ListRolesAsync(ListRolesRequest request) =>
-        (await _roleProcessor.ListRolesAsync(request)).ToRetrieveListResult();
+        (await roleProcessor.ListRolesAsync(request)).ToRetrieveListResult();
 
     public async Task<RetrieveSingleResult<Role>> GetRoleAsync(Guid roleId, bool hydrate = false)
     {
-        var result = await _roleProcessor.GetRoleByIdAsync(
+        var result = await roleProcessor.GetRoleByIdAsync(
             roleId,
             hydrate,
             GetCurrentAccountScope()
@@ -136,14 +102,14 @@ internal class RetrievalService(
     }
 
     public async Task<RetrieveListResult<ApiKey>> ListApiKeysAsync(ListApiKeysRequest request) =>
-        (await _apiKeyProcessor.ListApiKeysAsync(request)).ToRetrieveListResult();
+        (await apiKeyProcessor.ListApiKeysAsync(request)).ToRetrieveListResult();
 
     public async Task<RetrieveSingleResult<ApiKey>> GetApiKeyAsync(
         Guid apiKeyId,
         bool hydrate = false
     )
     {
-        var result = await _apiKeyProcessor.GetApiKeyByIdAsync(
+        var result = await apiKeyProcessor.GetApiKeyByIdAsync(
             apiKeyId,
             hydrate,
             GetCurrentAccountScope()
@@ -161,11 +127,11 @@ internal class RetrievalService(
     }
 
     public async Task<RetrieveListResult<User>> ListUsersAsync(ListUsersRequest request) =>
-        (await _userProcessor.ListUsersAsync(request)).ToRetrieveListResult();
+        (await userProcessor.ListUsersAsync(request)).ToRetrieveListResult();
 
     public async Task<RetrieveSingleResult<User>> GetUserAsync(Guid userId, bool hydrate = false)
     {
-        var result = await _userProcessor.GetUserByIdAsync(
+        var result = await userProcessor.GetUserByIdAsync(
             userId,
             hydrate,
             GetCurrentAccountScope()
@@ -180,14 +146,14 @@ internal class RetrievalService(
     }
 
     public async Task<RetrieveListResult<Account>> ListAccountsAsync(ListAccountsRequest request) =>
-        (await _accountProcessor.ListAccountsAsync(request)).ToRetrieveListResult();
+        (await accountProcessor.ListAccountsAsync(request)).ToRetrieveListResult();
 
     public async Task<RetrieveSingleResult<Account>> GetAccountAsync(
         Guid accountId,
         bool hydrate = false
     )
     {
-        var result = await _accountProcessor.GetAccountByIdAsync(accountId, hydrate);
+        var result = await accountProcessor.GetAccountByIdAsync(accountId, hydrate);
         var effectivePermissions = await GetEffectivePermissionsAsync(
             Account.RESOURCE_TYPE,
             accountId
@@ -206,7 +172,7 @@ internal class RetrievalService(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceType);
 
-        if (!HasUserInAnAccount(_userContextProvider.GetUserContext()))
+        if (!HasUserInAnAccount(userContextProvider.GetUserContext()))
         {
             return new RetrieveSingleResult<List<EffectivePermission>>(
                 RetrieveResultCode.UnauthorizedError,
@@ -229,11 +195,11 @@ internal class RetrievalService(
         Guid resourceId
     )
     {
-        var userContext = _userContextProvider.GetUserContext();
+        var userContext = userContextProvider.GetUserContext();
         if (!HasUserInAnAccount(userContext))
             return [];
 
-        return await _permissionProcessor.GetEffectivePermissionsForUserAsync(
+        return await permissionProcessor.GetEffectivePermissionsForUserAsync(
             resourceType,
             resourceId,
             userContext!.User!.Id,
@@ -245,13 +211,13 @@ internal class RetrievalService(
         userContext is { User: not null, IsSystemContext: false, CurrentAccount: not null };
 
     private AccountScope GetCurrentAccountScope() =>
-        _userContextProvider.GetUserContext()?.CurrentAccountScope ?? default;
+        userContextProvider.GetUserContext()?.CurrentAccountScope ?? default;
 
     public async Task<
         RetrieveSingleResult<IIamSymmetricEncryptionProvider>
     > GetAccountSymmetricEncryptionProviderAsync(Guid accountId)
     {
-        var keysResult = await _accountProcessor.GetAccountKeysAsync(accountId);
+        var keysResult = await accountProcessor.GetAccountKeysAsync(accountId);
         if (keysResult.ResultCode != RetrieveResultCode.Success || keysResult.Data == null)
         {
             return new RetrieveSingleResult<IIamSymmetricEncryptionProvider>(
@@ -273,8 +239,8 @@ internal class RetrievalService(
             );
         }
 
-        var provider = _securityProvider.BuildSymmetricEncryptionProvider([
-            .. symmetricKeyEntities.Select(k => k.ToModel(_symmetricEncryptionProviderFactory)),
+        var provider = securityProvider.BuildSymmetricEncryptionProvider([
+            .. symmetricKeyEntities.Select(k => k.ToModel(symmetricEncryptionProviderFactory)),
         ]);
         return new RetrieveSingleResult<IIamSymmetricEncryptionProvider>(
             RetrieveResultCode.Success,
@@ -288,7 +254,7 @@ internal class RetrievalService(
         RetrieveSingleResult<IIamAsymmetricEncryptionProvider>
     > GetAccountAsymmetricEncryptionProviderAsync(Guid accountId)
     {
-        var keysResult = await _accountProcessor.GetAccountKeysAsync(accountId);
+        var keysResult = await accountProcessor.GetAccountKeysAsync(accountId);
         if (keysResult.ResultCode != RetrieveResultCode.Success || keysResult.Data == null)
         {
             return new RetrieveSingleResult<IIamAsymmetricEncryptionProvider>(
@@ -310,8 +276,8 @@ internal class RetrievalService(
             );
         }
 
-        var provider = _securityProvider.BuildAsymmetricEncryptionProvider([
-            .. asymmetricKeyEntities.Select(k => k.ToModel(_symmetricEncryptionProviderFactory)),
+        var provider = securityProvider.BuildAsymmetricEncryptionProvider([
+            .. asymmetricKeyEntities.Select(k => k.ToModel(symmetricEncryptionProviderFactory)),
         ]);
         return new RetrieveSingleResult<IIamAsymmetricEncryptionProvider>(
             RetrieveResultCode.Success,
@@ -325,7 +291,7 @@ internal class RetrievalService(
         RetrieveSingleResult<IIamAsymmetricSignatureProvider>
     > GetAccountAsymmetricSignatureProviderAsync(Guid accountId)
     {
-        var keysResult = await _accountProcessor.GetAccountKeysAsync(accountId);
+        var keysResult = await accountProcessor.GetAccountKeysAsync(accountId);
         if (keysResult.ResultCode != RetrieveResultCode.Success || keysResult.Data == null)
         {
             return new RetrieveSingleResult<IIamAsymmetricSignatureProvider>(
@@ -347,8 +313,8 @@ internal class RetrievalService(
             );
         }
 
-        var provider = _securityProvider.BuildAsymmetricSignatureProvider([
-            .. asymmetricKeyEntities.Select(k => k.ToModel(_symmetricEncryptionProviderFactory)),
+        var provider = securityProvider.BuildAsymmetricSignatureProvider([
+            .. asymmetricKeyEntities.Select(k => k.ToModel(symmetricEncryptionProviderFactory)),
         ]);
         return new RetrieveSingleResult<IIamAsymmetricSignatureProvider>(
             RetrieveResultCode.Success,
@@ -362,7 +328,7 @@ internal class RetrievalService(
         Guid accountId
     )
     {
-        var result = await _accountKeyProcessor.GetJsonWebKeySetAsync(accountId);
+        var result = await accountKeyProcessor.GetJsonWebKeySetAsync(accountId);
         return new RetrieveSingleResult<AccountJsonWebKeySet>(
             result.ResultCode,
             result.Message,
@@ -372,13 +338,13 @@ internal class RetrievalService(
     }
 
     public Task<RevealAccountKeyResult> RevealAccountKeyAsync(RevealAccountKeyRequest request) =>
-        _accountKeyProcessor.RevealKeyAsync(request);
+        accountKeyProcessor.RevealKeyAsync(request);
 
     public async Task<
         RetrieveSingleResult<IIamSymmetricEncryptionProvider>
     > GetUserSymmetricEncryptionProviderAsync()
     {
-        var keysResult = await _userProcessor.GetCurrentUserKeysAsync();
+        var keysResult = await userProcessor.GetCurrentUserKeysAsync();
         if (keysResult.ResultCode != RetrieveResultCode.Success || keysResult.Data == null)
         {
             return new RetrieveSingleResult<IIamSymmetricEncryptionProvider>(
@@ -400,8 +366,8 @@ internal class RetrievalService(
             );
         }
 
-        var provider = _securityProvider.BuildSymmetricEncryptionProvider([
-            .. symmetricKeyEntities.Select(k => k.ToModel(_symmetricEncryptionProviderFactory)),
+        var provider = securityProvider.BuildSymmetricEncryptionProvider([
+            .. symmetricKeyEntities.Select(k => k.ToModel(symmetricEncryptionProviderFactory)),
         ]);
         return new RetrieveSingleResult<IIamSymmetricEncryptionProvider>(
             RetrieveResultCode.Success,
@@ -415,7 +381,7 @@ internal class RetrievalService(
         RetrieveSingleResult<IIamAsymmetricEncryptionProvider>
     > GetUserAsymmetricEncryptionProviderAsync()
     {
-        var keysResult = await _userProcessor.GetCurrentUserKeysAsync();
+        var keysResult = await userProcessor.GetCurrentUserKeysAsync();
         if (keysResult.ResultCode != RetrieveResultCode.Success || keysResult.Data == null)
         {
             return new RetrieveSingleResult<IIamAsymmetricEncryptionProvider>(
@@ -437,8 +403,8 @@ internal class RetrievalService(
             );
         }
 
-        var provider = _securityProvider.BuildAsymmetricEncryptionProvider([
-            .. asymmetricKeyEntities.Select(k => k.ToModel(_symmetricEncryptionProviderFactory)),
+        var provider = securityProvider.BuildAsymmetricEncryptionProvider([
+            .. asymmetricKeyEntities.Select(k => k.ToModel(symmetricEncryptionProviderFactory)),
         ]);
         return new RetrieveSingleResult<IIamAsymmetricEncryptionProvider>(
             RetrieveResultCode.Success,
@@ -452,7 +418,7 @@ internal class RetrievalService(
         RetrieveSingleResult<IIamAsymmetricSignatureProvider>
     > GetUserAsymmetricSignatureProviderAsync()
     {
-        var keysResult = await _userProcessor.GetCurrentUserKeysAsync();
+        var keysResult = await userProcessor.GetCurrentUserKeysAsync();
         if (keysResult.ResultCode != RetrieveResultCode.Success || keysResult.Data == null)
         {
             return new RetrieveSingleResult<IIamAsymmetricSignatureProvider>(
@@ -474,8 +440,8 @@ internal class RetrievalService(
             );
         }
 
-        var provider = _securityProvider.BuildAsymmetricSignatureProvider([
-            .. asymmetricKeyEntities.Select(k => k.ToModel(_symmetricEncryptionProviderFactory)),
+        var provider = securityProvider.BuildAsymmetricSignatureProvider([
+            .. asymmetricKeyEntities.Select(k => k.ToModel(symmetricEncryptionProviderFactory)),
         ]);
         return new RetrieveSingleResult<IIamAsymmetricSignatureProvider>(
             RetrieveResultCode.Success,
@@ -486,7 +452,7 @@ internal class RetrievalService(
     }
 
     public async Task<RetrieveSingleResult<List<Passkey>>> ListPasskeysAsync() =>
-        await _passkeyProcessor.ListPasskeysAsync(
-            _userContextProvider.GetUserContext()?.User?.Id ?? Guid.Empty
+        await passkeyProcessor.ListPasskeysAsync(
+            userContextProvider.GetUserContext()?.User?.Id ?? Guid.Empty
         );
 }

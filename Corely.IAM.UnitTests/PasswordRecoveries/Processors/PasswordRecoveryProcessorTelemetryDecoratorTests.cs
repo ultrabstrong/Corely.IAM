@@ -19,18 +19,6 @@ public class PasswordRecoveryProcessorTelemetryDecoratorTests
     }
 
     [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new PasswordRecoveryProcessorTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new PasswordRecoveryProcessorTelemetryDecorator(_mockInnerProcessor.Object, null!)
-        );
-
-    [Fact]
     public async Task RequestPasswordRecovery_DelegatesToInnerAndLogsResult()
     {
         var request = new RequestPasswordRecoveryRequest("user@example.com");

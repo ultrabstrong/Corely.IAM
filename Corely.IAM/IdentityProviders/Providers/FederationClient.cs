@@ -4,7 +4,6 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.IdentityProviders.Enums;
 using Corely.IAM.IdentityProviders.Models;
 using Corely.IAM.IdentityProviders.Types;
@@ -24,8 +23,6 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
     private const string CLIENT_ASSERTION_TYPE =
         "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
 
-    private readonly FederationHttp _http = http.ThrowIfNull(nameof(http));
-    private readonly ILogger<FederationClient> _logger = logger.ThrowIfNull(nameof(logger));
     private readonly ConcurrentDictionary<
         string,
         ConfigurationManager<OpenIdConnectConfiguration>
@@ -124,7 +121,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Could not reach {IdentityProvider} to complete a sign in: {Message}",
                 definition.Type,
                 ex.Message
@@ -201,7 +198,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
             }
             catch (SecurityTokenException ex)
             {
-                _logger.LogInformation(
+                logger.LogInformation(
                     "{IdentityProvider} returned an ID token that failed validation: {Message}",
                     definition.Type,
                     ex.Message
@@ -259,7 +256,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
             )
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "{IdentityProvider} returned an ID token without this sign in's nonce",
                 definition.Type
             );
@@ -302,7 +299,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
             : await definition.ReadIdentityAsync(
                 accessToken,
                 provider,
-                _http.Client,
+                http.Client,
                 CancellationToken.None
             );
     }
@@ -313,7 +310,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
         string tokenName
     )
     {
-        using var response = await _http.Client.SendAsync(request);
+        using var response = await http.Client.SendAsync(request);
         using var document = await TryParseAsync(response);
         if (
             response.IsSuccessStatusCode
@@ -324,7 +321,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
             return token.GetString();
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "{IdentityProvider} refused the authorization code ({StatusCode}): {Error}",
             definition.Type,
             (int)response.StatusCode,
@@ -359,7 +356,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Could not read {IdentityProvider}'s OpenID Connect discovery document: {Message}",
                 definition.Type,
                 ex.Message
@@ -377,7 +374,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
             url => new ConfigurationManager<OpenIdConnectConfiguration>(
                 url,
                 new OpenIdConnectConfigurationRetriever(),
-                new HttpDocumentRetriever(_http.Client)
+                new HttpDocumentRetriever(http.Client)
             )
         );
 

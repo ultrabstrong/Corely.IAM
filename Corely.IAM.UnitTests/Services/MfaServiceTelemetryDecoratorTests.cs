@@ -20,18 +20,6 @@ public class MfaServiceTelemetryDecoratorTests
     }
 
     [Fact]
-    public void Constructor_ThrowsOnNullInnerService() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new MfaServiceTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new MfaServiceTelemetryDecorator(_mockInnerService.Object, null!)
-        );
-
-    [Fact]
     public async Task EnableTotp_DelegatesToInner_WithoutLoggingTheSecret()
     {
         var expectedResult = new EnableTotpResult(

@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Mappers;
 using Corely.IAM.EmailVerifications.Entities;
@@ -25,7 +24,6 @@ internal class UserProcessor(
     IReadonlyRepo<RoleEntity> roleRepo,
     IUserOwnershipProcessor userOwnershipProcessor,
     ISecurityProvider securityProcessor,
-    ISymmetricEncryptionProviderFactory encryptionProviderFactory,
     IValidationProvider validationProvider,
     IUserContextProvider userContextProvider,
     IRepo<EmailVerificationEntity> emailVerificationRepo,
@@ -33,32 +31,12 @@ internal class UserProcessor(
     ILogger<UserProcessor> logger
 ) : IUserProcessor
 {
-    private readonly IRepo<EmailVerificationEntity> _emailVerificationRepo =
-        emailVerificationRepo.ThrowIfNull(nameof(emailVerificationRepo));
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly IRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IReadonlyRepo<RoleEntity> _roleRepo = roleRepo.ThrowIfNull(nameof(roleRepo));
-    private readonly IUserOwnershipProcessor _userOwnershipProcessor =
-        userOwnershipProcessor.ThrowIfNull(nameof(userOwnershipProcessor));
-    private readonly ISecurityProvider _securityProcessor = securityProcessor.ThrowIfNull(
-        nameof(securityProcessor)
-    );
-    private readonly ISymmetricEncryptionProviderFactory _encryptionProviderFactory =
-        encryptionProviderFactory.ThrowIfNull(nameof(encryptionProviderFactory));
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly ILogger<UserProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<CreateUserResult> CreateUserAsync(CreateUserRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
         var user = request.ToUser();
-        var validation = _validationProvider.ValidateAndLog(user);
+        var validation = validationProvider.ValidateAndLog(user);
         if (!validation.IsValid)
         {
             return new CreateUserResult(
@@ -68,7 +46,7 @@ internal class UserProcessor(
             );
         }
 
-        var existingUser = await _userRepo.GetAsync(u =>
+        var existingUser = await userRepo.GetAsync(u =>
             u.Username == request.Username || u.Email == request.Email
         );
 
@@ -78,12 +56,12 @@ internal class UserProcessor(
             bool emailExists = existingUser.Email == request.Email;
 
             if (usernameExists)
-                _logger.LogWarning(
+                logger.LogWarning(
                     "User already exists with Username {ExistingUsername}",
                     existingUser.Username
                 );
             if (emailExists)
-                _logger.LogWarning(
+                logger.LogWarning(
                     "User already exists with Email {ExistingEmail}",
                     existingUser.Email
                 );
@@ -102,27 +80,27 @@ internal class UserProcessor(
             );
         }
 
-        user.SymmetricKeys = [_securityProcessor.GetSymmetricEncryptionKeyEncryptedWithSystemKey()];
+        user.SymmetricKeys = [securityProcessor.GetSymmetricEncryptionKeyEncryptedWithSystemKey()];
         user.AsymmetricKeys =
         [
-            _securityProcessor.GetAsymmetricEncryptionKeyEncryptedWithSystemKey(),
-            _securityProcessor.GetAsymmetricSignatureKeyEncryptedWithSystemKey(),
+            securityProcessor.GetAsymmetricEncryptionKeyEncryptedWithSystemKey(),
+            securityProcessor.GetAsymmetricSignatureKeyEncryptedWithSystemKey(),
         ];
 
         var userEntity = user.ToEntity();
         userEntity.Id = Guid.CreateVersion7();
-        var created = await _userRepo.CreateAsync(userEntity);
+        var created = await userRepo.CreateAsync(userEntity);
 
         return new CreateUserResult(CreateUserResultCode.Success, string.Empty, created.Id);
     }
 
     public async Task<GetUserResult> GetUserAsync(Guid userId)
     {
-        var userEntity = await _userRepo.GetAsync(u => u.Id == userId);
+        var userEntity = await userRepo.GetAsync(u => u.Id == userId);
 
         if (userEntity == null)
         {
-            _logger.LogInformation("User with Id {UserId} not found", userId);
+            logger.LogInformation("User with Id {UserId} not found", userId);
             return new GetUserResult(
                 GetUserResultCode.UserNotFoundError,
                 $"User with Id {userId} not found",
@@ -136,23 +114,23 @@ internal class UserProcessor(
     public async Task<ModifyResult> UpdateUserAsync(UpdateUserRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
         {
             return new ModifyResult(ModifyResultCode.ValidationError, validation.Message);
         }
 
-        var entity = await _userRepo.GetAsync(u => u.Id == request.UserId);
+        var entity = await userRepo.GetAsync(u => u.Id == request.UserId);
         if (entity == null)
         {
-            _logger.LogWarning("User with Id {UserId} not found", request.UserId);
+            logger.LogWarning("User with Id {UserId} not found", request.UserId);
             return new ModifyResult(
                 ModifyResultCode.NotFoundError,
                 $"User with Id {request.UserId} not found"
             );
         }
 
-        var collision = await _userRepo.GetAsync(u =>
+        var collision = await userRepo.GetAsync(u =>
             u.Id != request.UserId && (u.Username == request.Username || u.Email == request.Email)
         );
 
@@ -160,13 +138,13 @@ internal class UserProcessor(
         {
             if (collision.Username == request.Username)
             {
-                _logger.LogWarning("Username {Username} already exists", request.Username);
+                logger.LogWarning("Username {Username} already exists", request.Username);
                 return new ModifyResult(
                     ModifyResultCode.UsernameExistsError,
                     $"Username {request.Username} already exists"
                 );
             }
-            _logger.LogWarning("Email {Email} already exists", request.Email);
+            logger.LogWarning("Email {Email} already exists", request.Email);
             return new ModifyResult(
                 ModifyResultCode.EmailExistsError,
                 $"Email {request.Email} already exists"
@@ -182,12 +160,12 @@ internal class UserProcessor(
         entity.Email = request.Email;
         if (emailChanged)
             entity.EmailVerifiedUtc = null;
-        await _userRepo.UpdateAsync(entity);
+        await userRepo.UpdateAsync(entity);
 
         if (emailChanged)
         {
-            var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
-            await _emailVerificationRepo.ExecuteUpdateAsync(
+            var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+            await emailVerificationRepo.ExecuteUpdateAsync(
                 v => v.UserId == entity.Id && v.CompletedUtc == null && v.InvalidatedUtc == null,
                 s => s.SetProperty(v => v.InvalidatedUtc, utcNow)
             );
@@ -199,14 +177,14 @@ internal class UserProcessor(
         Guid userId
     )
     {
-        var userEntity = await _userRepo.GetAsync(
+        var userEntity = await userRepo.GetAsync(
             u => u.Id == userId,
             include: q => q.Include(u => u.AsymmetricKeys)
         );
 
         if (userEntity == null)
         {
-            _logger.LogInformation("User with Id {UserId} not found", userId);
+            logger.LogInformation("User with Id {UserId} not found", userId);
             return new GetAsymmetricKeyResult(
                 GetAsymmetricKeyResultCode.UserNotFoundError,
                 $"User with Id {userId} not found",
@@ -217,7 +195,7 @@ internal class UserProcessor(
         var signatureKey = userEntity.SignatureKey();
         if (signatureKey == null)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "User with Id {UserId} does not have an asymmetric signature key",
                 userId
             );
@@ -238,18 +216,18 @@ internal class UserProcessor(
     public async Task<GetResult<UserEntity>> GetCurrentUserKeysAsync()
     {
         var userId =
-            _userContextProvider.GetUserContext()?.User?.Id
+            userContextProvider.GetUserContext()?.User?.Id
             ?? throw new InvalidOperationException(
                 "A non-system user context is required to get current user keys."
             );
-        var userEntity = await _userRepo.GetAsync(
+        var userEntity = await userRepo.GetAsync(
             u => u.Id == userId,
             include: q => q.Include(u => u.SymmetricKeys).Include(u => u.AsymmetricKeys)
         );
 
         if (userEntity == null)
         {
-            _logger.LogInformation("User with Id {UserId} not found", userId);
+            logger.LogInformation("User with Id {UserId} not found", userId);
             return new GetResult<UserEntity>(
                 RetrieveResultCode.NotFoundError,
                 $"User with Id {userId} not found",
@@ -266,13 +244,13 @@ internal class UserProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var userEntity = await _userRepo.GetAsync(
+        var userEntity = await userRepo.GetAsync(
             u => u.Id == request.UserId,
             include: q => q.Include(u => u.Accounts)
         );
         if (userEntity == null)
         {
-            _logger.LogWarning("User with Id {UserId} not found", request.UserId);
+            logger.LogWarning("User with Id {UserId} not found", request.UserId);
             return new AssignRolesToUserResult(
                 AssignRolesToUserResultCode.UserNotFoundError,
                 $"User with Id {request.UserId} not found",
@@ -281,7 +259,7 @@ internal class UserProcessor(
             );
         }
         var accountIds = userEntity.Accounts?.Select(a => a.Id).ToList() ?? [];
-        var roleEntities = await _roleRepo.ListAsync(r =>
+        var roleEntities = await roleRepo.ListAsync(r =>
             request.RoleIds.Contains(r.Id)
             && !r.Users!.Any(u => u.Id == request.UserId)
             && accountIds.Contains(r.AccountId)
@@ -290,7 +268,7 @@ internal class UserProcessor(
 
         if (roleEntities.Count == 0)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "All role ids are invalid (not found, already assigned to user, or from different account) : {@InvalidRoleIds}",
                 request.RoleIds
             );
@@ -308,12 +286,12 @@ internal class UserProcessor(
             userEntity.Roles.Add(role);
         }
 
-        await _userRepo.UpdateAsync(userEntity);
+        await userRepo.UpdateAsync(userEntity);
 
         var invalidRoleIds = request.RoleIds.Except(roleEntities.Select(r => r.Id)).ToList();
         if (invalidRoleIds.Count > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Some role ids are invalid (not found, already assigned to user, or from different account) : {@InvalidRoleIds}",
                 invalidRoleIds
             );
@@ -345,14 +323,14 @@ internal class UserProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var userEntity = await _userRepo.GetAsync(
+        var userEntity = await userRepo.GetAsync(
             u => u.Id == request.UserId,
             include: q => q.Include(u => u.Roles).Include(u => u.Accounts)
         );
 
         if (userEntity == null)
         {
-            _logger.LogWarning("User with Id {UserId} not found", request.UserId);
+            logger.LogWarning("User with Id {UserId} not found", request.UserId);
             return new RemoveRolesFromUserResult(
                 RemoveRolesFromUserResultCode.UserNotFoundError,
                 $"User with Id {request.UserId} not found",
@@ -372,7 +350,7 @@ internal class UserProcessor(
 
         if (rolesToRemove.Count == 0)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "All role ids are invalid (not found or not assigned to user) : {@InvalidRoleIds}",
                 request.RoleIds
             );
@@ -393,7 +371,7 @@ internal class UserProcessor(
         {
             foreach (var ownerRole in ownerRoles)
             {
-                var soleOwnerResult = await _userOwnershipProcessor.IsSoleOwnerOfAccountAsync(
+                var soleOwnerResult = await userOwnershipProcessor.IsSoleOwnerOfAccountAsync(
                     request.UserId,
                     ownerRole.AccountId
                 );
@@ -401,7 +379,7 @@ internal class UserProcessor(
                 if (soleOwnerResult.IsSoleOwner && soleOwnerResult.HasSingleOwnershipSource)
                 {
                     blockedOwnerRoleIds.Add(ownerRole.Id);
-                    _logger.LogWarning(
+                    logger.LogWarning(
                         "Cannot remove owner role {RoleId} from user {UserId} - user is sole owner of account {AccountId} with no ownership elsewhere",
                         ownerRole.Id,
                         request.UserId,
@@ -431,7 +409,7 @@ internal class UserProcessor(
 
         if (rolesToRemove.Count > 0)
         {
-            await _userRepo.UpdateAsync(userEntity);
+            await userRepo.UpdateAsync(userEntity);
         }
 
         var invalidRoleIds = request
@@ -441,7 +419,7 @@ internal class UserProcessor(
 
         if (blockedOwnerRoleIds.Count > 0 || invalidRoleIds.Count > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Some roles were not removed: invalid {@InvalidRoleIds}, blocked owner {@BlockedOwnerRoleIds}",
                 invalidRoleIds,
                 blockedOwnerRoleIds
@@ -467,14 +445,14 @@ internal class UserProcessor(
 
     public async Task<DeleteUserResult> DeleteUserAsync(Guid userId)
     {
-        var userEntity = await _userRepo.GetAsync(
+        var userEntity = await userRepo.GetAsync(
             u => u.Id == userId,
             include: q => q.Include(u => u.Accounts).Include(u => u.Groups).Include(u => u.Roles)
         );
 
         if (userEntity == null)
         {
-            _logger.LogWarning("User with Id {UserId} not found", userId);
+            logger.LogWarning("User with Id {UserId} not found", userId);
             return new DeleteUserResult(
                 DeleteUserResultCode.UserNotFoundError,
                 $"User with Id {userId} not found"
@@ -485,13 +463,13 @@ internal class UserProcessor(
         {
             foreach (var account in userEntity.Accounts.ToList())
             {
-                var soleOwnerResult = await _userOwnershipProcessor.IsSoleOwnerOfAccountAsync(
+                var soleOwnerResult = await userOwnershipProcessor.IsSoleOwnerOfAccountAsync(
                     userId,
                     account.Id
                 );
                 if (soleOwnerResult.IsSoleOwner)
                 {
-                    _logger.LogWarning(
+                    logger.LogWarning(
                         "User with Id {UserId} is the sole owner of account {AccountId} and cannot be deleted",
                         userId,
                         account.Id
@@ -508,9 +486,9 @@ internal class UserProcessor(
         userEntity.Groups?.Clear();
         userEntity.Roles?.Clear();
 
-        await _userRepo.DeleteAsync(userEntity);
+        await userRepo.DeleteAsync(userEntity);
 
-        _logger.LogInformation("User with Id {UserId} deleted", userId);
+        logger.LogInformation("User with Id {UserId} deleted", userId);
         return new DeleteUserResult(DeleteUserResultCode.Success, string.Empty);
     }
 
@@ -520,7 +498,7 @@ internal class UserProcessor(
     )
     {
         return await ListQueryHelper.ExecuteListAsync(
-            _userRepo,
+            userRepo,
             u => u.Accounts!.Any(a => a.Id == request.AccountId),
             request.Filter,
             request.Order,
@@ -546,16 +524,16 @@ internal class UserProcessor(
     )
     {
         UserEntity? userEntity;
-        var isOwnUser = _userContextProvider.GetUserContext()?.User?.Id == userId;
+        var isOwnUser = userContextProvider.GetUserContext()?.User?.Id == userId;
 
         Guid? currentAccountId =
             !accountId.IsAny ? accountId.Id
-            : hydrate ? _userContextProvider.GetUserContext()?.CurrentAccount?.Id
+            : hydrate ? userContextProvider.GetUserContext()?.CurrentAccount?.Id
             : null;
 
         if (hydrate)
         {
-            userEntity = await _userRepo.GetAsync(
+            userEntity = await userRepo.GetAsync(
                 u =>
                     u.Id == userId
                     && (isOwnUser || accountId.IsAny || u.Accounts!.Any(a => a.Id == accountId.Id)),
@@ -569,7 +547,7 @@ internal class UserProcessor(
         }
         else
         {
-            userEntity = await _userRepo.GetAsync(u =>
+            userEntity = await userRepo.GetAsync(u =>
                 u.Id == userId
                 && (isOwnUser || accountId.IsAny || u.Accounts!.Any(a => a.Id == accountId.Id))
             );
@@ -577,7 +555,7 @@ internal class UserProcessor(
 
         if (userEntity == null)
         {
-            _logger.LogInformation("User with Id {UserId} not found", userId);
+            logger.LogInformation("User with Id {UserId} not found", userId);
             return new GetResult<User>(
                 RetrieveResultCode.NotFoundError,
                 $"User with Id {userId} not found",

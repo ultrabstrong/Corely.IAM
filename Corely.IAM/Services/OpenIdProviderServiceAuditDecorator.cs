@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
 using Corely.IAM.Models;
@@ -17,66 +16,61 @@ internal class OpenIdProviderServiceAuditDecorator(
 {
     private const string SERVICE = nameof(IOpenIdProviderService);
 
-    private readonly IOpenIdProviderService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuditProvider _auditProvider = auditProvider.ThrowIfNull(
-        nameof(auditProvider)
-    );
-
     public Task<IssueOAuthAuthorizationCodeResult> IssueOAuthAuthorizationCodeAsync(
         IssueOAuthAuthorizationCodeRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Execute, User.RESOURCE_TYPE),
-            () => _inner.IssueOAuthAuthorizationCodeAsync(request),
+            () => inner.IssueOAuthAuthorizationCodeAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<RedeemOAuthAuthorizationCodeResult> RedeemOAuthAuthorizationCodeAsync(
         RedeemOAuthAuthorizationCodeRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Execute, User.RESOURCE_TYPE)
             {
                 AccountId = Guid.Empty,
             },
-            () => _inner.RedeemOAuthAuthorizationCodeAsync(request),
+            () => inner.RedeemOAuthAuthorizationCodeAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<RetrieveSingleResult<OpenIdUserInfo>> GetUserInfoAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Read, User.RESOURCE_TYPE),
-            _inner.GetUserInfoAsync,
+            inner.GetUserInfoAsync,
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<AccountJsonWebKeySet> GetIssuerJsonWebKeySetAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Read, SecurityPolicy.RESOURCE_TYPE)
             {
                 AccountId = Guid.Empty,
             },
-            _inner.GetIssuerJsonWebKeySetAsync,
+            inner.GetIssuerJsonWebKeySetAsync,
             _ => AuditOutcome.Of(RetrieveResultCode.Success)
         );
 
     public Task<ModifyResult> RotateIssuerKeyAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Update, SecurityPolicy.RESOURCE_TYPE)
             {
                 AccountId = Guid.Empty,
             },
-            _inner.RotateIssuerKeyAsync,
+            inner.RotateIssuerKeyAsync,
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<CompromiseAccountKeyResult> MarkIssuerKeyCompromisedAsync(int version) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Update, SecurityPolicy.RESOURCE_TYPE)
             {
                 AccountId = Guid.Empty,
             },
-            () => _inner.MarkIssuerKeyCompromisedAsync(version),
+            () => inner.MarkIssuerKeyCompromisedAsync(version),
             r => AuditOutcome.Of(r.ResultCode)
         );
 }

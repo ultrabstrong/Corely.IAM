@@ -26,19 +26,9 @@ internal class AuditProvider(
     ILogger<AuditProvider> logger
 ) : IAuditProvider
 {
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-
-    private readonly IServiceScopeFactory _scopeFactory = scopeFactory.ThrowIfNull(
-        nameof(scopeFactory)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
     private readonly string _source = auditOptions
-        .ThrowIfNull(nameof(auditOptions))
         .Value.SourceName()
         .Truncated(AuditEntry.SOURCE_MAX_LENGTH);
-    private readonly ILogger<AuditProvider> _logger = logger.ThrowIfNull(nameof(logger));
 
     public async Task<TResult> RecordAsync<TResult>(
         AuditCall call,
@@ -47,7 +37,7 @@ internal class AuditProvider(
         [CallerMemberName] string operationName = ""
     )
     {
-        await using var scope = _scopeFactory.CreateAsyncScope();
+        await using var scope = scopeFactory.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var pending = await BeginAsync(services, call, operationName);
         TResult result;
@@ -91,8 +81,8 @@ internal class AuditProvider(
         string operation
     )
     {
-        var startedUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        var before = _userContextProvider.GetUserContext();
+        var startedUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var before = userContextProvider.GetUserContext();
         var accountId =
             call.AccountId == Guid.Empty ? null : call.AccountId ?? before?.CurrentAccount?.Id;
         var pending = new PendingAudit(call, operation, startedUtc, before, accountId, false, null);
@@ -113,7 +103,7 @@ internal class AuditProvider(
         }
         catch (Exception ex)
         {
-            _logger.LogError(
+            logger.LogError(
                 ex,
                 "Audit could not prepare the entry for {Service}.{Operation}; it is still attempted after the call",
                 call.Service,
@@ -133,7 +123,7 @@ internal class AuditProvider(
         try
         {
             var policy = services.GetRequiredService<IAuditPolicy>();
-            var after = _userContextProvider.GetUserContext();
+            var after = userContextProvider.GetUserContext();
             var context = pending.Context(after);
             var described = outcome();
             var accountId = NonEmpty(described.AccountId) ?? pending.AccountIdAfter(after);
@@ -207,7 +197,7 @@ internal class AuditProvider(
         }
         catch (Exception ex)
         {
-            _logger.LogError(
+            logger.LogError(
                 ex,
                 "Audit entry was not written for {Service}.{Operation}; the call's result is returned unchanged",
                 call.Service,

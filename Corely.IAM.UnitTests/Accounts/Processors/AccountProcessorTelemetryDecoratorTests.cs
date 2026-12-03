@@ -101,18 +101,6 @@ public class AccountProcessorTelemetryDecoratorTests
         VerifyLoggedWithResult();
     }
 
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new AccountProcessorTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new AccountProcessorTelemetryDecorator(_mockInnerProcessor.Object, null!)
-        );
-
     private void VerifyLoggedWithResult() =>
         _mockLogger.Verify(
             x =>

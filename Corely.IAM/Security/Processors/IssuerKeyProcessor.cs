@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Models;
 using Corely.IAM.Security.Entities;
@@ -22,18 +21,6 @@ internal class IssuerKeyProcessor(
 ) : IIssuerKeyProcessor
 {
     internal const string SIGNATURE_PROVIDER = AsymmetricSignatureConstants.RSA_SHA256_CODE;
-
-    private readonly IRepo<IssuerAsymmetricKeyEntity> _issuerKeyRepo = issuerKeyRepo.ThrowIfNull(
-        nameof(issuerKeyRepo)
-    );
-    private readonly ISecurityProvider _securityProvider = securityProvider.ThrowIfNull(
-        nameof(securityProvider)
-    );
-    private readonly IServiceScopeFactory _serviceScopeFactory = serviceScopeFactory.ThrowIfNull(
-        nameof(serviceScopeFactory)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<IssuerKeyProcessor> _logger = logger.ThrowIfNull(nameof(logger));
 
     public async Task<IssuerAsymmetricKeyEntity> GetSigningKeyAsync()
     {
@@ -65,7 +52,7 @@ internal class IssuerKeyProcessor(
                 continue;
             }
 
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Version {Version} of the issuer signing key uses {ProviderName}, which has no standard JSON Web Key form; it is left out of the key set",
                 key.Version,
                 key.ProviderName
@@ -78,13 +65,13 @@ internal class IssuerKeyProcessor(
     public async Task<ModifyResult> RotateAsync()
     {
         var keys = await SigningKeysAsync();
-        var key = _securityProvider.GetAsymmetricSignatureKeyEncryptedWithSystemKey(
+        var key = securityProvider.GetAsymmetricSignatureKeyEncryptedWithSystemKey(
             SIGNATURE_PROVIDER
         );
         key.Version = keys.NextVersion(KeyUsedFor.Signature);
-        await _issuerKeyRepo.CreateAsync(key.ToIssuerEntity());
+        await issuerKeyRepo.CreateAsync(key.ToIssuerEntity());
 
-        _logger.LogInformation("Rotated the issuer signing key to version {Version}", key.Version);
+        logger.LogInformation("Rotated the issuer signing key to version {Version}", key.Version);
         return new ModifyResult(ModifyResultCode.Success, string.Empty);
     }
 
@@ -118,11 +105,11 @@ internal class IssuerKeyProcessor(
             );
         }
 
-        var key = await _issuerKeyRepo.GetAsync(k => k.Id == target.Id);
-        key!.CompromisedUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        await _issuerKeyRepo.UpdateAsync(key);
+        var key = await issuerKeyRepo.GetAsync(k => k.Id == target.Id);
+        key!.CompromisedUtc = timeProvider.GetUtcNow().UtcDateTime;
+        await issuerKeyRepo.UpdateAsync(key);
 
-        _logger.LogWarning(
+        logger.LogWarning(
             "Marked version {Version} of the issuer signing key compromised",
             version
         );
@@ -130,27 +117,27 @@ internal class IssuerKeyProcessor(
     }
 
     private async Task<List<IssuerAsymmetricKeyEntity>> SigningKeysAsync() =>
-        await _issuerKeyRepo.ListAsync(k => k.KeyUsedFor == KeyUsedFor.Signature);
+        await issuerKeyRepo.ListAsync(k => k.KeyUsedFor == KeyUsedFor.Signature);
 
     private async Task<IssuerAsymmetricKeyEntity?> CreateFirstKeyAsync()
     {
-        var key = _securityProvider.GetAsymmetricSignatureKeyEncryptedWithSystemKey(
+        var key = securityProvider.GetAsymmetricSignatureKeyEncryptedWithSystemKey(
             SIGNATURE_PROVIDER
         );
         key.Version = 1;
 
-        using var scope = _serviceScopeFactory.CreateScope();
+        using var scope = serviceScopeFactory.CreateScope();
         try
         {
             var created = await scope
                 .ServiceProvider.GetRequiredService<IRepo<IssuerAsymmetricKeyEntity>>()
                 .CreateAsync(key.ToIssuerEntity());
-            _logger.LogInformation("Created the issuer signing key");
+            logger.LogInformation("Created the issuer signing key");
             return created;
         }
         catch (DbUpdateException ex)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 ex,
                 "Another instance created the issuer signing key first; using that one"
             );

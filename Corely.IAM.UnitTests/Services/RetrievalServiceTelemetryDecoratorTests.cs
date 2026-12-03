@@ -360,18 +360,6 @@ public class RetrievalServiceTelemetryDecoratorTests
         VerifyLoggedWithResult();
     }
 
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerService() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new RetrievalServiceTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new RetrievalServiceTelemetryDecorator(_mockInnerService.Object, null!)
-        );
-
     private void VerifyLoggedWithResult() =>
         _mockLogger.Verify(
             x =>

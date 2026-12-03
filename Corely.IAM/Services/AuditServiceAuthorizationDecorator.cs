@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Audits.Enums;
 using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
@@ -18,16 +17,9 @@ internal class AuditServiceAuthorizationDecorator(
 {
     private const string UNAUTHORIZED = "Unauthorized";
 
-    private readonly IAuditService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-    private readonly IAuditAccessProvider _auditAccessProvider = auditAccessProvider.ThrowIfNull(
-        nameof(auditAccessProvider)
-    );
-
     public Task<RetrieveListResult<AuditEntry>> ListEntriesAsync(ListAuditEntriesRequest request) =>
-        _authorizationProvider.HasUserContext()
-            ? _inner.ListEntriesAsync(request)
+        authorizationProvider.HasUserContext()
+            ? inner.ListEntriesAsync(request)
             : Task.FromResult(
                 new RetrieveListResult<AuditEntry>(
                     RetrieveResultCode.UnauthorizedError,
@@ -37,8 +29,8 @@ internal class AuditServiceAuthorizationDecorator(
             );
 
     public Task<RetrieveSingleResult<AuditEntry>> GetEntryAsync(Guid entryId) =>
-        _authorizationProvider.HasUserContext()
-            ? _inner.GetEntryAsync(entryId)
+        authorizationProvider.HasUserContext()
+            ? inner.GetEntryAsync(entryId)
             : Task.FromResult(
                 new RetrieveSingleResult<AuditEntry>(
                     RetrieveResultCode.UnauthorizedError,
@@ -49,8 +41,8 @@ internal class AuditServiceAuthorizationDecorator(
             );
 
     public Task<ExportAuditEntriesResult> ExportEntriesAsync(AuditEntryFilter filter) =>
-        _authorizationProvider.HasUserContext()
-            ? _inner.ExportEntriesAsync(filter)
+        authorizationProvider.HasUserContext()
+            ? inner.ExportEntriesAsync(filter)
             : Task.FromResult(
                 new ExportAuditEntriesResult(
                     RetrieveResultCode.UnauthorizedError,
@@ -62,8 +54,8 @@ internal class AuditServiceAuthorizationDecorator(
             );
 
     public Task<ListAuditAccountsResult> ListAuditAccountsAsync(AuthAction action) =>
-        _authorizationProvider.HasUserContext()
-            ? _inner.ListAuditAccountsAsync(action)
+        authorizationProvider.HasUserContext()
+            ? inner.ListAuditAccountsAsync(action)
             : Task.FromResult(
                 new ListAuditAccountsResult(
                     RetrieveResultCode.UnauthorizedError,
@@ -78,7 +70,7 @@ internal class AuditServiceAuthorizationDecorator(
         PurgeAuditEntriesRequest request
     ) =>
         await CanPurgeAsync(request)
-            ? await _inner.CountPurgeableEntriesAsync(request)
+            ? await inner.CountPurgeableEntriesAsync(request)
             : new PurgeAuditEntriesResult(
                 PurgeAuditEntriesResultCode.UnauthorizedError,
                 UNAUTHORIZED,
@@ -89,7 +81,7 @@ internal class AuditServiceAuthorizationDecorator(
         PurgeAuditEntriesRequest request
     ) =>
         await CanPurgeAsync(request)
-            ? await _inner.PurgeEntriesAsync(request)
+            ? await inner.PurgeEntriesAsync(request)
             : new PurgeAuditEntriesResult(
                 PurgeAuditEntriesResultCode.UnauthorizedError,
                 UNAUTHORIZED,
@@ -98,7 +90,7 @@ internal class AuditServiceAuthorizationDecorator(
 
     public async Task<GetAccountAuditSettingsResult> GetAccountSettingsAsync(Guid accountId) =>
         await IsAuthorizedForAccountSettingsAsync(AuthAction.Read, accountId)
-            ? await _inner.GetAccountSettingsAsync(accountId)
+            ? await inner.GetAccountSettingsAsync(accountId)
             : new GetAccountAuditSettingsResult(
                 RetrieveResultCode.UnauthorizedError,
                 UNAUTHORIZED,
@@ -111,15 +103,15 @@ internal class AuditServiceAuthorizationDecorator(
         UpdateAccountAuditSettingsRequest request
     ) =>
         await IsAuthorizedForAccountSettingsAsync(AuthAction.Update, request.AccountId)
-            ? await _inner.UpdateAccountSettingsAsync(request)
+            ? await inner.UpdateAccountSettingsAsync(request)
             : new ModifyResult(ModifyResultCode.UnauthorizedError, UNAUTHORIZED);
 
     public async Task<GetPlatformSettingsResult> GetPlatformSettingsAsync() =>
-        await _auditAccessProvider.HoldsInPlatformAccountAsync(
+        await auditAccessProvider.HoldsInPlatformAccountAsync(
             AuthAction.Read,
             PlatformSettings.RESOURCE_TYPE
         )
-            ? await _inner.GetPlatformSettingsAsync()
+            ? await inner.GetPlatformSettingsAsync()
             : new GetPlatformSettingsResult(
                 RetrieveResultCode.UnauthorizedError,
                 UNAUTHORIZED,
@@ -127,16 +119,16 @@ internal class AuditServiceAuthorizationDecorator(
             );
 
     public async Task<ModifyResult> UpdatePlatformSettingsAsync(PlatformSettings settings) =>
-        await _auditAccessProvider.HoldsInPlatformAccountAsync(
+        await auditAccessProvider.HoldsInPlatformAccountAsync(
             AuthAction.Update,
             PlatformSettings.RESOURCE_TYPE
         )
-            ? await _inner.UpdatePlatformSettingsAsync(settings)
+            ? await inner.UpdatePlatformSettingsAsync(settings)
             : new ModifyResult(ModifyResultCode.UnauthorizedError, UNAUTHORIZED);
 
     public Task<DeleteExpiredAuditEntriesResult> DeleteExpiredEntriesAsync() =>
-        _authorizationProvider.HasUserContext() && !_authorizationProvider.IsNonSystemUserContext()
-            ? _inner.DeleteExpiredEntriesAsync()
+        authorizationProvider.HasUserContext() && !authorizationProvider.IsNonSystemUserContext()
+            ? inner.DeleteExpiredEntriesAsync()
             : Task.FromResult(
                 new DeleteExpiredAuditEntriesResult(
                     DeleteExpiredAuditEntriesResultCode.UnauthorizedError,
@@ -146,14 +138,14 @@ internal class AuditServiceAuthorizationDecorator(
             );
 
     private async Task<bool> CanPurgeAsync(PurgeAuditEntriesRequest request) =>
-        (await _auditAccessProvider.GetAccessAsync(AuthAction.Delete)).CanReach(request.AccountId);
+        (await auditAccessProvider.GetAccessAsync(AuthAction.Delete)).CanReach(request.AccountId);
 
     private async Task<bool> IsAuthorizedForAccountSettingsAsync(
         AuthAction action,
         Guid accountId
     ) =>
-        _authorizationProvider.HasAccountContext(accountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             action,
             AccountAuditSettings.RESOURCE_TYPE
         );

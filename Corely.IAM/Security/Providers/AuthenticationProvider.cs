@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.Accounts.Mappers;
@@ -29,24 +28,6 @@ internal class AuthenticationProvider(
     TimeProvider timeProvider
 ) : IAuthenticationProvider
 {
-    private readonly IRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IReadonlyRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IReadonlyRepo<TotpAuthEntity> _totpAuthRepo = totpAuthRepo.ThrowIfNull(
-        nameof(totpAuthRepo)
-    );
-    private readonly IReadonlyRepo<PasskeyEntity> _passkeyRepo = passkeyRepo.ThrowIfNull(
-        nameof(passkeyRepo)
-    );
-    private readonly IPlatformAccessProvider _platformAccessProvider =
-        platformAccessProvider.ThrowIfNull(nameof(platformAccessProvider));
-    private readonly ISessionTokenProvider _sessionTokenProvider = sessionTokenProvider.ThrowIfNull(
-        nameof(sessionTokenProvider)
-    );
-    private readonly ILogger<AuthenticationProvider> _logger = logger.ThrowIfNull(nameof(logger));
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-
     public async Task<UserAuthTokenResult> GetUserAuthTokenAsync(GetUserAuthTokenRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
@@ -56,20 +37,20 @@ internal class AuthenticationProvider(
             return UserAuthTokenResult.Failed(tokenIssueContext.ResultCode.Value);
 
         var tokenId = Guid.CreateVersion7();
-        var sessionId = Guid.CreateVersion7();
-        var sessionStartedUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        var sessionId = request.SessionId ?? Guid.CreateVersion7();
+        var sessionStartedUtc = timeProvider.GetUtcNow().UtcDateTime;
         AuthTokenEntity? continued = null;
 
         if (request.ContinuedTokenId is { } continuedTokenId)
         {
-            continued = await _sessionTokenProvider.ClaimContinuationAsync(
+            continued = await sessionTokenProvider.ClaimContinuationAsync(
                 continuedTokenId,
                 request.UserId,
                 tokenId
             );
             if (continued == null)
             {
-                _logger.LogInformation(
+                logger.LogInformation(
                     "Session of token {TokenId} is no longer active and cannot be continued",
                     continuedTokenId
                 );
@@ -81,7 +62,7 @@ internal class AuthenticationProvider(
         }
 
         var signedInAccountId = tokenIssueContext.Context!.SignedInAccount?.Id;
-        await _sessionTokenProvider.RevokeActiveAsync(t =>
+        await sessionTokenProvider.RevokeActiveAsync(t =>
             t.UserId == request.UserId
             && t.AccountId == signedInAccountId
             && t.DeviceId == request.DeviceId
@@ -103,7 +84,7 @@ internal class AuthenticationProvider(
     {
         ArgumentNullException.ThrowIfNull(refreshToken, nameof(refreshToken));
         return await RenewUserAuthTokenAsync(
-            await _sessionTokenProvider.BeginRenewalAsync(refreshToken)
+            await sessionTokenProvider.BeginRenewalAsync(refreshToken)
         );
     }
 
@@ -144,7 +125,7 @@ internal class AuthenticationProvider(
                 }
             );
 
-        if (await _sessionTokenProvider.ClaimRenewalAsync(token) is not { } renewedTokenId)
+        if (await sessionTokenProvider.ClaimRenewalAsync(token) is not { } renewedTokenId)
             return RenewUserAuthTokenResult.Failed(
                 RenewUserAuthTokenResultCode.RefreshTokenAlreadyRotatedError
             );
@@ -175,7 +156,7 @@ internal class AuthenticationProvider(
     {
         ArgumentNullException.ThrowIfNull(authToken, nameof(authToken));
 
-        var claims = _sessionTokenProvider.ReadClaims(authToken, out var failure);
+        var claims = sessionTokenProvider.ReadClaims(authToken, out var failure);
         if (claims == null)
             return UserAuthTokenValidationResult.Failed(failure);
         if (claims.PrincipalType != TokenPrincipalType.User)
@@ -186,14 +167,14 @@ internal class AuthenticationProvider(
         var userEntity = await GetUserWithKeysAndAccountsAsync(claims.SubjectId);
         if (
             userEntity == null
-            || !await _sessionTokenProvider.IsActiveAsync(claims)
-            || !_sessionTokenProvider.IsSignedBy(
+            || !await sessionTokenProvider.IsActiveAsync(claims)
+            || !sessionTokenProvider.IsSignedBy(
                 authToken,
                 userEntity.AsymmetricKeys.Versions(KeyUsedFor.Signature)
             )
         )
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Auth token {TokenId} for user {UserId} is unknown, inactive or not signed by the user",
                 claims.TokenId,
                 claims.SubjectId
@@ -221,18 +202,18 @@ internal class AuthenticationProvider(
 
         if (!Guid.TryParse(request.TokenId, out var tokenId))
         {
-            _logger.LogInformation("Auth token {TokenId} is not a valid GUID", request.TokenId);
+            logger.LogInformation("Auth token {TokenId} is not a valid GUID", request.TokenId);
             return false;
         }
 
         var revoked =
-            await _sessionTokenProvider.RevokeActiveAsync(t =>
+            await sessionTokenProvider.RevokeActiveAsync(t =>
                 t.Id == tokenId
                 && t.UserId == request.UserId
                 && t.AccountId == request.AccountId
                 && t.DeviceId == request.DeviceId
             ) > 0;
-        _logger.LogInformation(
+        logger.LogInformation(
             "Auth token {TokenId} for user {UserId}, account {AccountId}, device {DeviceId} revoked: {Revoked}",
             request.TokenId,
             request.UserId,
@@ -247,7 +228,7 @@ internal class AuthenticationProvider(
         Guid userId,
         Guid? currentSessionId
     ) =>
-        (await _sessionTokenProvider.ListActiveAsync(t => t.UserId == userId))
+        (await sessionTokenProvider.ListActiveAsync(t => t.UserId == userId))
             .Select(t => new UserSession(
                 t.Id,
                 t.DeviceId,
@@ -267,18 +248,18 @@ internal class AuthenticationProvider(
             .ToList();
 
     public async Task<bool> RevokeUserAuthTokenByIdAsync(Guid userId, Guid tokenId) =>
-        await _sessionTokenProvider.RevokeActiveAsync(t => t.Id == tokenId && t.UserId == userId)
+        await sessionTokenProvider.RevokeActiveAsync(t => t.Id == tokenId && t.UserId == userId)
         > 0;
 
     public async Task<bool> RevokeOtherUserAuthTokensAsync(Guid userId, Guid currentTokenId)
     {
-        var current = await _sessionTokenProvider.ListActiveAsync(t =>
+        var current = await sessionTokenProvider.ListActiveAsync(t =>
             t.Id == currentTokenId && t.UserId == userId
         );
         if (current.Count == 0)
             return false;
 
-        await _sessionTokenProvider.RevokeActiveAsync(t =>
+        await sessionTokenProvider.RevokeActiveAsync(t =>
             t.UserId == userId && t.Id != currentTokenId
         );
         return true;
@@ -286,11 +267,11 @@ internal class AuthenticationProvider(
 
     public async Task RevokeAllUserAuthTokensAsync(Guid userId, Guid? exceptTokenId = null)
     {
-        var revokedCount = await _sessionTokenProvider.RevokeActiveAsync(t =>
+        var revokedCount = await sessionTokenProvider.RevokeActiveAsync(t =>
             t.UserId == userId && t.Id != exceptTokenId
         );
         if (revokedCount > 0)
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Revoked {Count} auth tokens for user {UserId}",
                 revokedCount,
                 userId
@@ -298,7 +279,7 @@ internal class AuthenticationProvider(
     }
 
     private async Task<UserEntity?> GetUserWithKeysAndAccountsAsync(Guid userId) =>
-        await _userRepo.GetAsync(
+        await userRepo.GetAsync(
             u => u.Id == userId,
             include: q => q.Include(u => u.AsymmetricKeys).Include(u => u.Accounts)
         );
@@ -311,14 +292,14 @@ internal class AuthenticationProvider(
         var userEntity = await GetUserWithKeysAndAccountsAsync(userId);
         if (userEntity == null)
         {
-            _logger.LogWarning("User with Id {UserId} not found", userId);
+            logger.LogWarning("User with Id {UserId} not found", userId);
             return (UserAuthTokenResultCode.UserNotFoundError, null);
         }
 
         var signatureKey = userEntity.SignatureKey();
         if (signatureKey == null)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "User with Id {UserId} does not have an asymmetric signature key",
                 userId
             );
@@ -334,7 +315,7 @@ internal class AuthenticationProvider(
                 membership ?? await FindPlatformEnterableAccountAsync(userId, accountId.Value);
             if (signedInAccount == null)
             {
-                _logger.LogWarning(
+                logger.LogWarning(
                     "User with Id {UserId} does not have access to account {AccountId}",
                     userId,
                     accountId.Value
@@ -347,7 +328,7 @@ internal class AuthenticationProvider(
                 && !await HasSecondFactorAsync(userId)
             )
             {
-                _logger.LogWarning(
+                logger.LogWarning(
                     "User with Id {UserId} needs two factor sign in to enter account {AccountId} as a platform member",
                     userId,
                     accountId.Value
@@ -378,7 +359,7 @@ internal class AuthenticationProvider(
         SessionDevice? device = null
     )
     {
-        var issued = await _sessionTokenProvider.IssueAsync(
+        var issued = await sessionTokenProvider.IssueAsync(
             new SessionTokenSubject(
                 TokenPrincipalType.User,
                 tokenIssueContext.UserEntity.Id,
@@ -427,8 +408,8 @@ internal class AuthenticationProvider(
         && userEntity.Accounts?.Any(a => a.Id == signedInAccount.Id) != true;
 
     private async Task<Account?> FindPlatformEnterableAccountAsync(Guid userId, Guid accountId) =>
-        await _platformAccessProvider.CanEnterAnyAccountAsync(userId)
-            ? (await _accountRepo.GetAsync(a => a.Id == accountId))?.ToModel()
+        await platformAccessProvider.CanEnterAnyAccountAsync(userId)
+            ? (await accountRepo.GetAsync(a => a.Id == accountId))?.ToModel()
             : null;
 
     private async Task<Account?> SignedInAccountAsync(Guid? accountId, UserEntity userEntity)
@@ -440,7 +421,7 @@ internal class AuthenticationProvider(
             userEntity.Accounts?.FirstOrDefault(a => a.Id == id)?.ToModel()
             ?? await FindPlatformEnterableAccountAsync(userEntity.Id, id);
         if (account == null)
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Account with Id {AccountId} not found in user's accounts during token validation",
                 id
             );
@@ -448,6 +429,6 @@ internal class AuthenticationProvider(
     }
 
     private async Task<bool> HasSecondFactorAsync(Guid userId) =>
-        await _totpAuthRepo.AnyAsync(t => t.UserId == userId && t.IsEnabled)
-        || await _passkeyRepo.AnyAsync(p => p.UserId == userId);
+        await totpAuthRepo.AnyAsync(t => t.UserId == userId && t.IsEnabled)
+        || await passkeyRepo.AnyAsync(p => p.UserId == userId);
 }

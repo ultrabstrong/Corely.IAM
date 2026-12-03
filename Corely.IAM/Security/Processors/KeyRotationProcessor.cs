@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.DataAccess.Interfaces.UnitOfWork;
 using Corely.IAM.Accounts.Entities;
@@ -30,32 +29,6 @@ internal class KeyRotationProcessor(
     IUnitOfWorkProvider uowProvider
 ) : IKeyRotationProcessor
 {
-    private readonly IReadonlyRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IReadonlyRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IRepo<UserSymmetricKeyEntity> _userSymmetricKeyRepo =
-        userSymmetricKeyRepo.ThrowIfNull(nameof(userSymmetricKeyRepo));
-    private readonly IRepo<UserAsymmetricKeyEntity> _userAsymmetricKeyRepo =
-        userAsymmetricKeyRepo.ThrowIfNull(nameof(userAsymmetricKeyRepo));
-    private readonly IRepo<AccountSymmetricKeyEntity> _accountSymmetricKeyRepo =
-        accountSymmetricKeyRepo.ThrowIfNull(nameof(accountSymmetricKeyRepo));
-    private readonly IRepo<AccountAsymmetricKeyEntity> _accountAsymmetricKeyRepo =
-        accountAsymmetricKeyRepo.ThrowIfNull(nameof(accountAsymmetricKeyRepo));
-    private readonly ISecurityProvider _securityProvider = securityProvider.ThrowIfNull(
-        nameof(securityProvider)
-    );
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly ILogger<KeyRotationProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly IReauthenticationProvider _reauthenticationProvider =
-        reauthenticationProvider.ThrowIfNull(nameof(reauthenticationProvider));
-    private readonly IUnitOfWorkProvider _uowProvider = uowProvider.ThrowIfNull(
-        nameof(uowProvider)
-    );
-
     public Task<ModifyResult> RotateAccountKeyAsync(RotateAccountKeyRequest request) =>
         RotateAsync(request, markOldKeyCompromised: false);
 
@@ -70,7 +43,7 @@ internal class KeyRotationProcessor(
         var uowSucceeded = false;
         try
         {
-            await _uowProvider.BeginAsync();
+            await uowProvider.BeginAsync();
             var result = await RotateAsync(
                 new RotateAccountKeyRequest(request.AccountId, request.KeyType),
                 markOldKeyCompromised: true
@@ -85,7 +58,7 @@ internal class KeyRotationProcessor(
                 );
             }
 
-            await _uowProvider.CommitAsync();
+            await uowProvider.CommitAsync();
             uowSucceeded = true;
             return new CompromiseAccountKeyResult(
                 CompromiseAccountKeyResultCode.Success,
@@ -96,7 +69,7 @@ internal class KeyRotationProcessor(
         {
             if (!uowSucceeded)
             {
-                await _uowProvider.RollbackAsync();
+                await uowProvider.RollbackAsync();
             }
         }
     }
@@ -117,7 +90,7 @@ internal class KeyRotationProcessor(
             );
         }
 
-        var account = await _accountRepo.GetAsync(
+        var account = await accountRepo.GetAsync(
             a => a.Id == request.AccountId,
             include: q => q.Include(a => a.SymmetricKeys).Include(a => a.AsymmetricKeys)
         );
@@ -127,7 +100,7 @@ internal class KeyRotationProcessor(
                 ? await MarkSymmetricVersionAsync(account, request.Version)
                 : await MarkAsymmetricVersionAsync(account, request.KeyType, request.Version);
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Marking version {Version} of the {KeyType} key of account {AccountId} compromised: {ResultCode}",
             request.Version,
             request.KeyType,
@@ -140,12 +113,12 @@ internal class KeyRotationProcessor(
     private async Task<CompromiseAccountKeyResult?> RefusedProofAsync(AccountKeyProof proof)
     {
         var userId =
-            _userContextProvider.GetUserContext()?.User?.Id
+            userContextProvider.GetUserContext()?.User?.Id
             ?? throw new InvalidOperationException(
                 "A non-system user context is required to mark a key compromised."
             );
 
-        var result = await _reauthenticationProvider.VerifyAccountKeyProofAsync(userId, proof);
+        var result = await reauthenticationProvider.VerifyAccountKeyProofAsync(userId, proof);
         return result.ResultCode == ReauthenticationResultCode.Success
             ? null
             : new CompromiseAccountKeyResult(
@@ -166,9 +139,9 @@ internal class KeyRotationProcessor(
         if (Unmarkable(version, current?.Version, target?.CompromisedUtc, target != null) is { } no)
             return no;
 
-        var key = await _accountSymmetricKeyRepo.GetAsync(k => k.Id == target!.Id);
-        key!.CompromisedUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        await _accountSymmetricKeyRepo.UpdateAsync(key);
+        var key = await accountSymmetricKeyRepo.GetAsync(k => k.Id == target!.Id);
+        key!.CompromisedUtc = timeProvider.GetUtcNow().UtcDateTime;
+        await accountSymmetricKeyRepo.UpdateAsync(key);
         return new CompromiseAccountKeyResult(CompromiseAccountKeyResultCode.Success, string.Empty);
     }
 
@@ -187,9 +160,9 @@ internal class KeyRotationProcessor(
         if (Unmarkable(version, current?.Version, target?.CompromisedUtc, target != null) is { } no)
             return no;
 
-        var key = await _accountAsymmetricKeyRepo.GetAsync(k => k.Id == target!.Id);
-        key!.CompromisedUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        await _accountAsymmetricKeyRepo.UpdateAsync(key);
+        var key = await accountAsymmetricKeyRepo.GetAsync(k => k.Id == target!.Id);
+        key!.CompromisedUtc = timeProvider.GetUtcNow().UtcDateTime;
+        await accountAsymmetricKeyRepo.UpdateAsync(key);
         return new CompromiseAccountKeyResult(CompromiseAccountKeyResultCode.Success, string.Empty);
     }
 
@@ -238,13 +211,13 @@ internal class KeyRotationProcessor(
             );
         }
 
-        var account = await _accountRepo.GetAsync(
+        var account = await accountRepo.GetAsync(
             a => a.Id == request.AccountId,
             include: q => q.Include(a => a.SymmetricKeys).Include(a => a.AsymmetricKeys)
         );
         if (account == null)
         {
-            _logger.LogInformation("Account with Id {AccountId} not found", request.AccountId);
+            logger.LogInformation("Account with Id {AccountId} not found", request.AccountId);
             return new ModifyResult(
                 ModifyResultCode.NotFoundError,
                 $"Account with Id {request.AccountId} not found"
@@ -254,18 +227,18 @@ internal class KeyRotationProcessor(
         int version;
         if (request.KeyType == KeyType.SymmetricEncryption)
         {
-            var key = _securityProvider.GetSymmetricEncryptionKeyEncryptedWithSystemKey();
+            var key = securityProvider.GetSymmetricEncryptionKeyEncryptedWithSystemKey();
             key.Version = account.SymmetricKeys.NextVersion(key.KeyUsedFor);
             if (
                 markOldKeyCompromised
                 && account.SymmetricKeys.CurrentVersion(key.KeyUsedFor) is { } oldKey
             )
             {
-                var compromised = await _accountSymmetricKeyRepo.GetAsync(k => k.Id == oldKey.Id);
-                compromised!.CompromisedUtc = _timeProvider.GetUtcNow().UtcDateTime;
-                await _accountSymmetricKeyRepo.UpdateAsync(compromised);
+                var compromised = await accountSymmetricKeyRepo.GetAsync(k => k.Id == oldKey.Id);
+                compromised!.CompromisedUtc = timeProvider.GetUtcNow().UtcDateTime;
+                await accountSymmetricKeyRepo.UpdateAsync(compromised);
             }
-            await _accountSymmetricKeyRepo.CreateAsync(key.ToAccountEntity(account.Id));
+            await accountSymmetricKeyRepo.CreateAsync(key.ToAccountEntity(account.Id));
             version = key.Version;
         }
         else
@@ -277,15 +250,15 @@ internal class KeyRotationProcessor(
                 && account.AsymmetricKeys.CurrentVersion(key.KeyUsedFor) is { } oldKey
             )
             {
-                var compromised = await _accountAsymmetricKeyRepo.GetAsync(k => k.Id == oldKey.Id);
-                compromised!.CompromisedUtc = _timeProvider.GetUtcNow().UtcDateTime;
-                await _accountAsymmetricKeyRepo.UpdateAsync(compromised);
+                var compromised = await accountAsymmetricKeyRepo.GetAsync(k => k.Id == oldKey.Id);
+                compromised!.CompromisedUtc = timeProvider.GetUtcNow().UtcDateTime;
+                await accountAsymmetricKeyRepo.UpdateAsync(compromised);
             }
-            await _accountAsymmetricKeyRepo.CreateAsync(key.ToAccountEntity(account.Id));
+            await accountAsymmetricKeyRepo.CreateAsync(key.ToAccountEntity(account.Id));
             version = key.Version;
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Rotated {KeyType} key for account {AccountId} to version {Version}, old key marked compromised: {Compromised}",
             request.KeyType,
             account.Id,
@@ -306,17 +279,17 @@ internal class KeyRotationProcessor(
         }
 
         var userId =
-            _userContextProvider.GetUserContext()?.User?.Id
+            userContextProvider.GetUserContext()?.User?.Id
             ?? throw new InvalidOperationException(
                 "A non-system user context is required to rotate current user keys."
             );
-        var user = await _userRepo.GetAsync(
+        var user = await userRepo.GetAsync(
             u => u.Id == userId,
             include: q => q.Include(u => u.SymmetricKeys).Include(u => u.AsymmetricKeys)
         );
         if (user == null)
         {
-            _logger.LogInformation("User with Id {UserId} not found", userId);
+            logger.LogInformation("User with Id {UserId} not found", userId);
             return new ModifyResult(
                 ModifyResultCode.NotFoundError,
                 $"User with Id {userId} not found"
@@ -326,20 +299,20 @@ internal class KeyRotationProcessor(
         int version;
         if (keyType == KeyType.SymmetricEncryption)
         {
-            var key = _securityProvider.GetSymmetricEncryptionKeyEncryptedWithSystemKey();
+            var key = securityProvider.GetSymmetricEncryptionKeyEncryptedWithSystemKey();
             key.Version = user.SymmetricKeys.NextVersion(key.KeyUsedFor);
-            await _userSymmetricKeyRepo.CreateAsync(key.ToUserEntity(user.Id));
+            await userSymmetricKeyRepo.CreateAsync(key.ToUserEntity(user.Id));
             version = key.Version;
         }
         else
         {
             var key = NewAsymmetricKey(keyType);
             key.Version = user.AsymmetricKeys.NextVersion(key.KeyUsedFor);
-            await _userAsymmetricKeyRepo.CreateAsync(key.ToUserEntity(user.Id));
+            await userAsymmetricKeyRepo.CreateAsync(key.ToUserEntity(user.Id));
             version = key.Version;
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Rotated {KeyType} key for user {UserId} to version {Version}",
             keyType,
             user.Id,
@@ -350,6 +323,6 @@ internal class KeyRotationProcessor(
 
     private AsymmetricKey NewAsymmetricKey(KeyType keyType) =>
         keyType == KeyType.AsymmetricSignature
-            ? _securityProvider.GetAsymmetricSignatureKeyEncryptedWithSystemKey()
-            : _securityProvider.GetAsymmetricEncryptionKeyEncryptedWithSystemKey();
+            ? securityProvider.GetAsymmetricSignatureKeyEncryptedWithSystemKey()
+            : securityProvider.GetAsymmetricEncryptionKeyEncryptedWithSystemKey();
 }

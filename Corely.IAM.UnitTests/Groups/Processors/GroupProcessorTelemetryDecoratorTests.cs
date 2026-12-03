@@ -162,18 +162,6 @@ public class GroupProcessorTelemetryDecoratorTests
         VerifyLoggedWithResult();
     }
 
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new GroupProcessorTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new GroupProcessorTelemetryDecorator(_mockInnerProcessor.Object, null!)
-        );
-
     private void VerifyLoggedWithResult() =>
         _mockLogger.Verify(
             x =>

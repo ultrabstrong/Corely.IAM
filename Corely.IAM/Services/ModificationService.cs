@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.Accounts.Processors;
 using Corely.IAM.ApiKeys.Models;
@@ -43,75 +42,39 @@ internal class ModificationService(
     IPasskeyProcessor passkeyProcessor
 ) : IModificationService
 {
-    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
-        nameof(passkeyProcessor)
-    );
-    private readonly IAuthenticationProvider _authenticationProvider =
-        authenticationProvider.ThrowIfNull(nameof(authenticationProvider));
-    private readonly ILogger<ModificationService> _logger = logger.ThrowIfNull(nameof(logger));
-    private readonly IAccountProcessor _accountProcessor = accountProcessor.ThrowIfNull(
-        nameof(accountProcessor)
-    );
-    private readonly IUserProcessor _userProcessor = userProcessor.ThrowIfNull(
-        nameof(userProcessor)
-    );
-    private readonly IGroupProcessor _groupProcessor = groupProcessor.ThrowIfNull(
-        nameof(groupProcessor)
-    );
-    private readonly IRoleProcessor _roleProcessor = roleProcessor.ThrowIfNull(
-        nameof(roleProcessor)
-    );
-    private readonly IApiKeyProcessor _apiKeyProcessor = apiKeyProcessor.ThrowIfNull(
-        nameof(apiKeyProcessor)
-    );
-    private readonly IPermissionProcessor _permissionProcessor = permissionProcessor.ThrowIfNull(
-        nameof(permissionProcessor)
-    );
-    private readonly IKeyRotationProcessor _keyRotationProcessor = keyRotationProcessor.ThrowIfNull(
-        nameof(keyRotationProcessor)
-    );
-    private readonly IBasicAuthProcessor _basicAuthProcessor = basicAuthProcessor.ThrowIfNull(
-        nameof(basicAuthProcessor)
-    );
-    private readonly IReauthenticationProvider _reauthenticationProvider =
-        reauthenticationProvider.ThrowIfNull(nameof(reauthenticationProvider));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-
     public async Task<ModifyResult> ModifyAccountAsync(UpdateAccountRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Modifying account {AccountId}", request.AccountId);
-        return await _accountProcessor.UpdateAccountAsync(request);
+        logger.LogInformation("Modifying account {AccountId}", request.AccountId);
+        return await accountProcessor.UpdateAccountAsync(request);
     }
 
     public async Task<ModifyResult> ModifyUserAsync(UpdateUserRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Modifying user {UserId}", request.UserId);
-        return await _userProcessor.UpdateUserAsync(request);
+        logger.LogInformation("Modifying user {UserId}", request.UserId);
+        return await userProcessor.UpdateUserAsync(request);
     }
 
     public async Task<ModifyResult> ModifyGroupAsync(UpdateGroupRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Modifying group {GroupId}", request.GroupId);
-        return await _groupProcessor.UpdateGroupAsync(request);
+        logger.LogInformation("Modifying group {GroupId}", request.GroupId);
+        return await groupProcessor.UpdateGroupAsync(request);
     }
 
     public async Task<ModifyResult> ModifyRoleAsync(UpdateRoleRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Modifying role {RoleId}", request.RoleId);
-        return await _roleProcessor.UpdateRoleAsync(request);
+        logger.LogInformation("Modifying role {RoleId}", request.RoleId);
+        return await roleProcessor.UpdateRoleAsync(request);
     }
 
     public async Task<ModifyResult> ModifyApiKeyAsync(UpdateApiKeyRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Modifying API key {ApiKeyId}", request.ApiKeyId);
-        return await _apiKeyProcessor.UpdateApiKeyAsync(request);
+        logger.LogInformation("Modifying API key {ApiKeyId}", request.ApiKeyId);
+        return await apiKeyProcessor.UpdateApiKeyAsync(request);
     }
 
     public async Task<RotateApiKeySecretResult> RotateApiKeySecretAsync(
@@ -119,30 +82,30 @@ internal class ModificationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Rotating the {Slot} secret of API key {ApiKeyId}",
             request.Slot,
             request.ApiKeyId
         );
-        return await _apiKeyProcessor.RotateApiKeySecretAsync(request);
+        return await apiKeyProcessor.RotateApiKeySecretAsync(request);
     }
 
     public async Task<ModifyResult> ModifyPermissionAsync(UpdatePermissionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation("Modifying permission {PermissionId}", request.PermissionId);
-        return await _permissionProcessor.UpdatePermissionAsync(request);
+        logger.LogInformation("Modifying permission {PermissionId}", request.PermissionId);
+        return await permissionProcessor.UpdatePermissionAsync(request);
     }
 
     public async Task<ModifyResult> RotateAccountKeyAsync(RotateAccountKeyRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Rotating {KeyType} key for account {AccountId}",
             request.KeyType,
             request.AccountId
         );
-        return await _keyRotationProcessor.RotateAccountKeyAsync(request);
+        return await keyRotationProcessor.RotateAccountKeyAsync(request);
     }
 
     public async Task<CompromiseAccountKeyResult> RotateCompromisedAccountKeyAsync(
@@ -150,12 +113,12 @@ internal class ModificationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Rotating {KeyType} key for account {AccountId} and marking the old key compromised",
             request.KeyType,
             request.AccountId
         );
-        return await _keyRotationProcessor.RotateCompromisedAccountKeyAsync(request);
+        return await keyRotationProcessor.RotateCompromisedAccountKeyAsync(request);
     }
 
     public async Task<CompromiseAccountKeyResult> MarkAccountKeyCompromisedAsync(
@@ -163,29 +126,29 @@ internal class ModificationService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        _logger.LogInformation(
+        logger.LogInformation(
             "Marking version {Version} of the {KeyType} key for account {AccountId} compromised",
             request.Version,
             request.KeyType,
             request.AccountId
         );
-        return await _keyRotationProcessor.MarkAccountKeyCompromisedAsync(request);
+        return await keyRotationProcessor.MarkAccountKeyCompromisedAsync(request);
     }
 
     public async Task<ModifyResult> RotateCurrentUserKeyAsync(KeyType keyType)
     {
-        _logger.LogInformation("Rotating {KeyType} key for the current user", keyType);
-        return await _keyRotationProcessor.RotateCurrentUserKeyAsync(keyType);
+        logger.LogInformation("Rotating {KeyType} key for the current user", keyType);
+        return await keyRotationProcessor.RotateCurrentUserKeyAsync(keyType);
     }
 
     public async Task<ModifyPasswordResult> ModifyPasswordAsync(ModifyPasswordRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
         var userId = context.User!.Id;
-        _logger.LogInformation("Modifying password for user {UserId}", userId);
+        logger.LogInformation("Modifying password for user {UserId}", userId);
 
-        var passwordResult = await _reauthenticationProvider.VerifyCurrentPasswordAsync(
+        var passwordResult = await reauthenticationProvider.VerifyCurrentPasswordAsync(
             userId,
             request.CurrentPassword
         );
@@ -197,7 +160,7 @@ internal class ModificationService(
             );
         }
 
-        var secondFactorResult = await _reauthenticationProvider.VerifySecondFactorAsync(
+        var secondFactorResult = await reauthenticationProvider.VerifySecondFactorAsync(
             userId,
             request.SecondFactor
         );
@@ -209,11 +172,11 @@ internal class ModificationService(
             );
         }
 
-        var updateResult = await _basicAuthProcessor.UpdateBasicAuthAsync(
+        var updateResult = await basicAuthProcessor.UpdateBasicAuthAsync(
             new(userId, request.NewPassword)
         );
         if (updateResult.ResultCode == UpdateBasicAuthResultCode.Success)
-            await _authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
+            await authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
         return new ModifyPasswordResult(
             updateResult.ResultCode.ToModifyPasswordResultCode(),
             updateResult.Message
@@ -223,12 +186,12 @@ internal class ModificationService(
     public async Task<ModifyResult> ModifyPasskeyAsync(UpdatePasskeyRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var userId = _userContextProvider.GetUserContext()!.User!.Id;
-        _logger.LogInformation(
+        var userId = userContextProvider.GetUserContext()!.User!.Id;
+        logger.LogInformation(
             "Modifying passkey {PasskeyId} for user {UserId}",
             request.PasskeyId,
             userId
         );
-        return await _passkeyProcessor.ModifyPasskeyAsync(userId, request);
+        return await passkeyProcessor.ModifyPasskeyAsync(userId, request);
     }
 }

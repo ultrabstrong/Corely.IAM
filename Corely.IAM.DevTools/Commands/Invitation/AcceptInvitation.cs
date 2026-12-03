@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Invitations.Models;
 using Corely.IAM.Services;
@@ -7,25 +6,13 @@ namespace Corely.IAM.DevTools.Commands.Invitation;
 
 internal partial class Invitation : CommandBase
 {
-    internal class AcceptInvitation : CommandBase
+    internal class AcceptInvitation(
+        IInvitationService invitationService,
+        IAuthenticationService authenticationService
+    ) : CommandBase("accept", "Accept an invitation")
     {
         [Option("-t", "--token", Description = "Invitation token")]
         private string Token { get; init; } = null!;
-
-        private readonly IInvitationService _invitationService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public AcceptInvitation(
-            IInvitationService invitationService,
-            IAuthenticationService authenticationService
-        )
-            : base("accept", "Accept an invitation")
-        {
-            _invitationService = invitationService.ThrowIfNull(nameof(invitationService));
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
 
         protected override async Task ExecuteAsync()
         {
@@ -35,11 +22,11 @@ internal partial class Invitation : CommandBase
                 return;
             }
 
-            if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
+            if (!await SetUserContextFromAuthTokenFileAsync(authenticationService))
                 return;
 
             var request = new AcceptInvitationRequest(Token);
-            var result = await _invitationService.AcceptInvitationAsync(request);
+            var result = await invitationService.AcceptInvitationAsync(request);
 
             if (result.ResultCode == AcceptInvitationResultCode.Success)
             {

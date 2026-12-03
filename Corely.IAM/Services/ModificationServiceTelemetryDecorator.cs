@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Extensions;
@@ -19,90 +18,85 @@ internal class ModificationServiceTelemetryDecorator(
     ILogger<ModificationServiceTelemetryDecorator> logger
 ) : IModificationService
 {
-    private readonly IModificationService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<ModificationServiceTelemetryDecorator> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<ModifyResult> ModifyAccountAsync(UpdateAccountRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             request,
-            () => _inner.ModifyAccountAsync(request),
+            () => inner.ModifyAccountAsync(request),
             logResult: true
         );
 
     public async Task<ModifyResult> ModifyUserAsync(UpdateUserRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             request,
-            () => _inner.ModifyUserAsync(request),
+            () => inner.ModifyUserAsync(request),
             logResult: true
         );
 
     public async Task<ModifyResult> ModifyGroupAsync(UpdateGroupRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             request,
-            () => _inner.ModifyGroupAsync(request),
+            () => inner.ModifyGroupAsync(request),
             logResult: true
         );
 
     public async Task<ModifyResult> ModifyRoleAsync(UpdateRoleRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             request,
-            () => _inner.ModifyRoleAsync(request),
+            () => inner.ModifyRoleAsync(request),
             logResult: true
         );
 
     public async Task<ModifyResult> ModifyPermissionAsync(UpdatePermissionRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             request,
-            () => _inner.ModifyPermissionAsync(request),
+            () => inner.ModifyPermissionAsync(request),
             logResult: true
         );
 
     public async Task<ModifyResult> ModifyApiKeyAsync(UpdateApiKeyRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             request,
-            () => _inner.ModifyApiKeyAsync(request),
+            () => inner.ModifyApiKeyAsync(request),
             logResult: true
         );
 
     public async Task<RotateApiKeySecretResult> RotateApiKeySecretAsync(
         RotateApiKeySecretRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             request,
-            () => _inner.RotateApiKeySecretAsync(request)
+            () => inner.RotateApiKeySecretAsync(request)
         );
 
     public async Task<ModifyResult> RotateAccountKeyAsync(RotateAccountKeyRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             request,
-            () => _inner.RotateAccountKeyAsync(request),
+            () => inner.RotateAccountKeyAsync(request),
             logResult: true
         );
 
     public async Task<CompromiseAccountKeyResult> RotateCompromisedAccountKeyAsync(
         RotateCompromisedAccountKeyRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             new { request.AccountId, request.KeyType },
-            () => _inner.RotateCompromisedAccountKeyAsync(request),
+            () => inner.RotateCompromisedAccountKeyAsync(request),
             logResult: true
         );
 
     public async Task<CompromiseAccountKeyResult> MarkAccountKeyCompromisedAsync(
         MarkAccountKeyCompromisedRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             new
             {
@@ -110,30 +104,30 @@ internal class ModificationServiceTelemetryDecorator(
                 request.KeyType,
                 request.Version,
             },
-            () => _inner.MarkAccountKeyCompromisedAsync(request),
+            () => inner.MarkAccountKeyCompromisedAsync(request),
             logResult: true
         );
 
     public async Task<ModifyResult> RotateCurrentUserKeyAsync(KeyType keyType) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             keyType,
-            () => _inner.RotateCurrentUserKeyAsync(keyType),
+            () => inner.RotateCurrentUserKeyAsync(keyType),
             logResult: true
         );
 
     public async Task<ModifyPasswordResult> ModifyPasswordAsync(ModifyPasswordRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
-            () => _inner.ModifyPasswordAsync(request),
+            () => inner.ModifyPasswordAsync(request),
             logResult: true
         );
 
     public async Task<ModifyResult> ModifyPasskeyAsync(UpdatePasskeyRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(ModificationService),
             request,
-            () => _inner.ModifyPasskeyAsync(request),
+            () => inner.ModifyPasskeyAsync(request),
             logResult: true
         );
 }

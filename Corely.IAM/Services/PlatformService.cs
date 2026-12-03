@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.EmailVerifications.Models;
@@ -60,58 +59,7 @@ internal class PlatformService(
     IPasskeyProcessor passkeyProcessor
 ) : IPlatformService
 {
-    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
-        nameof(passkeyProcessor)
-    );
-    private readonly IEmailVerificationProcessor _emailVerificationProcessor =
-        emailVerificationProcessor.ThrowIfNull(nameof(emailVerificationProcessor));
-    private readonly IRepo<IdentityProviderEntity> _identityProviderRepo =
-        identityProviderRepo.ThrowIfNull(nameof(identityProviderRepo));
-    private readonly IIdentityProviderSettingsProvider _identityProviderSettingsProvider =
-        identityProviderSettingsProvider.ThrowIfNull(nameof(identityProviderSettingsProvider));
-    private readonly ConfiguredIdentityProviders _configuredIdentityProviders =
-        configuredIdentityProviders.ThrowIfNull(nameof(configuredIdentityProviders));
-    private readonly IdentityProviderSettingsCache _identityProviderSettingsCache =
-        identityProviderSettingsCache.ThrowIfNull(nameof(identityProviderSettingsCache));
-    private readonly IdentityProviderCredentialCipher _identityProviderCredentialCipher =
-        identityProviderCredentialCipher.ThrowIfNull(nameof(identityProviderCredentialCipher));
-    private readonly IdentityProviderCatalog _identityProviderCatalog =
-        identityProviderCatalog.ThrowIfNull(nameof(identityProviderCatalog));
-    private readonly IFederatedIdentityProcessor _federatedIdentityProcessor =
-        federatedIdentityProcessor.ThrowIfNull(nameof(federatedIdentityProcessor));
-
     private const string BOOTSTRAP_DEVICE_ID = "platform-bootstrap";
-
-    private readonly IRegistrationService _registrationService = registrationService.ThrowIfNull(
-        nameof(registrationService)
-    );
-    private readonly IAuthenticationService _authenticationService =
-        authenticationService.ThrowIfNull(nameof(authenticationService));
-    private readonly IMfaService _mfaService = mfaService.ThrowIfNull(nameof(mfaService));
-    private readonly ITotpProvider _totpProvider = totpProvider.ThrowIfNull(nameof(totpProvider));
-    private readonly IRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IRepo<RoleEntity> _roleRepo = roleRepo.ThrowIfNull(nameof(roleRepo));
-    private readonly IRepo<PermissionEntity> _permissionRepo = permissionRepo.ThrowIfNull(
-        nameof(permissionRepo)
-    );
-    private readonly IResourceTypeRegistry _resourceTypeRegistry = resourceTypeRegistry.ThrowIfNull(
-        nameof(resourceTypeRegistry)
-    );
-    private readonly IRepo<PlatformSecuritySettingsEntity> _securitySettingsRepo =
-        securitySettingsRepo.ThrowIfNull(nameof(securitySettingsRepo));
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly ConfiguredSecurityPolicy _configuredSecurityPolicy =
-        configuredSecurityPolicy.ThrowIfNull(nameof(configuredSecurityPolicy));
-    private readonly SecurityPolicyCache _securityPolicyCache = securityPolicyCache.ThrowIfNull(
-        nameof(securityPolicyCache)
-    );
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly ILogger<PlatformService> _logger = logger.ThrowIfNull(nameof(logger));
 
     public async Task<BootstrapPlatformResult> BootstrapPlatformAsync(
         BootstrapPlatformRequest request
@@ -119,7 +67,7 @@ internal class PlatformService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        if (await _accountRepo.GetAsync(a => a.IsPlatformAccount) is { } existing)
+        if (await accountRepo.GetAsync(a => a.IsPlatformAccount) is { } existing)
         {
             return Failed(
                 BootstrapPlatformResultCode.AlreadyBootstrappedError,
@@ -128,19 +76,16 @@ internal class PlatformService(
         }
 
         var password = GeneratePassword();
-        var user = await _registrationService.RegisterUserAsync(
+        var user = await registrationService.RegisterUserAsync(
             new RegisterUserRequest(request.OwnerUsername, request.OwnerEmail, password)
         );
         if (user.ResultCode != RegisterUserResultCode.Success)
         {
             return Failed(BootstrapPlatformResultCode.OwnerCreationError, user.Message);
         }
-        await _emailVerificationProcessor.MarkVerifiedAsync(
-            user.CreatedUserId,
-            EmailProof.Operator
-        );
+        await emailVerificationProcessor.MarkVerifiedAsync(user.CreatedUserId, EmailProof.Operator);
 
-        var signIn = await _authenticationService.SignInAsync(
+        var signIn = await authenticationService.SignInAsync(
             new SignInRequest(request.OwnerUsername, password, BOOTSTRAP_DEVICE_ID)
         );
         if (signIn.ResultCode != SignInResultCode.Success)
@@ -153,7 +98,7 @@ internal class PlatformService(
 
         try
         {
-            var account = await _registrationService.RegisterAccountAsync(
+            var account = await registrationService.RegisterAccountAsync(
                 new RegisterAccountRequest(request.AccountName, user.CreatedUserId)
             );
             if (account.ResultCode != RegisterAccountResultCode.Success)
@@ -161,13 +106,13 @@ internal class PlatformService(
                 return Failed(BootstrapPlatformResultCode.AccountCreationError, account.Message);
             }
 
-            var totp = await _mfaService.EnableTotpAsync(new EnableTotpRequest());
+            var totp = await mfaService.EnableTotpAsync(new EnableTotpRequest());
             if (totp.ResultCode != EnableTotpResultCode.Success)
             {
                 return Failed(BootstrapPlatformResultCode.TwoFactorEnrollmentError, totp.Message);
             }
-            var confirmed = await _mfaService.ConfirmTotpAsync(
-                new ConfirmTotpRequest(_totpProvider.GenerateCode(totp.Secret!))
+            var confirmed = await mfaService.ConfirmTotpAsync(
+                new ConfirmTotpRequest(totpProvider.GenerateCode(totp.Secret!))
             );
             if (confirmed.ResultCode != ConfirmTotpResultCode.Success)
             {
@@ -178,16 +123,16 @@ internal class PlatformService(
             }
 
             var accountEntity = (
-                await _accountRepo.GetAsync(a => a.Id == account.CreatedAccountId)
+                await accountRepo.GetAsync(a => a.Id == account.CreatedAccountId)
             )!;
             accountEntity.IsPlatformAccount = true;
-            await _accountRepo.UpdateAsync(accountEntity);
-            await SaveSecuritySettingsAsync(_configuredSecurityPolicy.Policy);
+            await accountRepo.UpdateAsync(accountEntity);
+            await SaveSecuritySettingsAsync(configuredSecurityPolicy.Policy);
             await SaveConfiguredIdentityProvidersAsync();
             await CompletePlatformOwnerPermissionsAsync();
             await platformSupportDefaults.CompleteAsync();
 
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Bootstrapped the platform account {AccountId} owned by {UserId}",
                 accountEntity.Id,
                 user.CreatedUserId
@@ -210,7 +155,7 @@ internal class PlatformService(
         }
         finally
         {
-            await _authenticationService.SignOutAsync(
+            await authenticationService.SignOutAsync(
                 new SignOutRequest(signIn.AuthTokenId!.Value.ToString())
             );
         }
@@ -218,12 +163,12 @@ internal class PlatformService(
 
     public async Task<int> CompletePlatformOwnerPermissionsAsync()
     {
-        var platformAccount = await _accountRepo.GetAsync(a => a.IsPlatformAccount);
+        var platformAccount = await accountRepo.GetAsync(a => a.IsPlatformAccount);
         if (platformAccount is null)
             return 0;
 
         var ownerRole = (
-            await _roleRepo.GetAsync(
+            await roleRepo.GetAsync(
                 r =>
                     r.AccountId == platformAccount.Id
                     && r.IsSystemDefined
@@ -233,12 +178,12 @@ internal class PlatformService(
         )!;
 
         var added = 0;
-        foreach (var type in _resourceTypeRegistry.GetAll())
+        foreach (var type in resourceTypeRegistry.GetAll())
         {
             if (ownerRole.Permissions!.Any(p => IsFullAccess(p, type.Name)))
                 continue;
 
-            var permission = await _permissionRepo.GetAsync(
+            var permission = await permissionRepo.GetAsync(
                 p =>
                     p.AccountId == platformAccount.Id
                     && p.ResourceType == type.Name
@@ -252,7 +197,7 @@ internal class PlatformService(
             );
             if (permission is null)
             {
-                await _permissionRepo.CreateAsync(
+                await permissionRepo.CreateAsync(
                     new PermissionEntity
                     {
                         Id = Guid.CreateVersion7(),
@@ -282,14 +227,14 @@ internal class PlatformService(
             {
                 permission.IsSystemDefined = true;
                 permission.Roles!.Add(ownerRole);
-                await _permissionRepo.UpdateAsync(permission);
+                await permissionRepo.UpdateAsync(permission);
             }
             added++;
         }
 
         if (added > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Gave the platform Owner role full access on {Count} resource types",
                 added
             );
@@ -301,19 +246,19 @@ internal class PlatformService(
         new(
             RetrieveResultCode.Success,
             string.Empty,
-            await _securityPolicyProvider.GetPolicyAsync()
+            await securityPolicyProvider.GetPolicyAsync()
         );
 
     public async Task<ModifyResult> UpdateSecuritySettingsAsync(SecurityPolicy settings)
     {
         ArgumentNullException.ThrowIfNull(settings, nameof(settings));
 
-        var validation = _validationProvider.Validate(settings);
+        var validation = validationProvider.Validate(settings);
         if (!validation.IsValid)
             return new ModifyResult(ModifyResultCode.ValidationError, validation.Message);
 
         var unknownTypes = settings
-            .ApiKeyResourceTypes.Types.Where(t => !_resourceTypeRegistry.Exists(t))
+            .ApiKeyResourceTypes.Types.Where(t => !resourceTypeRegistry.Exists(t))
             .ToList();
         if (unknownTypes.Count > 0)
             return new ModifyResult(
@@ -321,7 +266,7 @@ internal class PlatformService(
                 $"Not registered resource types: {string.Join(", ", unknownTypes)}"
             );
 
-        if (!await _accountRepo.AnyAsync(a => a.IsPlatformAccount))
+        if (!await accountRepo.AnyAsync(a => a.IsPlatformAccount))
         {
             return new ModifyResult(
                 ModifyResultCode.NotFoundError,
@@ -335,14 +280,14 @@ internal class PlatformService(
 
     public async Task<GetIdentityProvidersResult> GetIdentityProvidersAsync()
     {
-        var configured = (await _identityProviderSettingsProvider.GetAllAsync()).ToDictionary(s =>
+        var configured = (await identityProviderSettingsProvider.GetAllAsync()).ToDictionary(s =>
             s.Type
         );
         return new(
             RetrieveResultCode.Success,
             string.Empty,
             [
-                .. _identityProviderCatalog
+                .. identityProviderCatalog
                     .All.OrderBy(d => d.Type)
                     .Select(d =>
                         configured.TryGetValue(d.Type, out var settings)
@@ -368,11 +313,11 @@ internal class PlatformService(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var validation = _validationProvider.Validate(request);
+        var validation = validationProvider.Validate(request);
         if (!validation.IsValid)
             return new ModifyResult(ModifyResultCode.ValidationError, validation.Message);
 
-        var definition = _identityProviderCatalog.Get(request.Type);
+        var definition = identityProviderCatalog.Get(request.Type);
         if (!definition.CredentialKinds.Contains(request.CredentialKind))
         {
             return new ModifyResult(
@@ -391,7 +336,7 @@ internal class PlatformService(
             );
         }
 
-        if (!await _accountRepo.AnyAsync(a => a.IsPlatformAccount))
+        if (!await accountRepo.AnyAsync(a => a.IsPlatformAccount))
         {
             return new ModifyResult(
                 ModifyResultCode.NotFoundError,
@@ -399,7 +344,7 @@ internal class PlatformService(
             );
         }
 
-        var entity = await _identityProviderRepo.GetAsync(e => e.Type == request.Type);
+        var entity = await identityProviderRepo.GetAsync(e => e.Type == request.Type);
         var isNew = entity is null;
         entity ??= new IdentityProviderEntity { Type = request.Type };
         entity.Apply(request);
@@ -409,7 +354,7 @@ internal class PlatformService(
             var credential = ReadCredential(request);
             if (credential.Error is not null)
                 return new ModifyResult(ModifyResultCode.ValidationError, credential.Error);
-            entity.EncryptedCredential = _identityProviderCredentialCipher.Encrypt(
+            entity.EncryptedCredential = identityProviderCredentialCipher.Encrypt(
                 credential.Value!
             );
             entity.CertificateThumbprint = credential.Thumbprint;
@@ -424,10 +369,10 @@ internal class PlatformService(
         }
 
         if (isNew)
-            await _identityProviderRepo.CreateAsync(entity);
+            await identityProviderRepo.CreateAsync(entity);
         else
-            await _identityProviderRepo.UpdateAsync(entity);
-        _identityProviderSettingsCache.Invalidate();
+            await identityProviderRepo.UpdateAsync(entity);
+        identityProviderSettingsCache.Invalidate();
         return new ModifyResult(ModifyResultCode.Success, string.Empty);
     }
 
@@ -437,14 +382,14 @@ internal class PlatformService(
         new(
             RetrieveResultCode.Success,
             string.Empty,
-            await _federatedIdentityProcessor.CountSoleSignInUsersAsync(type)
+            await federatedIdentityProcessor.CountSoleSignInUsersAsync(type)
         );
 
     public async Task<CountPasskeyOnlyUsersResult> CountPasskeyOnlyUsersAsync() =>
         new(
             RetrieveResultCode.Success,
             string.Empty,
-            await _passkeyProcessor.CountPasskeyOnlyUsersAsync()
+            await passkeyProcessor.CountPasskeyOnlyUsersAsync()
         );
 
     private static (string? Value, string? Thumbprint, string? Error) ReadCredential(
@@ -477,32 +422,32 @@ internal class PlatformService(
 
     private async Task SaveConfiguredIdentityProvidersAsync()
     {
-        foreach (var provider in _configuredIdentityProviders.Providers)
+        foreach (var provider in configuredIdentityProviders.Providers)
         {
-            if (await _identityProviderRepo.AnyAsync(e => e.Type == provider.Settings.Type))
+            if (await identityProviderRepo.AnyAsync(e => e.Type == provider.Settings.Type))
                 continue;
-            await _identityProviderRepo.CreateAsync(
-                provider.ToEntity(_identityProviderCredentialCipher.Encrypt)
+            await identityProviderRepo.CreateAsync(
+                provider.ToEntity(identityProviderCredentialCipher.Encrypt)
             );
         }
-        _identityProviderSettingsCache.Invalidate();
+        identityProviderSettingsCache.Invalidate();
     }
 
     private async Task SaveSecuritySettingsAsync(SecurityPolicy settings)
     {
-        var entity = await _securitySettingsRepo.GetAsync(s =>
+        var entity = await securitySettingsRepo.GetAsync(s =>
             s.Id == PlatformSecuritySettingsEntity.SINGLE_ROW_ID
         );
         if (entity is null)
         {
-            await _securitySettingsRepo.CreateAsync(settings.ToEntity());
+            await securitySettingsRepo.CreateAsync(settings.ToEntity());
         }
         else
         {
             entity.Apply(settings);
-            await _securitySettingsRepo.UpdateAsync(entity);
+            await securitySettingsRepo.UpdateAsync(entity);
         }
-        _securityPolicyCache.Invalidate();
+        securityPolicyCache.Invalidate();
     }
 
     private static bool IsFullAccess(PermissionEntity p, string resourceType) =>

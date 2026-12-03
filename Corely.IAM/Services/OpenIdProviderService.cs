@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Models;
 using Corely.IAM.OAuthAuthorizationCodes.Models;
@@ -17,29 +16,18 @@ internal class OpenIdProviderService(
     IUserContextProvider userContextProvider
 ) : IOpenIdProviderService
 {
-    private readonly IOAuthAuthorizationCodeProcessor _codeProcessor = codeProcessor.ThrowIfNull(
-        nameof(codeProcessor)
-    );
-    private readonly IIssuerKeyProcessor _issuerKeyProcessor = issuerKeyProcessor.ThrowIfNull(
-        nameof(issuerKeyProcessor)
-    );
-    private readonly IReadonlyRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-
     public Task<IssueOAuthAuthorizationCodeResult> IssueOAuthAuthorizationCodeAsync(
         IssueOAuthAuthorizationCodeRequest request
-    ) => _codeProcessor.IssueAsync(request);
+    ) => codeProcessor.IssueAsync(request);
 
     public Task<RedeemOAuthAuthorizationCodeResult> RedeemOAuthAuthorizationCodeAsync(
         RedeemOAuthAuthorizationCodeRequest request
-    ) => _codeProcessor.RedeemAsync(request);
+    ) => codeProcessor.RedeemAsync(request);
 
     public async Task<RetrieveSingleResult<OpenIdUserInfo>> GetUserInfoAsync()
     {
-        var userId = _userContextProvider.GetUserContext()?.User?.Id;
-        var user = userId is { } id ? await _userRepo.GetAsync(u => u.Id == id) : null;
+        var userId = userContextProvider.GetUserContext()?.User?.Id;
+        var user = userId is { } id ? await userRepo.GetAsync(u => u.Id == id) : null;
         return user is null
             ? new RetrieveSingleResult<OpenIdUserInfo>(
                 RetrieveResultCode.NotFoundError,
@@ -61,10 +49,10 @@ internal class OpenIdProviderService(
     }
 
     public Task<AccountJsonWebKeySet> GetIssuerJsonWebKeySetAsync() =>
-        _issuerKeyProcessor.GetJsonWebKeySetAsync();
+        issuerKeyProcessor.GetJsonWebKeySetAsync();
 
-    public Task<ModifyResult> RotateIssuerKeyAsync() => _issuerKeyProcessor.RotateAsync();
+    public Task<ModifyResult> RotateIssuerKeyAsync() => issuerKeyProcessor.RotateAsync();
 
     public Task<CompromiseAccountKeyResult> MarkIssuerKeyCompromisedAsync(int version) =>
-        _issuerKeyProcessor.MarkCompromisedAsync(version);
+        issuerKeyProcessor.MarkCompromisedAsync(version);
 }

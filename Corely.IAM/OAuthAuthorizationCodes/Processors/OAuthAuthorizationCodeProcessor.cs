@@ -1,5 +1,4 @@
 using System.IdentityModel.Tokens.Jwt;
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Extensions;
 using Corely.IAM.OAuthAuthorizationCodes.Entities;
@@ -35,49 +34,13 @@ internal class OAuthAuthorizationCodeProcessor(
     ILogger<OAuthAuthorizationCodeProcessor> logger
 ) : IOAuthAuthorizationCodeProcessor
 {
-    private readonly IRepo<OAuthAuthorizationCodeEntity> _codeRepo = codeRepo.ThrowIfNull(
-        nameof(codeRepo)
-    );
-    private readonly IReadonlyRepo<AuthTokenEntity> _authTokenRepo = authTokenRepo.ThrowIfNull(
-        nameof(authTokenRepo)
-    );
-    private readonly IAuthenticationProvider _authenticationProvider =
-        authenticationProvider.ThrowIfNull(nameof(authenticationProvider));
-    private readonly ISessionTokenProvider _sessionTokenProvider = sessionTokenProvider.ThrowIfNull(
-        nameof(sessionTokenProvider)
-    );
-    private readonly IIdTokenProvider _idTokenProvider = idTokenProvider.ThrowIfNull(
-        nameof(idTokenProvider)
-    );
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IRequestOriginProvider _requestOriginProvider =
-        requestOriginProvider.ThrowIfNull(nameof(requestOriginProvider));
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly IHashProviderFactory _hashProviderFactory = hashProviderFactory.ThrowIfNull(
-        nameof(hashProviderFactory)
-    );
-    private readonly IamHashCodes _hashCodes = hashCodes.ThrowIfNull(nameof(hashCodes));
-    private readonly ISecretProvider _secretProvider = secretProvider.ThrowIfNull(
-        nameof(secretProvider)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<OAuthAuthorizationCodeProcessor> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
-    private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
-
     public async Task<IssueOAuthAuthorizationCodeResult> IssueAsync(
         IssueOAuthAuthorizationCodeRequest request
     )
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
         {
             return new IssueOAuthAuthorizationCodeResult(
@@ -87,7 +50,7 @@ internal class OAuthAuthorizationCodeProcessor(
             );
         }
 
-        var context = _userContextProvider.GetUserContext();
+        var context = userContextProvider.GetUserContext();
         if (context?.User is not { } user)
         {
             return new IssueOAuthAuthorizationCodeResult(
@@ -106,28 +69,28 @@ internal class OAuthAuthorizationCodeProcessor(
             );
         }
 
-        var now = UtcNow;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         var browserSession = context.AuthTokenId is { } tokenId
-            ? await _authTokenRepo.GetAsync(t => t.Id == tokenId)
+            ? await authTokenRepo.GetAsync(t => t.Id == tokenId)
             : null;
-        var device = _requestOriginProvider.GetRequestOrigin().Device;
-        var secret = _secretProvider.CreateSecret();
+        var device = requestOriginProvider.GetRequestOrigin().Device;
+        var secret = secretProvider.CreateSecret();
         var entity = request.ToEntity(
             Guid.CreateVersion7(),
             user.Id,
             account.Id,
             secret
-                .ToHashedValueFromPlainText(_hashProviderFactory, _hashCodes.TokenHashCode)
+                .ToHashedValueFromPlainText(hashProviderFactory, hashCodes.TokenHashCode)
                 .ToHashString()!,
-            device is not null && _validationProvider.ValidateAndLog(device).IsValid
+            device is not null && validationProvider.ValidateAndLog(device).IsValid
                 ? device.ToStoredValue()
                 : null,
             browserSession?.SessionStartedUtc ?? now,
             now.AddSeconds(OAuthAuthorizationCodeEntity.CODE_TTL_SECONDS)
         );
-        await _codeRepo.CreateAsync(entity);
+        await codeRepo.CreateAsync(entity);
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Issued authorization code {CodeId} for user {UserId} in account {AccountId} to client {ClientId}",
             entity.Id,
             user.Id,
@@ -163,17 +126,17 @@ internal class OAuthAuthorizationCodeProcessor(
         if (!OAuthAuthorizationCode.TryParse(request.Code, out var code))
             return Refused(RedeemOAuthAuthorizationCodeResultCode.InvalidCodeError, null);
 
-        var entity = await _codeRepo.GetAsync(c => c.Id == code.Id);
+        var entity = await codeRepo.GetAsync(c => c.Id == code.Id);
         if (
             entity is null
-            || !entity.CodeHash.ToHashedValue(_hashProviderFactory).Verify(code.Secret)
+            || !entity.CodeHash.ToHashedValue(hashProviderFactory).Verify(code.Secret)
         )
             return Refused(RedeemOAuthAuthorizationCodeResultCode.InvalidCodeError, code.Id);
 
-        var now = UtcNow;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         if (entity.RedeemedUtc is not null)
         {
-            await EndSessionCreatedByAsync(entity);
+            await EndSessionsOfAsync(entity.Id);
             return Refused(
                 RedeemOAuthAuthorizationCodeResultCode.CodeAlreadyRedeemedError,
                 entity.Id
@@ -192,23 +155,14 @@ internal class OAuthAuthorizationCodeProcessor(
         if (!request.CodeVerifier.IsPkceS256VerifierFor(entity.CodeChallenge))
             return Refused(RedeemOAuthAuthorizationCodeResultCode.VerifierMismatchError, entity.Id);
 
-        var claimed = await _codeRepo.ExecuteUpdateAsync(
-            c => c.Id == entity.Id && c.RedeemedUtc == null,
-            s => s.SetProperty(c => c.RedeemedUtc, now)
-        );
-        if (claimed == 0)
-            return Refused(
-                RedeemOAuthAuthorizationCodeResultCode.CodeAlreadyRedeemedError,
-                entity.Id
-            );
-
-        var issued = await _authenticationProvider.GetUserAuthTokenAsync(
+        var issued = await authenticationProvider.GetUserAuthTokenAsync(
             new GetUserAuthTokenRequest(
                 entity.UserId,
                 Guid.CreateVersion7().ToString(),
                 entity.AccountId,
                 OAuthClientId: entity.OAuthClientId,
-                Device: SessionDevice.FromStoredValue(entity.Device)
+                Device: SessionDevice.FromStoredValue(entity.Device),
+                SessionId: entity.Id
             )
         );
         if (issued.ResultCode != UserAuthTokenResultCode.Success)
@@ -217,14 +171,22 @@ internal class OAuthAuthorizationCodeProcessor(
         }
 
         var tokenId = issued.TokenId;
-        await _codeRepo.ExecuteUpdateAsync(
-            c => c.Id == entity.Id,
-            s => s.SetProperty(c => c.AuthTokenId, tokenId)
+        var claimed = await codeRepo.ExecuteUpdateAsync(
+            c => c.Id == entity.Id && c.RedeemedUtc == null,
+            s => s.SetProperty(c => c.RedeemedUtc, now).SetProperty(c => c.AuthTokenId, tokenId)
         );
+        if (claimed == 0)
+        {
+            await EndSessionsOfAsync(entity.Id);
+            return Refused(
+                RedeemOAuthAuthorizationCodeResultCode.CodeAlreadyRedeemedError,
+                entity.Id
+            );
+        }
 
         var scopes = entity.Scopes();
         var idToken = scopes.Contains(IssueOAuthAuthorizationCodeRequest.OPENID_SCOPE)
-            ? await _idTokenProvider.WriteAsync(
+            ? await idTokenProvider.WriteAsync(
                 new IdTokenSubject(
                     issued.User!,
                     request.Issuer,
@@ -237,7 +199,7 @@ internal class OAuthAuthorizationCodeProcessor(
             )
             : null;
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Redeemed authorization code {CodeId} for client {ClientId} as session token {TokenId}",
             entity.Id,
             entity.OAuthClientId,
@@ -254,22 +216,12 @@ internal class OAuthAuthorizationCodeProcessor(
         );
     }
 
-    private async Task EndSessionCreatedByAsync(OAuthAuthorizationCodeEntity entity)
+    private async Task EndSessionsOfAsync(Guid codeId)
     {
-        if (entity.AuthTokenId is not { } tokenId)
-            return;
-
-        var token = await _authTokenRepo.GetAsync(t => t.Id == tokenId);
-        if (token is null)
-            return;
-
-        var revoked = await _sessionTokenProvider.RevokeActiveAsync(t =>
-            t.SessionId == token.SessionId
-        );
-        _logger.LogWarning(
-            "Authorization code {CodeId} was presented again; ended session {SessionId}, revoking {Count} token(s)",
-            entity.Id,
-            token.SessionId,
+        var revoked = await sessionTokenProvider.RevokeActiveAsync(t => t.SessionId == codeId);
+        logger.LogWarning(
+            "Authorization code {CodeId} was presented again; ended its session, revoking {Count} token(s)",
+            codeId,
             revoked
         );
     }
@@ -279,7 +231,7 @@ internal class OAuthAuthorizationCodeProcessor(
         Guid? codeId
     )
     {
-        _logger.LogInformation(
+        logger.LogInformation(
             "Authorization code {CodeId} refused: {ResultCode}",
             codeId,
             resultCode

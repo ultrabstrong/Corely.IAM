@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
 
@@ -6,26 +5,15 @@ namespace Corely.IAM.DevTools.Commands.Totp;
 
 internal partial class Totp : CommandBase
 {
-    internal class Status : CommandBase
+    internal class Status(IMfaService mfaService, IAuthenticationService authenticationService)
+        : CommandBase("status", "Show second factor status for the current user")
     {
-        private readonly IMfaService _mfaService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public Status(IMfaService mfaService, IAuthenticationService authenticationService)
-            : base("status", "Show second factor status for the current user")
-        {
-            _mfaService = mfaService.ThrowIfNull(nameof(mfaService));
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
-
         protected override async Task ExecuteAsync()
         {
-            if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
+            if (!await SetUserContextFromAuthTokenFileAsync(authenticationService))
                 return;
 
-            var result = await _mfaService.GetSecondFactorStatusAsync();
+            var result = await mfaService.GetSecondFactorStatusAsync();
 
             if (result.ResultCode == SecondFactorStatusResultCode.Success)
             {

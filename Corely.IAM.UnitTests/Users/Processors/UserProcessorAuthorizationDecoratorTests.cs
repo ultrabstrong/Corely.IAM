@@ -521,18 +521,6 @@ public class UserProcessorAuthorizationDecoratorTests
     #endregion
 
     [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new UserProcessorAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new UserProcessorAuthorizationDecorator(_mockInnerProcessor.Object, null!)
-        );
-
-    [Fact]
     public async Task AssignRolesToUser_RefusesWithoutCallingInner_ForUncoveredGrant()
     {
         var request = new AssignRolesToUserRequest(

@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
 using Corely.IAM.PasswordRecoveries.Models;
@@ -15,35 +14,30 @@ internal class PasswordRecoveryServiceAuditDecorator(
 {
     private const string SERVICE = nameof(IPasswordRecoveryService);
 
-    private readonly IPasswordRecoveryService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuditProvider _auditProvider = auditProvider.ThrowIfNull(
-        nameof(auditProvider)
-    );
-
     public Task<RequestPasswordRecoveryResult> RequestPasswordRecoveryAsync(
         RequestPasswordRecoveryRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Execute),
-            () => _inner.RequestPasswordRecoveryAsync(request),
+            () => inner.RequestPasswordRecoveryAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<ValidatePasswordRecoveryTokenResult> ValidatePasswordRecoveryTokenAsync(
         ValidatePasswordRecoveryTokenRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Read),
-            () => _inner.ValidatePasswordRecoveryTokenAsync(request),
+            () => inner.ValidatePasswordRecoveryTokenAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<ResetPasswordWithRecoveryResult> ResetPasswordWithRecoveryAsync(
         ResetPasswordWithRecoveryRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Update),
-            () => _inner.ResetPasswordWithRecoveryAsync(request),
+            () => inner.ResetPasswordWithRecoveryAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 

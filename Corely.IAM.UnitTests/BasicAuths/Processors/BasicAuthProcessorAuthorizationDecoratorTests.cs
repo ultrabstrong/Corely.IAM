@@ -105,16 +105,4 @@ public class BasicAuthProcessorAuthorizationDecoratorTests
             Times.Never
         );
     }
-
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new BasicAuthProcessorAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new BasicAuthProcessorAuthorizationDecorator(_mockInnerProcessor.Object, null!)
-        );
 }

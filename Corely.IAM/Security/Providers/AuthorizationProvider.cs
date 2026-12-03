@@ -22,19 +22,7 @@ internal class AuthorizationProvider(
     TimeProvider timeProvider
 ) : IAuthorizationProvider, IAuthorizationCacheClearer
 {
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IReadonlyRepo<PermissionEntity> _permissionRepo = permissionRepo.ThrowIfNull(
-        nameof(permissionRepo)
-    );
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly ILogger<AuthorizationProvider> _logger = logger.ThrowIfNull(nameof(logger));
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly int _cacheTtlSeconds = securityOptions
-        .ThrowIfNull(nameof(securityOptions))
-        .Value.PermissionCacheTtlSeconds;
+    private readonly int _cacheTtlSeconds = securityOptions.Value.PermissionCacheTtlSeconds;
 
     private IReadOnlyList<PermissionEntity>? _cachedPermissions;
     private Guid? _cachedAccountId;
@@ -84,7 +72,7 @@ internal class AuthorizationProvider(
 
         if (!hasPermission)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Authorization denied: {PrincipalType} {PrincipalId} lacks {Action} permission for {ResourceType}{ResourceIds}",
                 userContext.PrincipalType,
                 principalId,
@@ -120,7 +108,7 @@ internal class AuthorizationProvider(
 
         if (!isAuthorized && !suppressLog)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Authorization denied: User {UserId} is not authorized to act on user {RequestUserId}",
                 userId,
                 requestUserId
@@ -130,7 +118,7 @@ internal class AuthorizationProvider(
         return isAuthorized;
     }
 
-    public bool HasUserContext() => _userContextProvider.GetUserContext() != null;
+    public bool HasUserContext() => userContextProvider.GetUserContext() != null;
 
     public bool HasAccountContext(Guid accountId)
     {
@@ -151,7 +139,7 @@ internal class AuthorizationProvider(
             )
                 return false;
 
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Authorization denied: {PrincipalType} {PrincipalId} is not signed in to account {AccountId}",
                 userContext.PrincipalType,
                 principalId,
@@ -173,7 +161,7 @@ internal class AuthorizationProvider(
             )
                 return false;
 
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Authorization denied: {PrincipalType} {PrincipalId} does not have access to account {AccountId}",
                 userContext.PrincipalType,
                 principalId,
@@ -193,10 +181,10 @@ internal class AuthorizationProvider(
 
     private bool TryGetUserContext(out UserContext userContext, string operation)
     {
-        var context = _userContextProvider.GetUserContext();
+        var context = userContextProvider.GetUserContext();
         if (context == null)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Authorization denied: No user context set for {Operation}",
                 operation
             );
@@ -256,9 +244,7 @@ internal class AuthorizationProvider(
         var ids = permissionIds.ToList();
         return CanGrantAllAsync(
             async accountId =>
-                await _permissionRepo.ListAsync(p =>
-                    p.AccountId == accountId && ids.Contains(p.Id)
-                ),
+                await permissionRepo.ListAsync(p => p.AccountId == accountId && ids.Contains(p.Id)),
             "grant permissions"
         );
     }
@@ -268,7 +254,7 @@ internal class AuthorizationProvider(
         var ids = roleIds.ToList();
         return CanGrantAllAsync(
             async accountId =>
-                await _permissionRepo.ListAsync(p =>
+                await permissionRepo.ListAsync(p =>
                     p.AccountId == accountId && p.Roles!.Any(r => ids.Contains(r.Id))
                 ),
             "grant roles"
@@ -278,7 +264,7 @@ internal class AuthorizationProvider(
     public Task<bool> CanGrantGroupAsync(Guid groupId) =>
         CanGrantAllAsync(
             async accountId =>
-                await _permissionRepo.ListAsync(p =>
+                await permissionRepo.ListAsync(p =>
                     p.AccountId == accountId
                     && p.Roles!.Any(r => r.Groups!.Any(g => g.Id == groupId))
                 ),
@@ -319,7 +305,7 @@ internal class AuthorizationProvider(
             ids,
             async accountId =>
                 (
-                    await _permissionRepo.ListAsync(p =>
+                    await permissionRepo.ListAsync(p =>
                         p.AccountId == accountId && ids.Contains(p.Id)
                     )
                 )
@@ -336,7 +322,7 @@ internal class AuthorizationProvider(
             ids,
             async accountId =>
                 (
-                    await _permissionRepo.ListAsync(
+                    await permissionRepo.ListAsync(
                         p => p.AccountId == accountId && p.Roles!.Any(r => ids.Contains(r.Id)),
                         include: q => q.Include(p => p.Roles)
                     )
@@ -354,7 +340,7 @@ internal class AuthorizationProvider(
             ids,
             async accountId =>
                 (
-                    await _permissionRepo.ListAsync(
+                    await permissionRepo.ListAsync(
                         p =>
                             p.AccountId == accountId
                             && p.Roles!.Any(r => r.Groups!.Any(g => ids.Contains(g.Id))),
@@ -381,7 +367,7 @@ internal class AuthorizationProvider(
         if (held is null)
             return ids.ToHashSet();
 
-        var accountId = _userContextProvider.GetUserContext()!.CurrentAccount!.Id;
+        var accountId = userContextProvider.GetUserContext()!.CurrentAccount!.Id;
         var ungrantable = (await loadHandedOut(accountId))
             .Where(x => !x.Permission.IsCoveredBy(held))
             .Select(x => x.ItemId)
@@ -422,7 +408,7 @@ internal class AuthorizationProvider(
 
         if (userContext.CurrentAccount is not { } account)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Authorization denied: {PrincipalType} {PrincipalId} has no current account to {Operation}",
                 userContext.PrincipalType,
                 principalId,
@@ -437,7 +423,7 @@ internal class AuthorizationProvider(
 
         if (uncovered.Count > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Authorization denied: {PrincipalType} {PrincipalId} cannot {Operation}; it hands out permissions they do not hold {@UncoveredPermissionIds}",
                 userContext.PrincipalType,
                 principalId,
@@ -453,11 +439,11 @@ internal class AuthorizationProvider(
     private bool IsCacheValidFor(Guid? accountId) =>
         _cachedPermissions is not null
         && _cachedAccountId == accountId
-        && _timeProvider.GetUtcNow() - _cachedAtUtc < TimeSpan.FromSeconds(_cacheTtlSeconds);
+        && timeProvider.GetUtcNow() - _cachedAtUtc < TimeSpan.FromSeconds(_cacheTtlSeconds);
 
     private async Task<IReadOnlyList<PermissionEntity>> GetPermissionsAsync()
     {
-        var userContext = _userContextProvider.GetUserContext();
+        var userContext = userContextProvider.GetUserContext();
 
         if (userContext?.IsSystemContext == true)
             return [];
@@ -486,7 +472,7 @@ internal class AuthorizationProvider(
                 return [];
 
             _cachedAccountId = contextAccountId;
-            _cachedAtUtc = _timeProvider.GetUtcNow();
+            _cachedAtUtc = timeProvider.GetUtcNow();
 
             return _cachedPermissions;
         }
@@ -500,7 +486,7 @@ internal class AuthorizationProvider(
         Guid userId,
         Guid? accountId
     ) =>
-        await _permissionRepo.ListAsync(p =>
+        await permissionRepo.ListAsync(p =>
             p.Roles!.Any(r =>
                 r.Users!.Any(u => u.Id == userId)
                 || r.Groups!.Any(g => g.Users!.Any(u => u.Id == userId))
@@ -512,8 +498,8 @@ internal class AuthorizationProvider(
         Guid? accountId
     )
     {
-        var allowedTypes = (await _securityPolicyProvider.GetPolicyAsync()).ApiKeyResourceTypes;
-        var permissions = await _permissionRepo.ListAsync(p =>
+        var allowedTypes = (await securityPolicyProvider.GetPolicyAsync()).ApiKeyResourceTypes;
+        var permissions = await permissionRepo.ListAsync(p =>
             p.AccountId == accountId
             && p.Roles!.Any(r =>
                 r.ApiKeys!.Any(k => k.Id == apiKeyId)
@@ -542,7 +528,7 @@ internal class AuthorizationProvider(
             return true;
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Authorization denied: No user attached to context for {Operation}",
             operation
         );

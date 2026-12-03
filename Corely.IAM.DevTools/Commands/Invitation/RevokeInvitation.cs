@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Invitations.Models;
 using Corely.IAM.Services;
@@ -7,28 +6,16 @@ namespace Corely.IAM.DevTools.Commands.Invitation;
 
 internal partial class Invitation : CommandBase
 {
-    internal class RevokeInvitation : CommandBase
+    internal class RevokeInvitation(
+        IInvitationService invitationService,
+        IAuthenticationService authenticationService
+    ) : CommandBase("revoke", "Revoke an invitation")
     {
         [Option("-a", "--account-id", Description = "Account ID (GUID)")]
         private string AccountId { get; init; } = null!;
 
         [Option("-i", "--invitation-id", Description = "Invitation ID (GUID)")]
         private string InvitationId { get; init; } = null!;
-
-        private readonly IInvitationService _invitationService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public RevokeInvitation(
-            IInvitationService invitationService,
-            IAuthenticationService authenticationService
-        )
-            : base("revoke", "Revoke an invitation")
-        {
-            _invitationService = invitationService.ThrowIfNull(nameof(invitationService));
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
 
         protected override async Task ExecuteAsync()
         {
@@ -44,10 +31,10 @@ internal partial class Invitation : CommandBase
                 return;
             }
 
-            if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
+            if (!await SetUserContextFromAuthTokenFileAsync(authenticationService))
                 return;
 
-            var result = await _invitationService.RevokeInvitationAsync(
+            var result = await invitationService.RevokeInvitationAsync(
                 new RevokeInvitationRequest(Guid.Parse(AccountId), Guid.Parse(InvitationId))
             );
 

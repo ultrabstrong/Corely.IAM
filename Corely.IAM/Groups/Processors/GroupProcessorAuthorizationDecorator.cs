@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Models;
@@ -16,14 +15,10 @@ internal class GroupProcessorAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IGroupProcessor
 {
-    private readonly IGroupProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public async Task<CreateGroupResult> CreateGroupAsync(CreateGroupRequest request) =>
-        _authorizationProvider.HasAccountContext(request.OwnerAccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(AuthAction.Create, Group.RESOURCE_TYPE)
-            ? await _inner.CreateGroupAsync(request)
+        authorizationProvider.HasAccountContext(request.OwnerAccountId)
+        && await authorizationProvider.IsAuthorizedAsync(AuthAction.Create, Group.RESOURCE_TYPE)
+            ? await inner.CreateGroupAsync(request)
             : new CreateGroupResult(
                 CreateGroupResultCode.UnauthorizedError,
                 "Unauthorized to create group",
@@ -33,13 +28,13 @@ internal class GroupProcessorAuthorizationDecorator(
     public async Task<AddUsersToGroupResult> AddUsersToGroupAsync(AddUsersToGroupRequest request)
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId.Id)
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            !authorizationProvider.HasAccountContext(request.AccountId.Id)
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Update,
                 Group.RESOURCE_TYPE,
                 request.GroupId
             )
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Read,
                 User.RESOURCE_TYPE,
                 [.. request.UserIds]
@@ -54,7 +49,7 @@ internal class GroupProcessorAuthorizationDecorator(
             );
         }
 
-        if (!await _authorizationProvider.CanGrantGroupAsync(request.GroupId))
+        if (!await authorizationProvider.CanGrantGroupAsync(request.GroupId))
         {
             return new AddUsersToGroupResult(
                 AddUsersToGroupResultCode.UnauthorizedError,
@@ -64,24 +59,24 @@ internal class GroupProcessorAuthorizationDecorator(
             );
         }
 
-        return await _inner.AddUsersToGroupAsync(request);
+        return await inner.AddUsersToGroupAsync(request);
     }
 
     public async Task<RemoveUsersFromGroupResult> RemoveUsersFromGroupAsync(
         RemoveUsersFromGroupRequest request
     ) =>
-        _authorizationProvider.HasAccountContext(request.AccountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Group.RESOURCE_TYPE,
             request.GroupId
         )
-        && await _authorizationProvider.IsAuthorizedAsync(
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             User.RESOURCE_TYPE,
             [.. request.UserIds]
         )
-            ? await _inner.RemoveUsersFromGroupAsync(request)
+            ? await inner.RemoveUsersFromGroupAsync(request)
             : new RemoveUsersFromGroupResult(
                 RemoveUsersFromGroupResultCode.UnauthorizedError,
                 $"Unauthorized to update group {request.GroupId} or read users",
@@ -94,13 +89,13 @@ internal class GroupProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId.Id)
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            !authorizationProvider.HasAccountContext(request.AccountId.Id)
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Update,
                 Group.RESOURCE_TYPE,
                 request.GroupId
             )
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Read,
                 ApiKey.RESOURCE_TYPE,
                 [.. request.ApiKeyIds]
@@ -115,7 +110,7 @@ internal class GroupProcessorAuthorizationDecorator(
             );
         }
 
-        if (!await _authorizationProvider.CanGrantGroupAsync(request.GroupId))
+        if (!await authorizationProvider.CanGrantGroupAsync(request.GroupId))
         {
             return new AddApiKeysToGroupResult(
                 AddApiKeysToGroupResultCode.UnauthorizedError,
@@ -125,24 +120,24 @@ internal class GroupProcessorAuthorizationDecorator(
             );
         }
 
-        return await _inner.AddApiKeysToGroupAsync(request);
+        return await inner.AddApiKeysToGroupAsync(request);
     }
 
     public async Task<RemoveApiKeysFromGroupResult> RemoveApiKeysFromGroupAsync(
         RemoveApiKeysFromGroupRequest request
     ) =>
-        _authorizationProvider.HasAccountContext(request.AccountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Group.RESOURCE_TYPE,
             request.GroupId
         )
-        && await _authorizationProvider.IsAuthorizedAsync(
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             ApiKey.RESOURCE_TYPE,
             [.. request.ApiKeyIds]
         )
-            ? await _inner.RemoveApiKeysFromGroupAsync(request)
+            ? await inner.RemoveApiKeysFromGroupAsync(request)
             : new RemoveApiKeysFromGroupResult(
                 RemoveApiKeysFromGroupResultCode.UnauthorizedError,
                 $"Unauthorized to update group {request.GroupId} or read API keys",
@@ -155,13 +150,13 @@ internal class GroupProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId.Id)
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            !authorizationProvider.HasAccountContext(request.AccountId.Id)
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Update,
                 Group.RESOURCE_TYPE,
                 request.GroupId
             )
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Read,
                 Role.RESOURCE_TYPE,
                 [.. request.RoleIds]
@@ -176,7 +171,7 @@ internal class GroupProcessorAuthorizationDecorator(
             );
         }
 
-        if (!await _authorizationProvider.CanGrantRolesAsync(request.RoleIds))
+        if (!await authorizationProvider.CanGrantRolesAsync(request.RoleIds))
         {
             return new AssignRolesToGroupResult(
                 AssignRolesToGroupResultCode.UnauthorizedError,
@@ -186,24 +181,24 @@ internal class GroupProcessorAuthorizationDecorator(
             );
         }
 
-        return await _inner.AssignRolesToGroupAsync(request);
+        return await inner.AssignRolesToGroupAsync(request);
     }
 
     public async Task<RemoveRolesFromGroupResult> RemoveRolesFromGroupAsync(
         RemoveRolesFromGroupRequest request
     ) =>
-        _authorizationProvider.HasAccountContext(request.AccountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Group.RESOURCE_TYPE,
             request.GroupId
         )
-        && await _authorizationProvider.IsAuthorizedAsync(
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Role.RESOURCE_TYPE,
             [.. request.RoleIds]
         )
-            ? await _inner.RemoveRolesFromGroupAsync(request)
+            ? await inner.RemoveRolesFromGroupAsync(request)
             : new RemoveRolesFromGroupResult(
                 RemoveRolesFromGroupResultCode.UnauthorizedError,
                 $"Unauthorized to update group {request.GroupId} or read roles",
@@ -212,26 +207,26 @@ internal class GroupProcessorAuthorizationDecorator(
             );
 
     public async Task<ModifyResult> UpdateGroupAsync(UpdateGroupRequest request) =>
-        _authorizationProvider.HasAccountContext(request.AccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Group.RESOURCE_TYPE,
             request.GroupId
         )
-            ? await _inner.UpdateGroupAsync(request)
+            ? await inner.UpdateGroupAsync(request)
             : new ModifyResult(
                 ModifyResultCode.UnauthorizedError,
                 $"Unauthorized to update group {request.GroupId}"
             );
 
     public async Task<DeleteGroupResult> DeleteGroupAsync(Guid groupId, AccountScope accountId) =>
-        _authorizationProvider.HasAccountContext(accountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Delete,
             Group.RESOURCE_TYPE,
             groupId
         )
-            ? await _inner.DeleteGroupAsync(groupId, accountId)
+            ? await inner.DeleteGroupAsync(groupId, accountId)
             : new DeleteGroupResult(
                 DeleteGroupResultCode.UnauthorizedError,
                 $"Unauthorized to delete group {groupId}"
@@ -243,8 +238,8 @@ internal class GroupProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId)
-            || !await _authorizationProvider.IsAuthorizedAsync(AuthAction.Read, Group.RESOURCE_TYPE)
+            !authorizationProvider.HasAccountContext(request.AccountId)
+            || !await authorizationProvider.IsAuthorizedAsync(AuthAction.Read, Group.RESOURCE_TYPE)
         )
         {
             return new ListResult<Group>(
@@ -255,9 +250,9 @@ internal class GroupProcessorAuthorizationDecorator(
         }
 
         // Never the caller's scope: it could only widen it.
-        return await _inner.ListGroupsAsync(
+        return await inner.ListGroupsAsync(
             request,
-            await _authorizationProvider.GetAuthorizedResourceIdsAsync(
+            await authorizationProvider.GetAuthorizedResourceIdsAsync(
                 AuthAction.Read,
                 Group.RESOURCE_TYPE
             )
@@ -269,13 +264,13 @@ internal class GroupProcessorAuthorizationDecorator(
         bool hydrate,
         AccountScope accountId
     ) =>
-        _authorizationProvider.HasAccountContext(accountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Group.RESOURCE_TYPE,
             groupId
         )
-            ? await _inner.GetGroupByIdAsync(groupId, hydrate, accountId)
+            ? await inner.GetGroupByIdAsync(groupId, hydrate, accountId)
             : new GetResult<Group>(
                 RetrieveResultCode.UnauthorizedError,
                 $"Unauthorized to read group {groupId}",

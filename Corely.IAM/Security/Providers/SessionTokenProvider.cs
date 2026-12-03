@@ -1,7 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Linq.Expressions;
 using System.Security.Claims;
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Extensions;
 using Corely.IAM.OAuthAuthorizationCodes.Entities;
@@ -44,33 +43,6 @@ internal class SessionTokenProvider(
     public const string USER_PRINCIPAL_TYPE = "user";
     public const string API_KEY_PRINCIPAL_TYPE = "api_key";
 
-    private readonly IRepo<AuthTokenEntity> _authTokenRepo = authTokenRepo.ThrowIfNull(
-        nameof(authTokenRepo)
-    );
-    private readonly IRepo<OAuthAuthorizationCodeEntity> _authorizationCodeRepo =
-        authorizationCodeRepo.ThrowIfNull(nameof(authorizationCodeRepo));
-    private readonly ISecurityProvider _securityProvider = securityProvider.ThrowIfNull(
-        nameof(securityProvider)
-    );
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly IHashProviderFactory _hashProviderFactory = hashProviderFactory.ThrowIfNull(
-        nameof(hashProviderFactory)
-    );
-    private readonly IamHashCodes _hashCodes = hashCodes.ThrowIfNull(nameof(hashCodes));
-    private readonly ISecretProvider _secretProvider = secretProvider.ThrowIfNull(
-        nameof(secretProvider)
-    );
-    private readonly IRequestOriginProvider _requestOriginProvider =
-        requestOriginProvider.ThrowIfNull(nameof(requestOriginProvider));
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly ILogger<SessionTokenProvider> _logger = logger.ThrowIfNull(nameof(logger));
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-
-    private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
-
     public async Task<IssuedSessionToken> IssueAsync(
         SessionTokenSubject subject,
         Guid tokenId,
@@ -79,19 +51,19 @@ internal class SessionTokenProvider(
         AuthTokenEntity? replacing = null
     )
     {
-        var credentials = _securityProvider.GetAsymmetricSigningCredentials(
+        var credentials = securityProvider.GetAsymmetricSigningCredentials(
             subject.SignatureKey.ProviderName,
-            _securityProvider.DecryptWithSystemKey(subject.SignatureKey.EncryptedPrivateKey),
+            securityProvider.DecryptWithSystemKey(subject.SignatureKey.EncryptedPrivateKey),
             true
         );
 
-        var policy = await _securityPolicyProvider.GetPolicyAsync();
-        var origin = _requestOriginProvider.GetRequestOrigin();
+        var policy = await securityPolicyProvider.GetPolicyAsync();
+        var origin = requestOriginProvider.GetRequestOrigin();
         var oauthClientId = replacing is null ? subject.OAuthClientId : replacing.OAuthClientId;
         var device = replacing is null
             ? StoredDevice(subject.Device ?? origin.Device)
             : replacing.Device;
-        var now = UtcNow;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         sessionStartedUtc = DateTime.SpecifyKind(sessionStartedUtc, DateTimeKind.Utc);
         var refreshExpiresUtc = policy.RefreshExpiresUtc(
             sessionStartedUtc,
@@ -131,8 +103,8 @@ internal class SessionTokenProvider(
             signingCredentials: credentials
         );
 
-        var refreshSecret = _secretProvider.CreateSecret();
-        await _authTokenRepo.CreateAsync(
+        var refreshSecret = secretProvider.CreateSecret();
+        await authTokenRepo.CreateAsync(
             new AuthTokenEntity
             {
                 Id = tokenId,
@@ -148,7 +120,7 @@ internal class SessionTokenProvider(
                 IssuedUtc = now,
                 ExpiresUtc = expiresUtc,
                 RefreshSecretHash = refreshSecret
-                    .ToHashedValueFromPlainText(_hashProviderFactory, _hashCodes.TokenHashCode)
+                    .ToHashedValueFromPlainText(hashProviderFactory, hashCodes.TokenHashCode)
                     .ToHashString()!,
                 RefreshExpiresUtc = refreshExpiresUtc,
                 OAuthClientId = oauthClientId,
@@ -211,15 +183,15 @@ internal class SessionTokenProvider(
 
     public async Task<bool> IsActiveAsync(SessionTokenClaims claims)
     {
-        var now = UtcNow;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         return claims.PrincipalType == TokenPrincipalType.ApiKey
-            ? await _authTokenRepo.AnyAsync(t =>
+            ? await authTokenRepo.AnyAsync(t =>
                 t.Id == claims.TokenId
                 && t.ApiKeyId == claims.SubjectId
                 && t.RevokedUtc == null
                 && t.ExpiresUtc > now
             )
-            : await _authTokenRepo.AnyAsync(t =>
+            : await authTokenRepo.AnyAsync(t =>
                 t.Id == claims.TokenId
                 && t.UserId == claims.SubjectId
                 && t.RevokedUtc == null
@@ -231,14 +203,14 @@ internal class SessionTokenProvider(
     {
         var keys = signatureKeys
             .Select(k =>
-                _securityProvider
+                securityProvider
                     .GetAsymmetricSigningCredentials(k.ProviderName, k.PublicKey, false)
                     .Key
             )
             .ToList();
         if (keys.Count == 0)
         {
-            _logger.LogWarning("No signature key to validate the auth token against");
+            logger.LogWarning("No signature key to validate the auth token against");
             return false;
         }
 
@@ -253,7 +225,8 @@ internal class SessionTokenProvider(
             ValidateLifetime = true,
             ClockSkew = TimeSpan.Zero,
             LifetimeValidator = (notBefore, expires, _, _) =>
-                (notBefore == null || notBefore <= UtcNow) && expires > UtcNow,
+                (notBefore == null || notBefore <= timeProvider.GetUtcNow().UtcDateTime)
+                && expires > timeProvider.GetUtcNow().UtcDateTime,
         };
 
         try
@@ -263,7 +236,7 @@ internal class SessionTokenProvider(
         }
         catch (Exception ex)
         {
-            _logger.LogInformation("Auth token validation failed: {Error}", ex.Message);
+            logger.LogInformation("Auth token validation failed: {Error}", ex.Message);
             return false;
         }
     }
@@ -272,32 +245,32 @@ internal class SessionTokenProvider(
     {
         if (!RefreshToken.TryParse(refreshToken, out var parsed))
         {
-            _logger.LogInformation("Refresh token is in an invalid format");
+            logger.LogInformation("Refresh token is in an invalid format");
             return new SessionTokenRenewal(SessionTokenRenewalCode.InvalidToken, null);
         }
 
-        var token = await _authTokenRepo.GetAsync(t => t.Id == parsed.TokenId);
-        if (token == null || !token.HasRefreshSecret(parsed.Secret, _hashProviderFactory))
+        var token = await authTokenRepo.GetAsync(t => t.Id == parsed.TokenId);
+        if (token == null || !token.HasRefreshSecret(parsed.Secret, hashProviderFactory))
         {
-            _logger.LogInformation("Refresh token not found in server tracking");
+            logger.LogInformation("Refresh token not found in server tracking");
             return new SessionTokenRenewal(SessionTokenRenewalCode.InvalidToken, null);
         }
 
-        var now = UtcNow;
-        switch (token.RenewalStateAt(now, await _securityPolicyProvider.GetPolicyAsync()))
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        switch (token.RenewalStateAt(now, await securityPolicyProvider.GetPolicyAsync()))
         {
             case AuthTokenRenewalState.RecentlyReplaced:
-                _logger.LogInformation(
+                logger.LogInformation(
                     "Refresh token {TokenId} was replaced moments ago; refusing without ending its session",
                     token.Id
                 );
                 return new SessionTokenRenewal(SessionTokenRenewalCode.AlreadyRotated, token);
             case AuthTokenRenewalState.Reused:
-                var revokedCount = await _authTokenRepo.ExecuteUpdateAsync(
+                var revokedCount = await authTokenRepo.ExecuteUpdateAsync(
                     t => t.SessionId == token.SessionId && t.RevokedUtc == null,
                     s => s.SetProperty(t => t.RevokedUtc, now)
                 );
-                _logger.LogWarning(
+                logger.LogWarning(
                     "Replaced refresh token {TokenId} was reused; ended session {SessionId}, revoking {Count} token(s)",
                     token.Id,
                     token.SessionId,
@@ -305,7 +278,7 @@ internal class SessionTokenProvider(
                 );
                 return new SessionTokenRenewal(SessionTokenRenewalCode.Reused, token);
             case AuthTokenRenewalState.Revoked:
-                _logger.LogInformation("Refresh token {TokenId} was revoked", token.Id);
+                logger.LogInformation("Refresh token {TokenId} was revoked", token.Id);
                 return new SessionTokenRenewal(SessionTokenRenewalCode.InvalidToken, token);
             case AuthTokenRenewalState.Expired:
                 await EndAsync(token);
@@ -317,15 +290,15 @@ internal class SessionTokenProvider(
 
     public async Task EndAsync(AuthTokenEntity token)
     {
-        token.RevokedUtc = UtcNow;
-        await _authTokenRepo.UpdateAsync(token);
+        token.RevokedUtc = timeProvider.GetUtcNow().UtcDateTime;
+        await authTokenRepo.UpdateAsync(token);
     }
 
     public async Task<Guid?> ClaimRenewalAsync(AuthTokenEntity token)
     {
-        var now = UtcNow;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         var renewedTokenId = Guid.CreateVersion7();
-        var claimed = await _authTokenRepo.ExecuteUpdateAsync(
+        var claimed = await authTokenRepo.ExecuteUpdateAsync(
             t => t.Id == token.Id && t.RevokedUtc == null && t.ReplacedByTokenId == null,
             s =>
                 s.SetProperty(t => t.RevokedUtc, now)
@@ -334,7 +307,7 @@ internal class SessionTokenProvider(
         if (claimed > 0)
             return renewedTokenId;
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Refresh token {TokenId} was replaced by a concurrent renewal",
             token.Id
         );
@@ -347,8 +320,8 @@ internal class SessionTokenProvider(
         Guid continuingTokenId
     )
     {
-        var now = UtcNow;
-        var token = await _authTokenRepo.GetAsync(t =>
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var token = await authTokenRepo.GetAsync(t =>
             t.Id == tokenId
             && t.UserId == userId
             && t.RevokedUtc == null
@@ -357,7 +330,7 @@ internal class SessionTokenProvider(
         if (token == null)
             return null;
 
-        var claimed = await _authTokenRepo.ExecuteUpdateAsync(
+        var claimed = await authTokenRepo.ExecuteUpdateAsync(
             t => t.Id == tokenId && t.RevokedUtc == null && t.ReplacedByTokenId == null,
             s =>
                 s.SetProperty(t => t.RevokedUtc, now)
@@ -368,8 +341,8 @@ internal class SessionTokenProvider(
 
     public async Task<int> RevokeActiveAsync(Expression<Func<AuthTokenEntity, bool>> which)
     {
-        var now = UtcNow;
-        return await _authTokenRepo.ExecuteUpdateAsync(
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        return await authTokenRepo.ExecuteUpdateAsync(
             ActiveAnd(which, now),
             s => s.SetProperty(t => t.RevokedUtc, now)
         );
@@ -377,16 +350,14 @@ internal class SessionTokenProvider(
 
     public async Task<List<AuthTokenEntity>> ListActiveAsync(
         Expression<Func<AuthTokenEntity, bool>> which
-    ) => await _authTokenRepo.ListAsync(ActiveAnd(which, UtcNow));
+    ) => await authTokenRepo.ListAsync(ActiveAnd(which, timeProvider.GetUtcNow().UtcDateTime));
 
     public async Task<int> DeleteExpiredAsync()
     {
-        var now = UtcNow;
-        var deletedCount = await _authTokenRepo.ExecuteDeleteAsync(t => t.RefreshExpiresUtc <= now);
-        var deletedCodes = await _authorizationCodeRepo.ExecuteDeleteAsync(c =>
-            c.ExpiresUtc <= now
-        );
-        _logger.LogInformation(
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var deletedCount = await authTokenRepo.ExecuteDeleteAsync(t => t.RefreshExpiresUtc <= now);
+        var deletedCodes = await authorizationCodeRepo.ExecuteDeleteAsync(c => c.ExpiresUtc <= now);
+        logger.LogInformation(
             "Deleted {Count} expired auth tokens and {CodeCount} expired authorization codes",
             deletedCount,
             deletedCodes
@@ -395,7 +366,7 @@ internal class SessionTokenProvider(
     }
 
     private string? StoredDevice(SessionDevice? device) =>
-        device is not null && _validationProvider.ValidateAndLog(device).IsValid
+        device is not null && validationProvider.ValidateAndLog(device).IsValid
             ? device.ToStoredValue()
             : null;
 

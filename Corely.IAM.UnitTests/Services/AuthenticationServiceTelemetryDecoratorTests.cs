@@ -131,18 +131,6 @@ public class AuthenticationServiceTelemetryDecoratorTests
     }
 
     [Fact]
-    public void Constructor_ThrowsOnNullInnerService() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new AuthenticationServiceTelemetryDecorator(null!, _mockLogger.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullLogger() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new AuthenticationServiceTelemetryDecorator(_mockInnerService.Object, null!)
-        );
-
-    [Fact]
     public async Task AuthenticateWithToken_DelegatesToInnerAndLogsResult()
     {
         var expectedResult = UserAuthTokenValidationResultCode.Success;

@@ -64,16 +64,4 @@ public class ModificationServiceAuthorizationDecoratorTests
         );
         _mockAuthorizationProvider.VerifyNoOtherCalls();
     }
-
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerService() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new ModificationServiceAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new ModificationServiceAuthorizationDecorator(_mockInnerService.Object, null!)
-        );
 }

@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Corely.Common.Extensions;
 using Corely.IAM.Security.Enums;
 using Corely.IAM.Security.Models;
 using Corely.Security.Encryption.Factories;
@@ -18,21 +17,10 @@ internal class SecurityProvider(
     IAsymmetricSignatureProviderFactory asymmetricSignatureProviderFactory
 ) : ISecurityProvider
 {
-    private readonly ISecurityConfigurationProvider _securityConfigurationProvider =
-        securityConfigurationProvider.ThrowIfNull(nameof(securityConfigurationProvider));
-    private readonly ISymmetricEncryptionProviderFactory _symmetricEncryptionProviderFactory =
-        symmetricEncryptionProviderFactory.ThrowIfNull(nameof(symmetricEncryptionProviderFactory));
-    private readonly IAsymmetricEncryptionProviderFactory _asymmetricEncryptionProviderFactory =
-        asymmetricEncryptionProviderFactory.ThrowIfNull(
-            nameof(asymmetricEncryptionProviderFactory)
-        );
-    private readonly IAsymmetricSignatureProviderFactory _asymmetricSignatureProviderFactory =
-        asymmetricSignatureProviderFactory.ThrowIfNull(nameof(asymmetricSignatureProviderFactory));
-
     public SymmetricKey GetSymmetricEncryptionKeyEncryptedWithSystemKey()
     {
-        var systemKeyStoreProvider = _securityConfigurationProvider.GetSystemSymmetricKey();
-        var symmetricEncryptionProvider = _symmetricEncryptionProviderFactory.GetDefaultProvider();
+        var systemKeyStoreProvider = securityConfigurationProvider.GetSystemSymmetricKey();
+        var symmetricEncryptionProvider = symmetricEncryptionProviderFactory.GetDefaultProvider();
 
         var decryptedKey = symmetricEncryptionProvider.GetSymmetricKeyProvider().CreateKey();
         string encryptedKey;
@@ -63,10 +51,9 @@ internal class SecurityProvider(
 
     public AsymmetricKey GetAsymmetricEncryptionKeyEncryptedWithSystemKey()
     {
-        var systemKeyStoreProvider = _securityConfigurationProvider.GetSystemSymmetricKey();
-        var asymmetricEncryptionProvider =
-            _asymmetricEncryptionProviderFactory.GetDefaultProvider();
-        var symmetricEncryptionProvider = _symmetricEncryptionProviderFactory.GetDefaultProvider();
+        var systemKeyStoreProvider = securityConfigurationProvider.GetSystemSymmetricKey();
+        var asymmetricEncryptionProvider = asymmetricEncryptionProviderFactory.GetDefaultProvider();
+        var symmetricEncryptionProvider = symmetricEncryptionProviderFactory.GetDefaultProvider();
 
         var (publickey, privateKey) = asymmetricEncryptionProvider
             .GetAsymmetricKeyProvider()
@@ -99,21 +86,19 @@ internal class SecurityProvider(
     }
 
     public AsymmetricKey GetAsymmetricSignatureKeyEncryptedWithSystemKey() =>
-        SignatureKeyEncryptedWithSystemKey(
-            _asymmetricSignatureProviderFactory.GetDefaultProvider()
-        );
+        SignatureKeyEncryptedWithSystemKey(asymmetricSignatureProviderFactory.GetDefaultProvider());
 
     public AsymmetricKey GetAsymmetricSignatureKeyEncryptedWithSystemKey(string providerName) =>
         SignatureKeyEncryptedWithSystemKey(
-            _asymmetricSignatureProviderFactory.GetProvider(providerName)
+            asymmetricSignatureProviderFactory.GetProvider(providerName)
         );
 
     private AsymmetricKey SignatureKeyEncryptedWithSystemKey(
         IAsymmetricSignatureProvider asymmetricSignatureProvider
     )
     {
-        var systemKeyStoreProvider = _securityConfigurationProvider.GetSystemSymmetricKey();
-        var symmetricEncryptionProvider = _symmetricEncryptionProviderFactory.GetDefaultProvider();
+        var systemKeyStoreProvider = securityConfigurationProvider.GetSystemSymmetricKey();
+        var symmetricEncryptionProvider = symmetricEncryptionProviderFactory.GetDefaultProvider();
 
         var (publickey, privateKey) = asymmetricSignatureProvider
             .GetAsymmetricKeyProvider()
@@ -152,10 +137,10 @@ internal class SecurityProvider(
             return string.Empty;
         }
 
-        var systemKeyStoreProvider = _securityConfigurationProvider.GetSystemSymmetricKey();
+        var systemKeyStoreProvider = securityConfigurationProvider.GetSystemSymmetricKey();
 
         var symmetricEncryptionProvider =
-            _symmetricEncryptionProviderFactory.GetProviderForDecrypting(encryptedValue);
+            symmetricEncryptionProviderFactory.GetProviderForDecrypting(encryptedValue);
         return symmetricEncryptionProvider.Decrypt(encryptedValue, systemKeyStoreProvider);
     }
 
@@ -165,7 +150,7 @@ internal class SecurityProvider(
         bool isKeyPrivate
     )
     {
-        var asymmetricSignatureProvider = _asymmetricSignatureProviderFactory.GetProvider(
+        var asymmetricSignatureProvider = asymmetricSignatureProviderFactory.GetProvider(
             providerName
         );
         return asymmetricSignatureProvider.GetSigningCredentials(
@@ -179,7 +164,7 @@ internal class SecurityProvider(
     )
     {
         EnsureVersionsStartAtOne(versions.Select(k => k.Version));
-        var systemKeyStore = _securityConfigurationProvider.GetSystemSymmetricKey();
+        var systemKeyStore = securityConfigurationProvider.GetSystemSymmetricKey();
         var keyStore = new InMemorySymmetricKeyStoreProvider(
             versions[0].Key.GetDecrypted(systemKeyStore)
         );
@@ -189,12 +174,12 @@ internal class SecurityProvider(
         }
 
         var current = versions[^1];
-        var provider = _symmetricEncryptionProviderFactory.GetProvider(current.ProviderName);
+        var provider = symmetricEncryptionProviderFactory.GetProvider(current.ProviderName);
         return new IamSymmetricEncryptionProvider(
             provider,
             keyStore,
             current.ProviderName,
-            _symmetricEncryptionProviderFactory,
+            symmetricEncryptionProviderFactory,
             current.Version,
             [
                 .. versions.Select(k => new KeyVersionInfo(
@@ -212,7 +197,7 @@ internal class SecurityProvider(
     )
     {
         EnsureVersionsStartAtOne(versions.Select(k => k.Version));
-        var systemKeyStore = _securityConfigurationProvider.GetSystemSymmetricKey();
+        var systemKeyStore = securityConfigurationProvider.GetSystemSymmetricKey();
         var keyStore = new InMemoryAsymmetricKeyStoreProvider(
             versions[0].PublicKey,
             versions[0].PrivateKey.GetDecrypted(systemKeyStore)
@@ -223,13 +208,13 @@ internal class SecurityProvider(
         }
 
         var current = versions[^1];
-        var provider = _asymmetricEncryptionProviderFactory.GetProvider(current.ProviderName);
+        var provider = asymmetricEncryptionProviderFactory.GetProvider(current.ProviderName);
         return new IamAsymmetricEncryptionProvider(
             provider,
             keyStore,
             current.ProviderName,
             current.PublicKey,
-            _asymmetricEncryptionProviderFactory,
+            asymmetricEncryptionProviderFactory,
             current.Version,
             [
                 .. versions.Select(k => new KeyVersionInfo(
@@ -247,19 +232,19 @@ internal class SecurityProvider(
     )
     {
         EnsureVersionsStartAtOne(versions.Select(k => k.Version));
-        var systemKeyStore = _securityConfigurationProvider.GetSystemSymmetricKey();
+        var systemKeyStore = securityConfigurationProvider.GetSystemSymmetricKey();
         var current = versions[^1];
         var keyStore = new InMemoryAsymmetricKeyStoreProvider(
             current.PublicKey,
             current.PrivateKey.GetDecrypted(systemKeyStore)
         );
-        var provider = _asymmetricSignatureProviderFactory.GetProvider(current.ProviderName);
+        var provider = asymmetricSignatureProviderFactory.GetProvider(current.ProviderName);
         var previousVersions = versions
             .Take(versions.Count - 1)
             .Where(k => k.CompromisedUtc is null)
             .Select(k =>
                 (
-                    _asymmetricSignatureProviderFactory.GetProvider(k.ProviderName),
+                    asymmetricSignatureProviderFactory.GetProvider(k.ProviderName),
                     (IAsymmetricKeyStoreProvider)
                         new InMemoryAsymmetricKeyStoreProvider(k.PublicKey, string.Empty)
                 )

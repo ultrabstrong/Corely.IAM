@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.Roles.Models;
@@ -13,14 +12,10 @@ internal class RoleProcessorAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IRoleProcessor
 {
-    private readonly IRoleProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public async Task<CreateRoleResult> CreateRoleAsync(CreateRoleRequest createRoleRequest) =>
-        _authorizationProvider.HasAccountContext(createRoleRequest.OwnerAccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(AuthAction.Create, Role.RESOURCE_TYPE)
-            ? await _inner.CreateRoleAsync(createRoleRequest)
+        authorizationProvider.HasAccountContext(createRoleRequest.OwnerAccountId)
+        && await authorizationProvider.IsAuthorizedAsync(AuthAction.Create, Role.RESOURCE_TYPE)
+            ? await inner.CreateRoleAsync(createRoleRequest)
             : new CreateRoleResult(
                 CreateRoleResultCode.UnauthorizedError,
                 "Unauthorized to create role",
@@ -29,11 +24,11 @@ internal class RoleProcessorAuthorizationDecorator(
 
     public Task<CreateDefaultSystemRolesResult> CreateDefaultSystemRolesAsync(
         Guid ownerAccountId
-    ) => _inner.CreateDefaultSystemRolesAsync(ownerAccountId);
+    ) => inner.CreateDefaultSystemRolesAsync(ownerAccountId);
 
     public async Task<GetRoleResult> GetRoleAsync(Guid roleId) =>
-        await _authorizationProvider.IsAuthorizedAsync(AuthAction.Read, Role.RESOURCE_TYPE, roleId)
-            ? await _inner.GetRoleAsync(roleId)
+        await authorizationProvider.IsAuthorizedAsync(AuthAction.Read, Role.RESOURCE_TYPE, roleId)
+            ? await inner.GetRoleAsync(roleId)
             : new GetRoleResult(
                 GetRoleResultCode.UnauthorizedError,
                 $"Unauthorized to read role {roleId}",
@@ -41,8 +36,8 @@ internal class RoleProcessorAuthorizationDecorator(
             );
 
     public async Task<GetRoleResult> GetRoleAsync(string roleName, Guid ownerAccountId) =>
-        await _authorizationProvider.IsAuthorizedAsync(AuthAction.Read, Role.RESOURCE_TYPE)
-            ? await _inner.GetRoleAsync(roleName, ownerAccountId)
+        await authorizationProvider.IsAuthorizedAsync(AuthAction.Read, Role.RESOURCE_TYPE)
+            ? await inner.GetRoleAsync(roleName, ownerAccountId)
             : new GetRoleResult(
                 GetRoleResultCode.UnauthorizedError,
                 $"Unauthorized to read role {roleName}",
@@ -55,8 +50,8 @@ internal class RoleProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId)
-            || !await _authorizationProvider.IsAuthorizedAsync(AuthAction.Read, Role.RESOURCE_TYPE)
+            !authorizationProvider.HasAccountContext(request.AccountId)
+            || !await authorizationProvider.IsAuthorizedAsync(AuthAction.Read, Role.RESOURCE_TYPE)
         )
         {
             return new ListResult<Role>(
@@ -67,9 +62,9 @@ internal class RoleProcessorAuthorizationDecorator(
         }
 
         // Never the caller's scope: it could only widen it.
-        return await _inner.ListRolesAsync(
+        return await inner.ListRolesAsync(
             request,
-            await _authorizationProvider.GetAuthorizedResourceIdsAsync(
+            await authorizationProvider.GetAuthorizedResourceIdsAsync(
                 AuthAction.Read,
                 Role.RESOURCE_TYPE
             )
@@ -81,13 +76,13 @@ internal class RoleProcessorAuthorizationDecorator(
         bool hydrate,
         AccountScope accountId
     ) =>
-        _authorizationProvider.HasAccountContext(accountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Role.RESOURCE_TYPE,
             roleId
         )
-            ? await _inner.GetRoleByIdAsync(roleId, hydrate, accountId)
+            ? await inner.GetRoleByIdAsync(roleId, hydrate, accountId)
             : new GetResult<Role>(
                 RetrieveResultCode.UnauthorizedError,
                 $"Unauthorized to read role {roleId}",
@@ -99,13 +94,13 @@ internal class RoleProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId.Id)
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            !authorizationProvider.HasAccountContext(request.AccountId.Id)
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Update,
                 Role.RESOURCE_TYPE,
                 request.RoleId
             )
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Read,
                 Permission.RESOURCE_TYPE,
                 [.. request.PermissionIds]
@@ -120,7 +115,7 @@ internal class RoleProcessorAuthorizationDecorator(
             );
         }
 
-        if (!await _authorizationProvider.CanGrantPermissionsAsync(request.PermissionIds))
+        if (!await authorizationProvider.CanGrantPermissionsAsync(request.PermissionIds))
         {
             return new AssignPermissionsToRoleResult(
                 AssignPermissionsToRoleResultCode.UnauthorizedError,
@@ -130,24 +125,24 @@ internal class RoleProcessorAuthorizationDecorator(
             );
         }
 
-        return await _inner.AssignPermissionsToRoleAsync(request);
+        return await inner.AssignPermissionsToRoleAsync(request);
     }
 
     public async Task<RemovePermissionsFromRoleResult> RemovePermissionsFromRoleAsync(
         RemovePermissionsFromRoleRequest request
     ) =>
-        _authorizationProvider.HasAccountContext(request.AccountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Role.RESOURCE_TYPE,
             request.RoleId
         )
-        && await _authorizationProvider.IsAuthorizedAsync(
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Permission.RESOURCE_TYPE,
             [.. request.PermissionIds]
         )
-            ? await _inner.RemovePermissionsFromRoleAsync(request)
+            ? await inner.RemovePermissionsFromRoleAsync(request)
             : new RemovePermissionsFromRoleResult(
                 RemovePermissionsFromRoleResultCode.UnauthorizedError,
                 $"Unauthorized to update role {request.RoleId} or read permissions",
@@ -156,26 +151,26 @@ internal class RoleProcessorAuthorizationDecorator(
             );
 
     public async Task<ModifyResult> UpdateRoleAsync(UpdateRoleRequest request) =>
-        _authorizationProvider.HasAccountContext(request.AccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Role.RESOURCE_TYPE,
             request.RoleId
         )
-            ? await _inner.UpdateRoleAsync(request)
+            ? await inner.UpdateRoleAsync(request)
             : new ModifyResult(
                 ModifyResultCode.UnauthorizedError,
                 $"Unauthorized to update role {request.RoleId}"
             );
 
     public async Task<DeleteRoleResult> DeleteRoleAsync(Guid roleId, AccountScope accountId) =>
-        _authorizationProvider.HasAccountContext(accountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Delete,
             Role.RESOURCE_TYPE,
             roleId
         )
-            ? await _inner.DeleteRoleAsync(roleId, accountId)
+            ? await inner.DeleteRoleAsync(roleId, accountId)
             : new DeleteRoleResult(
                 DeleteRoleResultCode.UnauthorizedError,
                 $"Unauthorized to delete role {roleId}"

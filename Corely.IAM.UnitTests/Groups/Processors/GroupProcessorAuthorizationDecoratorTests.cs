@@ -547,18 +547,6 @@ public class GroupProcessorAuthorizationDecoratorTests
     }
 
     [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new GroupProcessorAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new GroupProcessorAuthorizationDecorator(_mockInnerProcessor.Object, null!)
-        );
-
-    [Fact]
     public async Task AssignRolesToGroup_RefusesWithoutCallingInner_ForUncoveredGrant()
     {
         var request = new AssignRolesToGroupRequest(

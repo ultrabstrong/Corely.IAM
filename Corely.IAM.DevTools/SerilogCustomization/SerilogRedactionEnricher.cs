@@ -1,4 +1,4 @@
-﻿using Corely.Common.Redaction;
+using Corely.Common.Redaction;
 using Serilog.Core;
 using Serilog.Events;
 
@@ -6,8 +6,6 @@ namespace Corely.IAM.DevTools.SerilogCustomization;
 
 public class SerilogRedactionEnricher(List<IRedactionProvider> redactors) : ILogEventEnricher
 {
-    private readonly List<IRedactionProvider> _redactors = redactors;
-
     public void Enrich(LogEvent logEvent, ILogEventPropertyFactory propertyFactory)
     {
         foreach (var property in logEvent.Properties.ToList())
@@ -21,7 +19,7 @@ public class SerilogRedactionEnricher(List<IRedactionProvider> redactors) : ILog
             if (text is null)
                 continue;
 
-            var redacted = _redactors.Aggregate(
+            var redacted = redactors.Aggregate(
                 text,
                 (value, redactor) => redactor.Redact(value) ?? value
             );

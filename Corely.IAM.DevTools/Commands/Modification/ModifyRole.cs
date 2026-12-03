@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Roles.Models;
 using Corely.IAM.Services;
@@ -8,28 +7,16 @@ namespace Corely.IAM.DevTools.Commands.Modification;
 
 internal partial class Modification : CommandBase
 {
-    internal class ModifyRole : CommandBase
+    internal class ModifyRole(
+        IModificationService modificationService,
+        IAuthenticationService authenticationService
+    ) : CommandBase("role", "Update a role")
     {
         [Argument("Filepath to update role request json", true)]
         private string RequestJsonFile { get; init; } = null!;
 
         [Option("-c", "--create", Description = "Create sample json file at path")]
         private bool Create { get; init; }
-
-        private readonly IModificationService _modificationService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public ModifyRole(
-            IModificationService modificationService,
-            IAuthenticationService authenticationService
-        )
-            : base("role", "Update a role")
-        {
-            _modificationService = modificationService.ThrowIfNull(nameof(modificationService));
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
 
         protected override async Task ExecuteAsync()
         {
@@ -51,7 +38,7 @@ internal partial class Modification : CommandBase
 
         private async Task ModifyRoleAsync()
         {
-            if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
+            if (!await SetUserContextFromAuthTokenFileAsync(authenticationService))
                 return;
 
             var requests = SampleJsonFileHelper.ReadMultipleRequestJson<UpdateRoleRequest>(
@@ -62,7 +49,7 @@ internal partial class Modification : CommandBase
 
             foreach (var request in requests)
             {
-                var result = await _modificationService.ModifyRoleAsync(request);
+                var result = await modificationService.ModifyRoleAsync(request);
                 Console.WriteLine(JsonSerializer.Serialize(result));
             }
         }

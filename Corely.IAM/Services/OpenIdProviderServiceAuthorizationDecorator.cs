@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Audits.Providers;
 using Corely.IAM.Models;
 using Corely.IAM.OAuthAuthorizationCodes.Models;
@@ -19,18 +18,11 @@ internal class OpenIdProviderServiceAuthorizationDecorator(
     private const string UNAUTHORIZED_PLATFORM =
         "Update on the platform security settings is required";
 
-    private readonly IOpenIdProviderService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-    private readonly IAuditAccessProvider _auditAccessProvider = auditAccessProvider.ThrowIfNull(
-        nameof(auditAccessProvider)
-    );
-
     public async Task<IssueOAuthAuthorizationCodeResult> IssueOAuthAuthorizationCodeAsync(
         IssueOAuthAuthorizationCodeRequest request
     ) =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? await _inner.IssueOAuthAuthorizationCodeAsync(request)
+        authorizationProvider.IsNonSystemUserContext()
+            ? await inner.IssueOAuthAuthorizationCodeAsync(request)
             : new IssueOAuthAuthorizationCodeResult(
                 IssueOAuthAuthorizationCodeResultCode.UnauthorizedError,
                 UNAUTHORIZED,
@@ -39,11 +31,11 @@ internal class OpenIdProviderServiceAuthorizationDecorator(
 
     public Task<RedeemOAuthAuthorizationCodeResult> RedeemOAuthAuthorizationCodeAsync(
         RedeemOAuthAuthorizationCodeRequest request
-    ) => _inner.RedeemOAuthAuthorizationCodeAsync(request);
+    ) => inner.RedeemOAuthAuthorizationCodeAsync(request);
 
     public async Task<RetrieveSingleResult<OpenIdUserInfo>> GetUserInfoAsync() =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? await _inner.GetUserInfoAsync()
+        authorizationProvider.IsNonSystemUserContext()
+            ? await inner.GetUserInfoAsync()
             : new RetrieveSingleResult<OpenIdUserInfo>(
                 RetrieveResultCode.UnauthorizedError,
                 UNAUTHORIZED,
@@ -52,23 +44,23 @@ internal class OpenIdProviderServiceAuthorizationDecorator(
             );
 
     public Task<AccountJsonWebKeySet> GetIssuerJsonWebKeySetAsync() =>
-        _inner.GetIssuerJsonWebKeySetAsync();
+        inner.GetIssuerJsonWebKeySetAsync();
 
     public async Task<ModifyResult> RotateIssuerKeyAsync() =>
         await HoldsSecuritySettingsUpdateAsync()
-            ? await _inner.RotateIssuerKeyAsync()
+            ? await inner.RotateIssuerKeyAsync()
             : new ModifyResult(ModifyResultCode.UnauthorizedError, UNAUTHORIZED_PLATFORM);
 
     public async Task<CompromiseAccountKeyResult> MarkIssuerKeyCompromisedAsync(int version) =>
         await HoldsSecuritySettingsUpdateAsync()
-            ? await _inner.MarkIssuerKeyCompromisedAsync(version)
+            ? await inner.MarkIssuerKeyCompromisedAsync(version)
             : new CompromiseAccountKeyResult(
                 CompromiseAccountKeyResultCode.UnauthorizedError,
                 UNAUTHORIZED_PLATFORM
             );
 
     private Task<bool> HoldsSecuritySettingsUpdateAsync() =>
-        _auditAccessProvider.HoldsInPlatformAccountAsync(
+        auditAccessProvider.HoldsInPlatformAccountAsync(
             AuthAction.Update,
             SecurityPolicy.RESOURCE_TYPE
         );

@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.Common.Filtering;
 using Corely.Common.Filtering.Ordering;
 using Corely.IAM.Accounts.Models;
@@ -15,20 +14,16 @@ internal class InvitationProcessorAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IInvitationProcessor
 {
-    private readonly IInvitationProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public async Task<CreateInvitationResult> CreateInvitationAsync(
         CreateInvitationRequest request
     ) =>
-        _authorizationProvider.HasAccountContext(request.AccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Account.RESOURCE_TYPE,
             request.AccountId
         )
-            ? await _inner.CreateInvitationAsync(request)
+            ? await inner.CreateInvitationAsync(request)
             : new CreateInvitationResult(
                 CreateInvitationResultCode.UnauthorizedError,
                 $"Unauthorized to create invitation for account {request.AccountId}",
@@ -39,8 +34,8 @@ internal class InvitationProcessorAuthorizationDecorator(
     public async Task<AcceptInvitationResult> AcceptInvitationAsync(
         AcceptInvitationRequest request
     ) =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? await _inner.AcceptInvitationAsync(request)
+        authorizationProvider.IsNonSystemUserContext()
+            ? await inner.AcceptInvitationAsync(request)
             : new AcceptInvitationResult(
                 AcceptInvitationResultCode.UnauthorizedError,
                 "Unauthorized to accept invitation",
@@ -50,13 +45,13 @@ internal class InvitationProcessorAuthorizationDecorator(
     public async Task<RevokeInvitationResult> RevokeInvitationAsync(
         RevokeInvitationRequest request
     ) =>
-        _authorizationProvider.HasAccountContext(request.AccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Account.RESOURCE_TYPE,
             request.AccountId
         )
-            ? await _inner.RevokeInvitationAsync(request)
+            ? await inner.RevokeInvitationAsync(request)
             : new RevokeInvitationResult(
                 RevokeInvitationResultCode.UnauthorizedError,
                 $"Unauthorized to revoke invitation for account {request.AccountId}"
@@ -66,13 +61,13 @@ internal class InvitationProcessorAuthorizationDecorator(
         ListInvitationsRequest request,
         IReadOnlySet<Guid>? authorizedResourceIds = null
     ) =>
-        _authorizationProvider.HasAccountContext(request.AccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Account.RESOURCE_TYPE,
             request.AccountId
         )
-            ? await _inner.ListInvitationsAsync(request, authorizedResourceIds)
+            ? await inner.ListInvitationsAsync(request, authorizedResourceIds)
             : new ListResult<Invitation>(
                 RetrieveResultCode.UnauthorizedError,
                 $"Unauthorized to list invitations for account {request.AccountId}",

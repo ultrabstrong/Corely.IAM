@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.Models;
@@ -15,17 +14,10 @@ internal class AccountProcessorAuthorizationDecorator(
     IUserContextProvider userContextProvider
 ) : IAccountProcessor
 {
-    private readonly IAccountProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-
     public Task<CreateAccountResult> CreateAccountAsync(CreateAccountRequest request) =>
-        _authorizationProvider.HasUserContext()
-        && _authorizationProvider.IsAuthorizedForOwnUser(request.OwnerUserId)
-            ? _inner.CreateAccountAsync(request)
+        authorizationProvider.HasUserContext()
+        && authorizationProvider.IsAuthorizedForOwnUser(request.OwnerUserId)
+            ? inner.CreateAccountAsync(request)
             : Task.FromResult(
                 new CreateAccountResult(
                     CreateAccountResultCode.UnauthorizedError,
@@ -35,12 +27,12 @@ internal class AccountProcessorAuthorizationDecorator(
             );
 
     public async Task<GetAccountResult> GetAccountAsync(Guid accountId) =>
-        await _authorizationProvider.IsAuthorizedAsync(
+        await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Account.RESOURCE_TYPE,
             accountId
         )
-            ? await _inner.GetAccountAsync(accountId)
+            ? await inner.GetAccountAsync(accountId)
             : new GetAccountResult(
                 GetAccountResultCode.UnauthorizedError,
                 $"Unauthorized to read account {accountId}",
@@ -48,26 +40,26 @@ internal class AccountProcessorAuthorizationDecorator(
             );
 
     public async Task<ModifyResult> UpdateAccountAsync(UpdateAccountRequest request) =>
-        _authorizationProvider.HasAccountContext(request.AccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Account.RESOURCE_TYPE,
             request.AccountId
         )
-            ? await _inner.UpdateAccountAsync(request)
+            ? await inner.UpdateAccountAsync(request)
             : new ModifyResult(
                 ModifyResultCode.UnauthorizedError,
                 $"Unauthorized to update account {request.AccountId}"
             );
 
     public async Task<DeleteAccountResult> DeleteAccountAsync(Guid accountId) =>
-        _authorizationProvider.HasAccountContext(accountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Delete,
             Account.RESOURCE_TYPE,
             accountId
         )
-            ? await _inner.DeleteAccountAsync(accountId)
+            ? await inner.DeleteAccountAsync(accountId)
             : new DeleteAccountResult(
                 DeleteAccountResultCode.UnauthorizedError,
                 $"Unauthorized to delete account {accountId}"
@@ -76,8 +68,8 @@ internal class AccountProcessorAuthorizationDecorator(
     public async Task<AddUserToAccountResult> AddUserToAccountAsync(
         AddUserToAccountRequest request
     ) =>
-        _userContextProvider.GetUserContext()?.IsSystemContext == true
-            ? await _inner.AddUserToAccountAsync(request)
+        userContextProvider.GetUserContext()?.IsSystemContext == true
+            ? await inner.AddUserToAccountAsync(request)
             : new AddUserToAccountResult(
                 AddUserToAccountResultCode.UnauthorizedError,
                 "Only system context adds a user to an account directly; anyone else joins by invitation"
@@ -85,18 +77,18 @@ internal class AccountProcessorAuthorizationDecorator(
 
     public Task<AddUserToAccountResult> AddUserToAccountForInvitationAsync(
         AddUserToAccountRequest request
-    ) => _inner.AddUserToAccountForInvitationAsync(request);
+    ) => inner.AddUserToAccountForInvitationAsync(request);
 
     public async Task<RemoveUserFromAccountResult> RemoveUserFromAccountAsync(
         RemoveUserFromAccountRequest request
     ) =>
-        _authorizationProvider.IsAuthorizedForOwnUser(request.UserId, true)
-        || await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.IsAuthorizedForOwnUser(request.UserId, true)
+        || await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             Account.RESOURCE_TYPE,
             request.AccountId
         )
-            ? await _inner.RemoveUserFromAccountAsync(request)
+            ? await inner.RemoveUserFromAccountAsync(request)
             : new RemoveUserFromAccountResult(
                 RemoveUserFromAccountResultCode.UnauthorizedError,
                 $"Unauthorized to update account {request.AccountId}"
@@ -106,8 +98,8 @@ internal class AccountProcessorAuthorizationDecorator(
         ListAccountsRequest request,
         IReadOnlySet<Guid>? authorizedResourceIds = null
     ) =>
-        _authorizationProvider.HasUserContext()
-            ? _inner.ListAccountsAsync(request, authorizedResourceIds)
+        authorizationProvider.HasUserContext()
+            ? inner.ListAccountsAsync(request, authorizedResourceIds)
             : Task.FromResult(
                 new ListResult<Account>(
                     RetrieveResultCode.UnauthorizedError,
@@ -117,13 +109,13 @@ internal class AccountProcessorAuthorizationDecorator(
             );
 
     public async Task<GetResult<Account>> GetAccountByIdAsync(Guid accountId, bool hydrate) =>
-        _authorizationProvider.HasAccountContext(accountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Account.RESOURCE_TYPE,
             accountId
         )
-            ? await _inner.GetAccountByIdAsync(accountId, hydrate)
+            ? await inner.GetAccountByIdAsync(accountId, hydrate)
             : new GetResult<Account>(
                 RetrieveResultCode.UnauthorizedError,
                 $"Unauthorized to read account {accountId}",
@@ -131,13 +123,13 @@ internal class AccountProcessorAuthorizationDecorator(
             );
 
     public async Task<GetResult<AccountEntity>> GetAccountKeysAsync(Guid accountId) =>
-        _authorizationProvider.HasAccountContext(accountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Account.RESOURCE_TYPE,
             accountId
         )
-            ? await _inner.GetAccountKeysAsync(accountId)
+            ? await inner.GetAccountKeysAsync(accountId)
             : new GetResult<AccountEntity>(
                 RetrieveResultCode.UnauthorizedError,
                 $"Unauthorized to read account {accountId}",

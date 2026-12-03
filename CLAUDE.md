@@ -455,7 +455,17 @@ public class UserProcessor
     private readonly IRepo<UserEntity> _userRepo;
     public UserProcessor(IRepo<UserEntity> userRepo) { _userRepo = userRepo; }
 }
+
+// WRONG - a field that only copies a primary constructor parameter
+public class UserProcessor(IRepo<UserEntity> userRepo)
+{
+    private readonly IRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
+}
 ```
+
+Use the parameter itself. A field is for a value derived from one (`_protector =
+provider.CreateProtector(...)`), never a copy, and there is no null check on an injected dependency:
+the container never passes null.
 
 ### Service Registration
 

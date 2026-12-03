@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.Accounts.Models;
@@ -26,31 +25,9 @@ internal class AccountClosureProcessor(
     ILogger<AccountClosureProcessor> logger
 ) : IAccountClosureProcessor
 {
-    private readonly IRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IRepo<ApiKeyEntity> _apiKeyRepo = apiKeyRepo.ThrowIfNull(nameof(apiKeyRepo));
-    private readonly IRepo<InvitationEntity> _invitationRepo = invitationRepo.ThrowIfNull(
-        nameof(invitationRepo)
-    );
-    private readonly IRepo<AuditEntryEntity> _auditEntryRepo = auditEntryRepo.ThrowIfNull(
-        nameof(auditEntryRepo)
-    );
-    private readonly IRepo<AuthTokenEntity> _authTokenRepo = authTokenRepo.ThrowIfNull(
-        nameof(authTokenRepo)
-    );
-    private readonly IRepo<MfaChallengeEntity> _mfaChallengeRepo = mfaChallengeRepo.ThrowIfNull(
-        nameof(mfaChallengeRepo)
-    );
-    private readonly IRepo<EmailVerificationChallengeEntity> _emailVerificationChallengeRepo =
-        emailVerificationChallengeRepo.ThrowIfNull(nameof(emailVerificationChallengeRepo));
-    private readonly AccountDeletionPolicy _policy = policy.ThrowIfNull(nameof(policy));
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<AccountClosureProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<CloseAccountResult> RemoveAccountAccessAsync(Guid accountId)
     {
-        var account = await _accountRepo.GetAsync(
+        var account = await accountRepo.GetAsync(
             a => a.Id == accountId,
             include: q => q.Include(a => a.Users)
         );
@@ -59,9 +36,9 @@ internal class AccountClosureProcessor(
 
         var members = account!.Users?.Count ?? 0;
         account.Users?.Clear();
-        await _accountRepo.UpdateAsync(account);
+        await accountRepo.UpdateAsync(account);
 
-        var apiKeys = await _apiKeyRepo.ListAsync(
+        var apiKeys = await apiKeyRepo.ListAsync(
             k => k.AccountId == accountId,
             include: q => q.Include(k => k.Roles).Include(k => k.Groups)
         );
@@ -69,21 +46,21 @@ internal class AccountClosureProcessor(
         {
             apiKey.Roles?.Clear();
             apiKey.Groups?.Clear();
-            await _apiKeyRepo.UpdateAsync(apiKey);
-            await _apiKeyRepo.DeleteAsync(apiKey);
+            await apiKeyRepo.UpdateAsync(apiKey);
+            await apiKeyRepo.DeleteAsync(apiKey);
         }
 
-        var pending = await _invitationRepo.ListAsync(i =>
+        var pending = await invitationRepo.ListAsync(i =>
             i.AccountId == accountId && i.AcceptedByUserId == null && i.RevokedUtc == null
         );
-        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         foreach (var invitation in pending)
         {
             invitation.RevokedUtc = utcNow;
-            await _invitationRepo.UpdateAsync(invitation);
+            await invitationRepo.UpdateAsync(invitation);
         }
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Removed access to account {AccountId}: {MemberCount} members, {ApiKeyCount} API keys and {InvitationCount} pending invitations",
             accountId,
             members,
@@ -95,23 +72,23 @@ internal class AccountClosureProcessor(
 
     public async Task<CloseAccountResult> PurgeAccountDataAsync(Guid accountId)
     {
-        var account = await _accountRepo.GetAsync(a => a.Id == accountId);
+        var account = await accountRepo.GetAsync(a => a.Id == accountId);
         if (Refusal(account, accountId) is { } refusal)
             return refusal;
 
-        if (!_policy.PurgesAccountData)
+        if (!policy.PurgesAccountData)
             return new CloseAccountResult(CloseAccountResultCode.Success, string.Empty);
 
-        var auditEntries = await _auditEntryRepo.ExecuteDeleteAsync(e => e.AccountId == accountId);
-        var authTokens = await _authTokenRepo.ExecuteDeleteAsync(t => t.AccountId == accountId);
-        var mfaChallenges = await _mfaChallengeRepo.ExecuteDeleteAsync(c =>
+        var auditEntries = await auditEntryRepo.ExecuteDeleteAsync(e => e.AccountId == accountId);
+        var authTokens = await authTokenRepo.ExecuteDeleteAsync(t => t.AccountId == accountId);
+        var mfaChallenges = await mfaChallengeRepo.ExecuteDeleteAsync(c =>
             c.AccountId == accountId
         );
-        var emailChallenges = await _emailVerificationChallengeRepo.ExecuteDeleteAsync(c =>
+        var emailChallenges = await emailVerificationChallengeRepo.ExecuteDeleteAsync(c =>
             c.AccountId == accountId
         );
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Purged account {AccountId} before deleting it: {AuditEntryCount} audit entries, {AuthTokenCount} auth tokens, {MfaChallengeCount} MFA challenges and {EmailVerificationChallengeCount} email verification challenges",
             accountId,
             auditEntries,
@@ -126,7 +103,7 @@ internal class AccountClosureProcessor(
     {
         if (account == null)
         {
-            _logger.LogWarning("Account with Id {AccountId} not found", accountId);
+            logger.LogWarning("Account with Id {AccountId} not found", accountId);
             return new CloseAccountResult(
                 CloseAccountResultCode.AccountNotFoundError,
                 $"Account with Id {accountId} not found"
@@ -135,7 +112,7 @@ internal class AccountClosureProcessor(
 
         if (account.IsPlatformAccount)
         {
-            _logger.LogWarning("Refused closing the platform account {AccountId}", accountId);
+            logger.LogWarning("Refused closing the platform account {AccountId}", accountId);
             return new CloseAccountResult(
                 CloseAccountResultCode.PlatformAccountError,
                 "The platform account cannot be deleted"

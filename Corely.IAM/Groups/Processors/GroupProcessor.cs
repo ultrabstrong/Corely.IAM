@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.ApiKeys.Entities;
@@ -28,36 +27,16 @@ internal class GroupProcessor(
     IReadonlyRepo<RoleEntity> roleRepo,
     IReadonlyRepo<ApiKeyEntity> apiKeyRepo,
     IUserOwnershipProcessor userOwnershipProcessor,
-    IUserContextProvider userContextProvider,
     IValidationProvider validationProvider,
     ILogger<GroupProcessor> logger
 ) : IGroupProcessor
 {
-    private readonly IRepo<GroupEntity> _groupRepo = groupRepo.ThrowIfNull(nameof(groupRepo));
-    private readonly IReadonlyRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IReadonlyRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly IReadonlyRepo<RoleEntity> _roleRepo = roleRepo.ThrowIfNull(nameof(roleRepo));
-    private readonly IReadonlyRepo<ApiKeyEntity> _apiKeyRepo = apiKeyRepo.ThrowIfNull(
-        nameof(apiKeyRepo)
-    );
-    private readonly IUserOwnershipProcessor _userOwnershipProcessor =
-        userOwnershipProcessor.ThrowIfNull(nameof(userOwnershipProcessor));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly ILogger<GroupProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<CreateGroupResult> CreateGroupAsync(CreateGroupRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
         var group = request.ToGroup();
-        var validation = _validationProvider.ValidateAndLog(group);
+        var validation = validationProvider.ValidateAndLog(group);
         if (!validation.IsValid)
         {
             return new CreateGroupResult(
@@ -67,7 +46,7 @@ internal class GroupProcessor(
             );
         }
 
-        var check = await _accountRepo.EvaluateAsync(
+        var check = await accountRepo.EvaluateAsync(
             async (q, ct) =>
                 await q.Where(a => a.Id == group.AccountId)
                     .Select(a => new { GroupNameExists = a.Groups!.Any(g => g.Name == group.Name) })
@@ -75,7 +54,7 @@ internal class GroupProcessor(
         );
         if (check == null)
         {
-            _logger.LogWarning("Account with Id {AccountId} not found", group.AccountId);
+            logger.LogWarning("Account with Id {AccountId} not found", group.AccountId);
             return new CreateGroupResult(
                 CreateGroupResultCode.AccountNotFoundError,
                 $"Account with Id {group.AccountId} not found",
@@ -85,7 +64,7 @@ internal class GroupProcessor(
 
         if (check.GroupNameExists)
         {
-            _logger.LogWarning("Group with name {GroupName} already exists", group.Name);
+            logger.LogWarning("Group with name {GroupName} already exists", group.Name);
             return new CreateGroupResult(
                 CreateGroupResultCode.GroupExistsError,
                 $"Group with name {group.Name} already exists",
@@ -95,7 +74,7 @@ internal class GroupProcessor(
 
         var groupEntity = group.ToEntity();
         groupEntity.Id = Guid.CreateVersion7();
-        var created = await _groupRepo.CreateAsync(groupEntity);
+        var created = await groupRepo.CreateAsync(groupEntity);
 
         return new CreateGroupResult(CreateGroupResultCode.Success, string.Empty, created.Id);
     }
@@ -104,12 +83,12 @@ internal class GroupProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var groupEntity = await _groupRepo.GetAsync(
+        var groupEntity = await groupRepo.GetAsync(
             request.AccountId.ByIdPredicate<GroupEntity>(request.GroupId)
         );
         if (groupEntity == null)
         {
-            _logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
+            logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
             return new AddUsersToGroupResult(
                 AddUsersToGroupResultCode.GroupNotFoundError,
                 $"Group with Id {request.GroupId} not found",
@@ -118,7 +97,7 @@ internal class GroupProcessor(
             );
         }
 
-        var userEntities = await _userRepo.ListAsync(u =>
+        var userEntities = await userRepo.ListAsync(u =>
             request.UserIds.Contains(u.Id)
             && !u.Groups!.Any(g => g.Id == groupEntity.Id)
             && u.Accounts!.Any(a => a.Id == groupEntity.AccountId)
@@ -126,7 +105,7 @@ internal class GroupProcessor(
 
         if (userEntities.Count == 0)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "All user ids are invalid (not found, from different account, or already exist in group) : {@InvalidUserIds}",
                 request.UserIds
             );
@@ -144,12 +123,12 @@ internal class GroupProcessor(
             groupEntity.Users.Add(user);
         }
 
-        await _groupRepo.UpdateAsync(groupEntity);
+        await groupRepo.UpdateAsync(groupEntity);
 
         var invalidUserIds = request.UserIds.Except(userEntities.Select(u => u.Id)).ToList();
         if (invalidUserIds.Count > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Some user ids are invalid (not found, from different account, or already exist in group) : {@InvalidUserIds}",
                 invalidUserIds
             );
@@ -175,13 +154,13 @@ internal class GroupProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var groupEntity = await _groupRepo.GetAsync(
+        var groupEntity = await groupRepo.GetAsync(
             request.AccountId.ByIdPredicate<GroupEntity>(request.GroupId),
             include: q => q.Include(g => g.Users).Include(g => g.Roles)
         );
         if (groupEntity == null)
         {
-            _logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
+            logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
             return new RemoveUsersFromGroupResult(
                 RemoveUsersFromGroupResultCode.GroupNotFoundError,
                 $"Group with Id {request.GroupId} not found",
@@ -202,7 +181,7 @@ internal class GroupProcessor(
         if (groupHasOwnerRole && usersRemainingAfterRemoval == 0 && usersToRemove.Count > 0)
         {
             var anyUserHasOwnershipElsewhere =
-                await _userOwnershipProcessor.AnyUserHasOwnershipOutsideGroupAsync(
+                await userOwnershipProcessor.AnyUserHasOwnershipOutsideGroupAsync(
                     usersToRemove.Select(u => u.Id),
                     groupEntity.AccountId,
                     request.GroupId
@@ -210,7 +189,7 @@ internal class GroupProcessor(
 
             if (!anyUserHasOwnershipElsewhere)
             {
-                _logger.LogWarning(
+                logger.LogWarning(
                     "Cannot remove all users from group {GroupId} - it has the owner role and no user has ownership elsewhere",
                     request.GroupId
                 );
@@ -232,13 +211,13 @@ internal class GroupProcessor(
 
         if (usersToRemove.Count > 0)
         {
-            await _groupRepo.UpdateAsync(groupEntity);
+            await groupRepo.UpdateAsync(groupEntity);
         }
 
         var invalidUserIds = request.UserIds.Except(usersToRemove.Select(u => u.Id)).ToList();
         if (invalidUserIds.Count > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Some user ids were not in group (not found or not a member) : {@InvalidUserIds}",
                 invalidUserIds
             );
@@ -264,13 +243,13 @@ internal class GroupProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var groupEntity = await _groupRepo.GetAsync(
+        var groupEntity = await groupRepo.GetAsync(
             request.AccountId.ByIdPredicate<GroupEntity>(request.GroupId),
             include: q => q.Include(g => g.ApiKeys)
         );
         if (groupEntity == null)
         {
-            _logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
+            logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
             return new AddApiKeysToGroupResult(
                 AddApiKeysToGroupResultCode.GroupNotFoundError,
                 $"Group with Id {request.GroupId} not found",
@@ -280,14 +259,14 @@ internal class GroupProcessor(
         }
 
         var memberApiKeyIds = groupEntity.ApiKeys?.Select(k => k.Id).ToList() ?? [];
-        var apiKeyEntities = await _apiKeyRepo.ListAsync(k =>
+        var apiKeyEntities = await apiKeyRepo.ListAsync(k =>
             request.ApiKeyIds.Contains(k.Id)
             && k.AccountId == groupEntity.AccountId
             && !memberApiKeyIds.Contains(k.Id)
         );
         if (apiKeyEntities.Count == 0)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "All API key ids are invalid (not found, from different account, or already exist in group) : {@InvalidApiKeyIds}",
                 request.ApiKeyIds
             );
@@ -304,7 +283,7 @@ internal class GroupProcessor(
         {
             groupEntity.ApiKeys.Add(apiKey);
         }
-        await _groupRepo.UpdateAsync(groupEntity);
+        await groupRepo.UpdateAsync(groupEntity);
 
         var invalidApiKeyIds = request.ApiKeyIds.Except(apiKeyEntities.Select(k => k.Id)).ToList();
         return new AddApiKeysToGroupResult(
@@ -325,13 +304,13 @@ internal class GroupProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var groupEntity = await _groupRepo.GetAsync(
+        var groupEntity = await groupRepo.GetAsync(
             request.AccountId.ByIdPredicate<GroupEntity>(request.GroupId),
             include: q => q.Include(g => g.ApiKeys)
         );
         if (groupEntity == null)
         {
-            _logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
+            logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
             return new RemoveApiKeysFromGroupResult(
                 RemoveApiKeysFromGroupResultCode.GroupNotFoundError,
                 $"Group with Id {request.GroupId} not found",
@@ -356,7 +335,7 @@ internal class GroupProcessor(
         {
             groupEntity.ApiKeys!.Remove(apiKey);
         }
-        await _groupRepo.UpdateAsync(groupEntity);
+        await groupRepo.UpdateAsync(groupEntity);
 
         var invalidApiKeyIds = request.ApiKeyIds.Except(apiKeysToRemove.Select(k => k.Id)).ToList();
         return new RemoveApiKeysFromGroupResult(
@@ -377,12 +356,12 @@ internal class GroupProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var groupEntity = await _groupRepo.GetAsync(
+        var groupEntity = await groupRepo.GetAsync(
             request.AccountId.ByIdPredicate<GroupEntity>(request.GroupId)
         );
         if (groupEntity == null)
         {
-            _logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
+            logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
             return new AssignRolesToGroupResult(
                 AssignRolesToGroupResultCode.GroupNotFoundError,
                 $"Group with Id {request.GroupId} not found",
@@ -391,7 +370,7 @@ internal class GroupProcessor(
             );
         }
 
-        var roleEntities = await _roleRepo.ListAsync(r =>
+        var roleEntities = await roleRepo.ListAsync(r =>
             request.RoleIds.Contains(r.Id)
             && !r.Groups!.Any(g => g.Id == groupEntity.Id)
             && r.Account!.Id == groupEntity.AccountId
@@ -399,7 +378,7 @@ internal class GroupProcessor(
 
         if (roleEntities.Count == 0)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "All role ids are invalid (not found, from different account, or already assigned to group) : {@InvalidRoleIds}",
                 request.RoleIds
             );
@@ -417,12 +396,12 @@ internal class GroupProcessor(
             groupEntity.Roles.Add(role);
         }
 
-        await _groupRepo.UpdateAsync(groupEntity);
+        await groupRepo.UpdateAsync(groupEntity);
 
         var invalidRoleIds = request.RoleIds.Except(roleEntities.Select(r => r.Id)).ToList();
         if (invalidRoleIds.Count > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Some role ids are invalid (not found, from different account, or already assigned to group) : {@InvalidRoleIds}",
                 invalidRoleIds
             );
@@ -448,14 +427,14 @@ internal class GroupProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var groupEntity = await _groupRepo.GetAsync(
+        var groupEntity = await groupRepo.GetAsync(
             request.AccountId.ByIdPredicate<GroupEntity>(request.GroupId),
             include: q => q.Include(g => g.Roles).Include(g => g.Users)
         );
 
         if (groupEntity == null)
         {
-            _logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
+            logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
             return new RemoveRolesFromGroupResult(
                 RemoveRolesFromGroupResultCode.GroupNotFoundError,
                 $"Group with Id {request.GroupId} not found",
@@ -469,7 +448,7 @@ internal class GroupProcessor(
 
         if (rolesToRemove.Count == 0)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "All role ids are invalid (not found or not assigned to group) : {@InvalidRoleIds}",
                 request.RoleIds
             );
@@ -490,7 +469,7 @@ internal class GroupProcessor(
         if (ownerRole != null && usersInGroup.Count > 0)
         {
             var anyUserHasOwnershipElsewhere =
-                await _userOwnershipProcessor.AnyUserHasOwnershipOutsideGroupAsync(
+                await userOwnershipProcessor.AnyUserHasOwnershipOutsideGroupAsync(
                     usersInGroup.Select(u => u.Id),
                     groupEntity.AccountId,
                     request.GroupId
@@ -499,7 +478,7 @@ internal class GroupProcessor(
             if (!anyUserHasOwnershipElsewhere)
             {
                 blockedOwnerRoleIds.Add(ownerRole.Id);
-                _logger.LogWarning(
+                logger.LogWarning(
                     "Cannot remove owner role {RoleId} from group {GroupId} - no user has ownership elsewhere",
                     ownerRole.Id,
                     request.GroupId
@@ -528,7 +507,7 @@ internal class GroupProcessor(
 
         if (rolesToRemove.Count > 0)
         {
-            await _groupRepo.UpdateAsync(groupEntity);
+            await groupRepo.UpdateAsync(groupEntity);
         }
 
         var invalidRoleIds = request
@@ -538,7 +517,7 @@ internal class GroupProcessor(
 
         if (blockedOwnerRoleIds.Count > 0 || invalidRoleIds.Count > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Some roles were not removed: invalid {@InvalidRoleIds}, blocked owner {@BlockedOwnerRoleIds}",
                 invalidRoleIds,
                 blockedOwnerRoleIds
@@ -565,18 +544,18 @@ internal class GroupProcessor(
     public async Task<ModifyResult> UpdateGroupAsync(UpdateGroupRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
         {
             return new ModifyResult(ModifyResultCode.ValidationError, validation.Message);
         }
 
-        var entity = await _groupRepo.GetAsync(
+        var entity = await groupRepo.GetAsync(
             AccountScope.Of(request.AccountId).ByIdPredicate<GroupEntity>(request.GroupId)
         );
         if (entity == null)
         {
-            _logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
+            logger.LogWarning("Group with Id {GroupId} not found", request.GroupId);
             return new ModifyResult(
                 ModifyResultCode.NotFoundError,
                 $"Group with Id {request.GroupId} not found"
@@ -585,19 +564,19 @@ internal class GroupProcessor(
 
         entity.Name = request.Name;
         entity.Description = request.Description;
-        await _groupRepo.UpdateAsync(entity);
+        await groupRepo.UpdateAsync(entity);
         return new ModifyResult(ModifyResultCode.Success, string.Empty);
     }
 
     public async Task<DeleteGroupResult> DeleteGroupAsync(Guid groupId, AccountScope accountId)
     {
-        var groupEntity = await _groupRepo.GetAsync(
+        var groupEntity = await groupRepo.GetAsync(
             accountId.ByIdPredicate<GroupEntity>(groupId),
             include: q => q.Include(g => g.Users).Include(g => g.Roles).Include(g => g.ApiKeys)
         );
         if (groupEntity == null)
         {
-            _logger.LogWarning("Group with Id {GroupId} not found", groupId);
+            logger.LogWarning("Group with Id {GroupId} not found", groupId);
             return new DeleteGroupResult(
                 DeleteGroupResultCode.GroupNotFoundError,
                 $"Group with Id {groupId} not found"
@@ -612,7 +591,7 @@ internal class GroupProcessor(
         if (groupHasOwnerRole && usersInGroup.Count > 0)
         {
             var anyUserHasOwnershipElsewhere =
-                await _userOwnershipProcessor.AnyUserHasOwnershipOutsideGroupAsync(
+                await userOwnershipProcessor.AnyUserHasOwnershipOutsideGroupAsync(
                     usersInGroup.Select(u => u.Id),
                     groupEntity.AccountId,
                     groupId
@@ -620,7 +599,7 @@ internal class GroupProcessor(
 
             if (!anyUserHasOwnershipElsewhere)
             {
-                _logger.LogWarning(
+                logger.LogWarning(
                     "Cannot delete group {GroupId} - it has the owner role and no user has ownership elsewhere",
                     groupId
                 );
@@ -636,9 +615,9 @@ internal class GroupProcessor(
         groupEntity.Roles?.Clear();
         groupEntity.ApiKeys?.Clear();
 
-        await _groupRepo.DeleteAsync(groupEntity);
+        await groupRepo.DeleteAsync(groupEntity);
 
-        _logger.LogInformation("Group with Id {GroupId} deleted", groupId);
+        logger.LogInformation("Group with Id {GroupId} deleted", groupId);
         return new DeleteGroupResult(DeleteGroupResultCode.Success, string.Empty);
     }
 
@@ -648,7 +627,7 @@ internal class GroupProcessor(
     )
     {
         return await ListQueryHelper.ExecuteListAsync(
-            _groupRepo,
+            groupRepo,
             g => g.AccountId == request.AccountId,
             request.Filter,
             request.Order,
@@ -669,19 +648,19 @@ internal class GroupProcessor(
 
         if (hydrate)
         {
-            groupEntity = await _groupRepo.GetAsync(
+            groupEntity = await groupRepo.GetAsync(
                 accountId.ByIdPredicate<GroupEntity>(groupId),
                 include: q => q.Include(g => g.Users).Include(g => g.Roles).Include(g => g.ApiKeys)
             );
         }
         else
         {
-            groupEntity = await _groupRepo.GetAsync(accountId.ByIdPredicate<GroupEntity>(groupId));
+            groupEntity = await groupRepo.GetAsync(accountId.ByIdPredicate<GroupEntity>(groupId));
         }
 
         if (groupEntity == null)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Group with Id {GroupId} not found for account {AccountId}",
                 groupId,
                 accountId

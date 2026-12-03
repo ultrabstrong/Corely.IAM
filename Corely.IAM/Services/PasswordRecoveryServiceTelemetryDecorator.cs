@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Extensions;
 using Corely.IAM.PasswordRecoveries.Models;
 using Microsoft.Extensions.Logging;
@@ -10,37 +9,33 @@ internal class PasswordRecoveryServiceTelemetryDecorator(
     ILogger<PasswordRecoveryServiceTelemetryDecorator> logger
 ) : IPasswordRecoveryService
 {
-    private readonly IPasswordRecoveryService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<PasswordRecoveryServiceTelemetryDecorator> _logger =
-        logger.ThrowIfNull(nameof(logger));
-
     public async Task<RequestPasswordRecoveryResult> RequestPasswordRecoveryAsync(
         RequestPasswordRecoveryRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasswordRecoveryService),
             request,
-            () => _inner.RequestPasswordRecoveryAsync(request),
+            () => inner.RequestPasswordRecoveryAsync(request),
             logResult: true
         );
 
     public async Task<ValidatePasswordRecoveryTokenResult> ValidatePasswordRecoveryTokenAsync(
         ValidatePasswordRecoveryTokenRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasswordRecoveryService),
             request,
-            () => _inner.ValidatePasswordRecoveryTokenAsync(request),
+            () => inner.ValidatePasswordRecoveryTokenAsync(request),
             logResult: true
         );
 
     public async Task<ResetPasswordWithRecoveryResult> ResetPasswordWithRecoveryAsync(
         ResetPasswordWithRecoveryRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(PasswordRecoveryService),
             request,
-            () => _inner.ResetPasswordWithRecoveryAsync(request),
+            () => inner.ResetPasswordWithRecoveryAsync(request),
             logResult: true
         );
 }

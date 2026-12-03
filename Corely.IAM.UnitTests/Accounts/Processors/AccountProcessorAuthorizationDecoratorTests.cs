@@ -307,24 +307,4 @@ public class AccountProcessorAuthorizationDecoratorTests
         Assert.Null(result.Data);
         _mockInnerProcessor.Verify(x => x.GetAccountKeysAsync(It.IsAny<Guid>()), Times.Never);
     }
-
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new AccountProcessorAuthorizationDecorator(
-                null!,
-                _mockAuthorizationProvider.Object,
-                _mockUserContextProvider.Object
-            )
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new AccountProcessorAuthorizationDecorator(
-                _mockInnerProcessor.Object,
-                null!,
-                _mockUserContextProvider.Object
-            )
-        );
 }

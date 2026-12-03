@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Passkeys.Enums;
 using Corely.IAM.Passkeys.Processors;
@@ -30,37 +29,13 @@ internal class MfaService(
 {
     private const string TOTP_ISSUER = "Corely.IAM";
 
-    private readonly ITotpAuthProcessor _totpAuthProcessor = totpAuthProcessor.ThrowIfNull(
-        nameof(totpAuthProcessor)
-    );
-    private readonly IPasskeyProcessor _passkeyProcessor = passkeyProcessor.ThrowIfNull(
-        nameof(passkeyProcessor)
-    );
-    private readonly IRecoveryCodeProcessor _recoveryCodeProcessor =
-        recoveryCodeProcessor.ThrowIfNull(nameof(recoveryCodeProcessor));
-    private readonly ISecondFactorProvider _secondFactorProvider = secondFactorProvider.ThrowIfNull(
-        nameof(secondFactorProvider)
-    );
-    private readonly ISecurityPolicyProvider _securityPolicyProvider =
-        securityPolicyProvider.ThrowIfNull(nameof(securityPolicyProvider));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly IAuthenticationProvider _authenticationProvider =
-        authenticationProvider.ThrowIfNull(nameof(authenticationProvider));
-    private readonly IReauthenticationProvider _reauthenticationProvider =
-        reauthenticationProvider.ThrowIfNull(nameof(reauthenticationProvider));
-
     public async Task<EnableTotpResult> EnableTotpAsync(EnableTotpRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
         var userId = context.User!.Id;
 
-        var proof = await _reauthenticationProvider.VerifySecondFactorAsync(
+        var proof = await reauthenticationProvider.VerifySecondFactorAsync(
             userId,
             request.SecondFactor
         );
@@ -75,8 +50,8 @@ internal class MfaService(
             );
         }
 
-        var before = await _secondFactorProvider.GetSecondFactorsAsync(userId);
-        var result = await _totpAuthProcessor.EnableTotpAsync(
+        var before = await secondFactorProvider.GetSecondFactorsAsync(userId);
+        var result = await totpAuthProcessor.EnableTotpAsync(
             userId,
             TOTP_ISSUER,
             context.User.Email
@@ -86,7 +61,7 @@ internal class MfaService(
 
         return result with
         {
-            RecoveryCodes = await _secondFactorProvider.IssueRecoveryCodesIfFirstAsync(
+            RecoveryCodes = await secondFactorProvider.IssueRecoveryCodesIfFirstAsync(
                 userId,
                 before
             ),
@@ -96,7 +71,7 @@ internal class MfaService(
     public async Task<ConfirmTotpResult> ConfirmTotpAsync(ConfirmTotpRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
         {
             return new ConfirmTotpResult(
@@ -105,11 +80,11 @@ internal class MfaService(
             );
         }
 
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
 
-        var result = await _totpAuthProcessor.ConfirmTotpAsync(context.User!.Id, request.Code);
+        var result = await totpAuthProcessor.ConfirmTotpAsync(context.User!.Id, request.Code);
         if (result.ResultCode == ConfirmTotpResultCode.Success)
-            await _authenticationProvider.RevokeAllUserAuthTokensAsync(
+            await authenticationProvider.RevokeAllUserAuthTokensAsync(
                 context.User.Id,
                 context.AuthTokenId
             );
@@ -119,7 +94,7 @@ internal class MfaService(
     public async Task<DisableTotpResult> DisableTotpAsync(DisableTotpRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
         {
             return new DisableTotpResult(
@@ -128,13 +103,13 @@ internal class MfaService(
             );
         }
 
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
 
-        var result = await _totpAuthProcessor.DisableTotpAsync(context.User!.Id, request.Code);
+        var result = await totpAuthProcessor.DisableTotpAsync(context.User!.Id, request.Code);
         if (result.ResultCode == DisableTotpResultCode.Success)
         {
-            await _secondFactorProvider.SettleAfterRemovalAsync(context.User.Id);
-            await _authenticationProvider.RevokeAllUserAuthTokensAsync(
+            await secondFactorProvider.SettleAfterRemovalAsync(context.User.Id);
+            await authenticationProvider.RevokeAllUserAuthTokensAsync(
                 context.User.Id,
                 context.AuthTokenId
             );
@@ -147,10 +122,10 @@ internal class MfaService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var context = _userContextProvider.GetUserContext()!;
+        var context = userContextProvider.GetUserContext()!;
         var userId = context.User!.Id;
 
-        if (!(await _secondFactorProvider.GetSecondFactorsAsync(userId)).Any)
+        if (!(await secondFactorProvider.GetSecondFactorsAsync(userId)).Any)
         {
             return new RegenerateRecoveryCodesResult(
                 RegenerateRecoveryCodesResultCode.NoSecondFactorError,
@@ -159,7 +134,7 @@ internal class MfaService(
             );
         }
 
-        var proof = await _reauthenticationProvider.VerifySecondFactorAsync(
+        var proof = await reauthenticationProvider.VerifySecondFactorAsync(
             userId,
             request.SecondFactor
         );
@@ -172,8 +147,8 @@ internal class MfaService(
             );
         }
 
-        var codes = await _recoveryCodeProcessor.IssueRecoveryCodesAsync(userId);
-        await _authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
+        var codes = await recoveryCodeProcessor.IssueRecoveryCodesAsync(userId);
+        await authenticationProvider.RevokeAllUserAuthTokensAsync(userId, context.AuthTokenId);
         return new RegenerateRecoveryCodesResult(
             RegenerateRecoveryCodesResultCode.Success,
             string.Empty,
@@ -183,17 +158,17 @@ internal class MfaService(
 
     public async Task<SecondFactorStatusResult> GetSecondFactorStatusAsync()
     {
-        var userId = _userContextProvider.GetUserContext()!.User!.Id;
+        var userId = userContextProvider.GetUserContext()!.User!.Id;
 
-        var factors = await _secondFactorProvider.GetSecondFactorsAsync(userId);
+        var factors = await secondFactorProvider.GetSecondFactorsAsync(userId);
         return new SecondFactorStatusResult(
             SecondFactorStatusResultCode.Success,
             string.Empty,
             factors.Totp,
-            await _passkeyProcessor.CountPasskeysAsync(userId),
+            await passkeyProcessor.CountPasskeysAsync(userId),
             factors.Preferred,
-            await _recoveryCodeProcessor.CountRemainingRecoveryCodesAsync(userId),
-            (await _securityPolicyProvider.GetPolicyAsync()).AllowsPasskeys
+            await recoveryCodeProcessor.CountRemainingRecoveryCodesAsync(userId),
+            (await securityPolicyProvider.GetPolicyAsync()).AllowsPasskeys
         );
     }
 
@@ -202,9 +177,9 @@ internal class MfaService(
     )
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var userId = _userContextProvider.GetUserContext()!.User!.Id;
+        var userId = userContextProvider.GetUserContext()!.User!.Id;
 
-        var factors = await _secondFactorProvider.GetSecondFactorsAsync(userId);
+        var factors = await secondFactorProvider.GetSecondFactorsAsync(userId);
         if (!factors.HasBoth)
         {
             return new ModifyResult(
@@ -213,7 +188,7 @@ internal class MfaService(
             );
         }
 
-        await _secondFactorProvider.SetPreferredSecondFactorAsync(
+        await secondFactorProvider.SetPreferredSecondFactorAsync(
             userId,
             request.PreferredSecondFactor
         );
@@ -221,8 +196,8 @@ internal class MfaService(
     }
 
     public async Task<StartPasskeyVerificationResult> StartPasskeyReauthenticationAsync() =>
-        await _passkeyProcessor.StartPasskeyVerificationAsync(
-            _userContextProvider.GetUserContext()!.User!.Id,
+        await passkeyProcessor.StartPasskeyVerificationAsync(
+            userContextProvider.GetUserContext()!.User!.Id,
             PasskeyChallengePurpose.Reauthenticate,
             null
         );

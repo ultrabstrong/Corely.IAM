@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Security.Providers;
 
@@ -9,13 +8,9 @@ internal class DeregistrationServiceAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IDeregistrationService
 {
-    private readonly IDeregistrationService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public Task<DeregisterUserResult> DeregisterUserAsync() =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? _inner.DeregisterUserAsync()
+        authorizationProvider.IsNonSystemUserContext()
+            ? inner.DeregisterUserAsync()
             : Task.FromResult(
                 new DeregisterUserResult(
                     DeregisterUserResultCode.UnauthorizedError,
@@ -25,28 +20,28 @@ internal class DeregistrationServiceAuthorizationDecorator(
 
     public async Task<DeregisterAccountResult> DeregisterAccountAsync(
         DeregisterAccountRequest request
-    ) => await _inner.DeregisterAccountAsync(request);
+    ) => await inner.DeregisterAccountAsync(request);
 
     public Task<DeregisterAccountAccessResult> DeregisterAccountAccessAsync(
         DeregisterAccountAccessRequest request
-    ) => _inner.DeregisterAccountAccessAsync(request);
+    ) => inner.DeregisterAccountAccessAsync(request);
 
     public Task<DeregisterGroupResult> DeregisterGroupAsync(DeregisterGroupRequest request) =>
-        _inner.DeregisterGroupAsync(request);
+        inner.DeregisterGroupAsync(request);
 
     public Task<DeregisterRoleResult> DeregisterRoleAsync(DeregisterRoleRequest request) =>
-        _inner.DeregisterRoleAsync(request);
+        inner.DeregisterRoleAsync(request);
 
     public Task<DeregisterPermissionResult> DeregisterPermissionAsync(
         DeregisterPermissionRequest request
-    ) => _inner.DeregisterPermissionAsync(request);
+    ) => inner.DeregisterPermissionAsync(request);
 
     public async Task<DeregisterUserFromAccountResult> DeregisterUserFromAccountAsync(
         DeregisterUserFromAccountRequest request
     ) =>
-        _authorizationProvider.HasAccountContext(request.AccountId)
-        || _authorizationProvider.IsAuthorizedForOwnUser(request.UserId)
-            ? await _inner.DeregisterUserFromAccountAsync(request)
+        authorizationProvider.HasAccountContext(request.AccountId)
+        || authorizationProvider.IsAuthorizedForOwnUser(request.UserId)
+            ? await inner.DeregisterUserFromAccountAsync(request)
             : new DeregisterUserFromAccountResult(
                 DeregisterUserFromAccountResultCode.UnauthorizedError,
                 "Unauthorized to remove user from account"
@@ -54,36 +49,36 @@ internal class DeregistrationServiceAuthorizationDecorator(
 
     public Task<DeregisterUsersFromGroupResult> DeregisterUsersFromGroupAsync(
         DeregisterUsersFromGroupRequest request
-    ) => _inner.DeregisterUsersFromGroupAsync(request);
+    ) => inner.DeregisterUsersFromGroupAsync(request);
 
     public Task<DeregisterRolesFromGroupResult> DeregisterRolesFromGroupAsync(
         DeregisterRolesFromGroupRequest request
-    ) => _inner.DeregisterRolesFromGroupAsync(request);
+    ) => inner.DeregisterRolesFromGroupAsync(request);
 
     public Task<DeregisterRolesFromUserResult> DeregisterRolesFromUserAsync(
         DeregisterRolesFromUserRequest request
-    ) => _inner.DeregisterRolesFromUserAsync(request);
+    ) => inner.DeregisterRolesFromUserAsync(request);
 
     public Task<DeregisterApiKeyResult> DeregisterApiKeyAsync(DeregisterApiKeyRequest request) =>
-        _inner.DeregisterApiKeyAsync(request);
+        inner.DeregisterApiKeyAsync(request);
 
     public Task<DeregisterRolesFromApiKeyResult> DeregisterRolesFromApiKeyAsync(
         DeregisterRolesFromApiKeyRequest request
-    ) => _inner.DeregisterRolesFromApiKeyAsync(request);
+    ) => inner.DeregisterRolesFromApiKeyAsync(request);
 
     public Task<DeregisterApiKeysFromGroupResult> DeregisterApiKeysFromGroupAsync(
         DeregisterApiKeysFromGroupRequest request
-    ) => _inner.DeregisterApiKeysFromGroupAsync(request);
+    ) => inner.DeregisterApiKeysFromGroupAsync(request);
 
     public Task<DeregisterPermissionsFromRoleResult> DeregisterPermissionsFromRoleAsync(
         DeregisterPermissionsFromRoleRequest request
-    ) => _inner.DeregisterPermissionsFromRoleAsync(request);
+    ) => inner.DeregisterPermissionsFromRoleAsync(request);
 
     public Task<DeregisterBasicAuthResult> DeregisterBasicAuthAsync(
         DeregisterBasicAuthRequest request
     ) =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? _inner.DeregisterBasicAuthAsync(request)
+        authorizationProvider.IsNonSystemUserContext()
+            ? inner.DeregisterBasicAuthAsync(request)
             : Task.FromResult(
                 new DeregisterBasicAuthResult(
                     DeregisterBasicAuthResultCode.UnauthorizedError,
@@ -92,8 +87,8 @@ internal class DeregistrationServiceAuthorizationDecorator(
             );
 
     public Task<DeregisterPasskeyResult> DeregisterPasskeyAsync(DeregisterPasskeyRequest request) =>
-        _authorizationProvider.IsNonSystemUserContext()
-            ? _inner.DeregisterPasskeyAsync(request)
+        authorizationProvider.IsNonSystemUserContext()
+            ? inner.DeregisterPasskeyAsync(request)
             : Task.FromResult(
                 new DeregisterPasskeyResult(
                     DeregisterPasskeyResultCode.UnauthorizedError,

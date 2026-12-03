@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.ApiKeys.Models;
 using Corely.IAM.Models;
 using Corely.IAM.Roles.Models;
@@ -13,14 +12,10 @@ internal class ApiKeyProcessorAuthorizationDecorator(
     IAuthorizationProvider authorizationProvider
 ) : IApiKeyProcessor
 {
-    private readonly IApiKeyProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuthorizationProvider _authorizationProvider =
-        authorizationProvider.ThrowIfNull(nameof(authorizationProvider));
-
     public async Task<CreateApiKeyResult> CreateApiKeyAsync(CreateApiKeyRequest request) =>
-        _authorizationProvider.HasAccountContext(request.OwnerAccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(AuthAction.Create, ApiKey.RESOURCE_TYPE)
-            ? await _inner.CreateApiKeyAsync(request)
+        authorizationProvider.HasAccountContext(request.OwnerAccountId)
+        && await authorizationProvider.IsAuthorizedAsync(AuthAction.Create, ApiKey.RESOURCE_TYPE)
+            ? await inner.CreateApiKeyAsync(request)
             : new CreateApiKeyResult(
                 CreateApiKeyResultCode.UnauthorizedError,
                 $"Unauthorized to create API key {request.Name}",
@@ -33,8 +28,8 @@ internal class ApiKeyProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId)
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            !authorizationProvider.HasAccountContext(request.AccountId)
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Update,
                 ApiKey.RESOURCE_TYPE,
                 request.ApiKeyId
@@ -57,7 +52,7 @@ internal class ApiKeyProcessorAuthorizationDecorator(
             );
         }
 
-        return await _inner.RotateApiKeySecretAsync(request);
+        return await inner.RotateApiKeySecretAsync(request);
     }
 
     private async Task<bool> CanGrantEverythingTheKeyHoldsAsync(
@@ -65,17 +60,17 @@ internal class ApiKeyProcessorAuthorizationDecorator(
         AccountScope accountId
     )
     {
-        var apiKey = (await _inner.GetApiKeyByIdAsync(apiKeyId, true, accountId)).Data;
+        var apiKey = (await inner.GetApiKeyByIdAsync(apiKeyId, true, accountId)).Data;
         if (apiKey == null)
             return true;
 
         var roleIds = (apiKey.Roles ?? []).Select(r => r.Id).ToList();
-        if (roleIds.Count > 0 && !await _authorizationProvider.CanGrantRolesAsync(roleIds))
+        if (roleIds.Count > 0 && !await authorizationProvider.CanGrantRolesAsync(roleIds))
             return false;
 
         foreach (var group in apiKey.Groups ?? [])
         {
-            if (!await _authorizationProvider.CanGrantGroupAsync(group.Id))
+            if (!await authorizationProvider.CanGrantGroupAsync(group.Id))
                 return false;
         }
 
@@ -83,13 +78,13 @@ internal class ApiKeyProcessorAuthorizationDecorator(
     }
 
     public async Task<ModifyResult> UpdateApiKeyAsync(UpdateApiKeyRequest request) =>
-        _authorizationProvider.HasAccountContext(request.AccountId)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             ApiKey.RESOURCE_TYPE,
             request.ApiKeyId
         )
-            ? await _inner.UpdateApiKeyAsync(request)
+            ? await inner.UpdateApiKeyAsync(request)
             : new ModifyResult(
                 ModifyResultCode.UnauthorizedError,
                 $"Unauthorized to update API key {request.ApiKeyId}"
@@ -99,13 +94,13 @@ internal class ApiKeyProcessorAuthorizationDecorator(
         Guid apiKeyId,
         AccountScope accountId
     ) =>
-        _authorizationProvider.HasAccountContext(accountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Delete,
             ApiKey.RESOURCE_TYPE,
             apiKeyId
         )
-            ? await _inner.DeleteApiKeyAsync(apiKeyId, accountId)
+            ? await inner.DeleteApiKeyAsync(apiKeyId, accountId)
             : new DeleteApiKeyResult(
                 DeleteApiKeyResultCode.UnauthorizedError,
                 $"Unauthorized to delete API key {apiKeyId}"
@@ -116,13 +111,13 @@ internal class ApiKeyProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId.Id)
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            !authorizationProvider.HasAccountContext(request.AccountId.Id)
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Update,
                 ApiKey.RESOURCE_TYPE,
                 request.ApiKeyId
             )
-            || !await _authorizationProvider.IsAuthorizedAsync(
+            || !await authorizationProvider.IsAuthorizedAsync(
                 AuthAction.Read,
                 Role.RESOURCE_TYPE,
                 [.. request.RoleIds]
@@ -137,7 +132,7 @@ internal class ApiKeyProcessorAuthorizationDecorator(
             );
         }
 
-        if (!await _authorizationProvider.CanGrantRolesAsync(request.RoleIds))
+        if (!await authorizationProvider.CanGrantRolesAsync(request.RoleIds))
         {
             return new AssignRolesToApiKeyResult(
                 AssignRolesToApiKeyResultCode.UnauthorizedError,
@@ -147,24 +142,24 @@ internal class ApiKeyProcessorAuthorizationDecorator(
             );
         }
 
-        return await _inner.AssignRolesToApiKeyAsync(request);
+        return await inner.AssignRolesToApiKeyAsync(request);
     }
 
     public async Task<RemoveRolesFromApiKeyResult> RemoveRolesFromApiKeyAsync(
         RemoveRolesFromApiKeyRequest request
     ) =>
-        _authorizationProvider.HasAccountContext(request.AccountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(request.AccountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Update,
             ApiKey.RESOURCE_TYPE,
             request.ApiKeyId
         )
-        && await _authorizationProvider.IsAuthorizedAsync(
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             Role.RESOURCE_TYPE,
             [.. request.RoleIds]
         )
-            ? await _inner.RemoveRolesFromApiKeyAsync(request)
+            ? await inner.RemoveRolesFromApiKeyAsync(request)
             : new RemoveRolesFromApiKeyResult(
                 RemoveRolesFromApiKeyResultCode.UnauthorizedError,
                 $"Unauthorized to update API key {request.ApiKeyId} or read roles",
@@ -178,11 +173,8 @@ internal class ApiKeyProcessorAuthorizationDecorator(
     )
     {
         if (
-            !_authorizationProvider.HasAccountContext(request.AccountId)
-            || !await _authorizationProvider.IsAuthorizedAsync(
-                AuthAction.Read,
-                ApiKey.RESOURCE_TYPE
-            )
+            !authorizationProvider.HasAccountContext(request.AccountId)
+            || !await authorizationProvider.IsAuthorizedAsync(AuthAction.Read, ApiKey.RESOURCE_TYPE)
         )
         {
             return new ListResult<ApiKey>(
@@ -192,9 +184,9 @@ internal class ApiKeyProcessorAuthorizationDecorator(
             );
         }
 
-        return await _inner.ListApiKeysAsync(
+        return await inner.ListApiKeysAsync(
             request,
-            await _authorizationProvider.GetAuthorizedResourceIdsAsync(
+            await authorizationProvider.GetAuthorizedResourceIdsAsync(
                 AuthAction.Read,
                 ApiKey.RESOURCE_TYPE
             )
@@ -206,13 +198,13 @@ internal class ApiKeyProcessorAuthorizationDecorator(
         bool hydrate,
         AccountScope accountId
     ) =>
-        _authorizationProvider.HasAccountContext(accountId.Id)
-        && await _authorizationProvider.IsAuthorizedAsync(
+        authorizationProvider.HasAccountContext(accountId.Id)
+        && await authorizationProvider.IsAuthorizedAsync(
             AuthAction.Read,
             ApiKey.RESOURCE_TYPE,
             apiKeyId
         )
-            ? await _inner.GetApiKeyByIdAsync(apiKeyId, hydrate, accountId)
+            ? await inner.GetApiKeyByIdAsync(apiKeyId, hydrate, accountId)
             : new GetResult<ApiKey>(
                 RetrieveResultCode.UnauthorizedError,
                 $"Unauthorized to read API key {apiKeyId}",

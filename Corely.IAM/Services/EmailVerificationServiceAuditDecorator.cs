@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Audits.Models;
 using Corely.IAM.Audits.Providers;
 using Corely.IAM.EmailVerifications.Models;
@@ -14,56 +13,51 @@ internal class EmailVerificationServiceAuditDecorator(
 {
     private const string SERVICE = nameof(IEmailVerificationService);
 
-    private readonly IEmailVerificationService _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly IAuditProvider _auditProvider = auditProvider.ThrowIfNull(
-        nameof(auditProvider)
-    );
-
     public Task<RequestEmailVerificationResult> RequestEmailVerificationAsync() =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Execute),
-            () => _inner.RequestEmailVerificationAsync(),
+            () => inner.RequestEmailVerificationAsync(),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<RequestEmailVerificationResult> RequestEmailVerificationForUserAsync(Guid userId) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Execute),
-            () => _inner.RequestEmailVerificationForUserAsync(userId),
+            () => inner.RequestEmailVerificationForUserAsync(userId),
             r => AuditOutcome.Of(r.ResultCode, userId)
         );
 
     public Task<RequestEmailVerificationResult> ResendEmailVerificationAsync(
         string challengeToken
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Execute),
-            () => _inner.ResendEmailVerificationAsync(challengeToken),
+            () => inner.ResendEmailVerificationAsync(challengeToken),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<GetEmailVerificationStatusResult> GetEmailVerificationStatusAsync(
         string challengeToken
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Read),
-            () => _inner.GetEmailVerificationStatusAsync(challengeToken),
+            () => inner.GetEmailVerificationStatusAsync(challengeToken),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<RejectEmailVerificationResult> RejectEmailVerificationAsync(
         VerifyEmailRequest request
     ) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Delete),
-            () => _inner.RejectEmailVerificationAsync(request),
+            () => inner.RejectEmailVerificationAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 
     public Task<VerifyEmailResult> VerifyEmailAsync(VerifyEmailRequest request) =>
-        _auditProvider.RecordAsync(
+        auditProvider.RecordAsync(
             OnUser(AuthAction.Update),
-            () => _inner.VerifyEmailAsync(request),
+            () => inner.VerifyEmailAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
 

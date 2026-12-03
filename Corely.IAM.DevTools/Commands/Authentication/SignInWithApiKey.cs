@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
@@ -8,7 +7,8 @@ namespace Corely.IAM.DevTools.Commands.Authentication;
 
 internal partial class Authentication : CommandBase
 {
-    internal class SignInWithApiKey : CommandBase
+    internal class SignInWithApiKey(IAuthenticationService authenticationService)
+        : CommandBase("apikey", "Exchange an API key for an auth token")
     {
         [Argument("The API key, ciam_<prefix>_<secret>", true)]
         private string ApiKey { get; init; } = null!;
@@ -16,19 +16,9 @@ internal partial class Authentication : CommandBase
         [Option("-d", "--device", Description = "Device id for the session")]
         private string? DeviceId { get; init; }
 
-        private readonly IAuthenticationService _authenticationService;
-
-        public SignInWithApiKey(IAuthenticationService authenticationService)
-            : base("apikey", "Exchange an API key for an auth token")
-        {
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
-
         protected override async Task ExecuteAsync()
         {
-            var result = await _authenticationService.SignInWithApiKeyAsync(
+            var result = await authenticationService.SignInWithApiKeyAsync(
                 new SignInWithApiKeyRequest(ApiKey, DeviceId ?? "devtools-api-key")
             );
             if (result.ResultCode != SignInResultCode.Success)

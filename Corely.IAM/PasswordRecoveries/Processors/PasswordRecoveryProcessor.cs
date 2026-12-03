@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.BasicAuths.Models;
 using Corely.IAM.BasicAuths.Processors;
@@ -31,38 +30,13 @@ internal class PasswordRecoveryProcessor(
     ILogger<PasswordRecoveryProcessor> logger
 ) : IPasswordRecoveryProcessor
 {
-    private readonly IEmailVerificationProcessor _emailVerificationProcessor =
-        emailVerificationProcessor.ThrowIfNull(nameof(emailVerificationProcessor));
-    private readonly IRepo<PasswordRecoveryEntity> _passwordRecoveryRepo =
-        passwordRecoveryRepo.ThrowIfNull(nameof(passwordRecoveryRepo));
-    private readonly IRepo<UserEntity> _userRepo = userRepo.ThrowIfNull(nameof(userRepo));
-    private readonly BasicAuthProcessor _basicAuthProcessor = basicAuthProcessor.ThrowIfNull(
-        nameof(basicAuthProcessor)
-    );
-    private readonly IAuthenticationProvider _authenticationProvider =
-        authenticationProvider.ThrowIfNull(nameof(authenticationProvider));
-    private readonly IHashProviderFactory _hashProviderFactory = hashProviderFactory.ThrowIfNull(
-        nameof(hashProviderFactory)
-    );
-    private readonly IamHashCodes _hashCodes = hashCodes.ThrowIfNull(nameof(hashCodes));
-    private readonly ISecretProvider _secretProvider = secretProvider.ThrowIfNull(
-        nameof(secretProvider)
-    );
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly TimeProvider _timeProvider = timeProvider.ThrowIfNull(nameof(timeProvider));
-    private readonly ILogger<PasswordRecoveryProcessor> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<RequestPasswordRecoveryResult> RequestPasswordRecoveryAsync(
         RequestPasswordRecoveryRequest request
     )
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
         {
             return new RequestPasswordRecoveryResult(
@@ -72,10 +46,10 @@ internal class PasswordRecoveryProcessor(
             );
         }
 
-        var userEntity = await _userRepo.GetAsync(u => u.Email == request.Email);
+        var userEntity = await userRepo.GetAsync(u => u.Email == request.Email);
         if (userEntity == null)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Password recovery requested for unknown email {Email}",
                 request.Email
             );
@@ -86,23 +60,23 @@ internal class PasswordRecoveryProcessor(
             );
         }
 
-        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         await InvalidatePendingRecoveriesAsync(userEntity.Id, utcNow);
 
-        var secret = _secretProvider.CreateSecret();
+        var secret = secretProvider.CreateSecret();
         var recoveryEntity = new PasswordRecoveryEntity
         {
             Id = Guid.CreateVersion7(),
             UserId = userEntity.Id,
             SecretHash = secret
-                .ToHashedValueFromPlainText(_hashProviderFactory, _hashCodes.TokenHashCode)
+                .ToHashedValueFromPlainText(hashProviderFactory, hashCodes.TokenHashCode)
                 .ToHashString()!,
             ExpiresUtc = utcNow.AddSeconds(PasswordRecoveryEntity.TOKEN_TTL_SECONDS),
         };
 
-        await _passwordRecoveryRepo.CreateAsync(recoveryEntity);
+        await passwordRecoveryRepo.CreateAsync(recoveryEntity);
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Created password recovery {PasswordRecoveryId} for user {UserId}",
             recoveryEntity.Id,
             userEntity.Id
@@ -166,7 +140,7 @@ internal class PasswordRecoveryProcessor(
             };
         }
 
-        var userEntity = await _userRepo.GetAsync(u => u.Id == recoveryEntity.UserId);
+        var userEntity = await userRepo.GetAsync(u => u.Id == recoveryEntity.UserId);
         if (userEntity == null)
         {
             return new ResetPasswordWithRecoveryResult(
@@ -189,23 +163,23 @@ internal class PasswordRecoveryProcessor(
         if (setPasswordResult.ResultCode != ResetPasswordWithRecoveryResultCode.Success)
             return setPasswordResult;
 
-        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         recoveryEntity.CompletedUtc = utcNow;
-        await _passwordRecoveryRepo.UpdateAsync(recoveryEntity);
+        await passwordRecoveryRepo.UpdateAsync(recoveryEntity);
 
         await InvalidatePendingRecoveriesAsync(userEntity.Id, utcNow, recoveryEntity.Id);
-        await _authenticationProvider.RevokeAllUserAuthTokensAsync(userEntity.Id);
+        await authenticationProvider.RevokeAllUserAuthTokensAsync(userEntity.Id);
 
         userEntity.LockedUtc = null;
         userEntity.FailedLoginsSinceLastSuccess = 0;
-        await _userRepo.UpdateAsync(userEntity);
+        await userRepo.UpdateAsync(userEntity);
 
-        await _emailVerificationProcessor.MarkVerifiedAsync(
+        await emailVerificationProcessor.MarkVerifiedAsync(
             userEntity.Id,
             EmailProof.PasswordRecovery
         );
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Password recovery {PasswordRecoveryId} completed for user {UserId}",
             recoveryEntity.Id,
             userEntity.Id
@@ -223,7 +197,7 @@ internal class PasswordRecoveryProcessor(
         Guid? excludeRecoveryId = null
     )
     {
-        await _passwordRecoveryRepo.ExecuteUpdateAsync(
+        await passwordRecoveryRepo.ExecuteUpdateAsync(
             r =>
                 r.UserId == userId
                 && r.CompletedUtc == null
@@ -250,7 +224,7 @@ internal class PasswordRecoveryProcessor(
         }
 
         var recoveryId = recoveryToken.RecoveryId;
-        var recoveryEntity = await _passwordRecoveryRepo.GetAsync(r => r.Id == recoveryId);
+        var recoveryEntity = await passwordRecoveryRepo.GetAsync(r => r.Id == recoveryId);
         if (recoveryEntity == null)
         {
             return (
@@ -260,7 +234,7 @@ internal class PasswordRecoveryProcessor(
             );
         }
 
-        var storedHash = recoveryEntity.SecretHash.ToHashedValue(_hashProviderFactory);
+        var storedHash = recoveryEntity.SecretHash.ToHashedValue(hashProviderFactory);
         if (!storedHash.Verify(recoveryToken.Secret))
         {
             return (
@@ -270,7 +244,7 @@ internal class PasswordRecoveryProcessor(
             );
         }
 
-        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         if (recoveryEntity.CompletedUtc != null)
         {
             return (
@@ -306,7 +280,7 @@ internal class PasswordRecoveryProcessor(
         string password
     )
     {
-        var createResult = await _basicAuthProcessor.CreateBasicAuthAsync(
+        var createResult = await basicAuthProcessor.CreateBasicAuthAsync(
             new CreateBasicAuthRequest(userId, password)
         );
 
@@ -334,7 +308,7 @@ internal class PasswordRecoveryProcessor(
             };
         }
 
-        var updateResult = await _basicAuthProcessor.UpdateBasicAuthAsync(
+        var updateResult = await basicAuthProcessor.UpdateBasicAuthAsync(
             new UpdateBasicAuthRequest(userId, password)
         );
 

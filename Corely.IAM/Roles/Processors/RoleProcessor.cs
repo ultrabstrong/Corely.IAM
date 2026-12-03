@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.Common.Filtering;
 using Corely.Common.Filtering.Ordering;
 using Corely.DataAccess.Interfaces.Repos;
@@ -25,32 +24,16 @@ internal class RoleProcessor(
     IRepo<RoleEntity> roleRepo,
     IReadonlyRepo<AccountEntity> accountRepo,
     IReadonlyRepo<PermissionEntity> permissionRepo,
-    IUserContextProvider userContextProvider,
     IValidationProvider validationProvider,
     ILogger<RoleProcessor> logger
 ) : IRoleProcessor
 {
-    private readonly IRepo<RoleEntity> _roleRepo = roleRepo.ThrowIfNull(nameof(roleRepo));
-    private readonly IReadonlyRepo<AccountEntity> _accountRepo = accountRepo.ThrowIfNull(
-        nameof(accountRepo)
-    );
-    private readonly IReadonlyRepo<PermissionEntity> _permissionRepo = permissionRepo.ThrowIfNull(
-        nameof(permissionRepo)
-    );
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IValidationProvider _validationProvider = validationProvider.ThrowIfNull(
-        nameof(validationProvider)
-    );
-    private readonly ILogger<RoleProcessor> _logger = logger.ThrowIfNull(nameof(logger));
-
     public async Task<CreateRoleResult> CreateRoleAsync(CreateRoleRequest createRoleRequest)
     {
         ArgumentNullException.ThrowIfNull(createRoleRequest, nameof(createRoleRequest));
 
         var role = createRoleRequest.ToRole();
-        var validation = _validationProvider.ValidateAndLog(role);
+        var validation = validationProvider.ValidateAndLog(role);
         if (!validation.IsValid)
         {
             return new CreateRoleResult(
@@ -60,7 +43,7 @@ internal class RoleProcessor(
             );
         }
 
-        var check = await _accountRepo.EvaluateAsync(
+        var check = await accountRepo.EvaluateAsync(
             async (q, ct) =>
                 await q.Where(a => a.Id == role.AccountId)
                     .Select(a => new { RoleNameExists = a.Roles!.Any(r => r.Name == role.Name) })
@@ -68,7 +51,7 @@ internal class RoleProcessor(
         );
         if (check == null)
         {
-            _logger.LogWarning("Account with Id {AccountId} not found", role.AccountId);
+            logger.LogWarning("Account with Id {AccountId} not found", role.AccountId);
             return new CreateRoleResult(
                 CreateRoleResultCode.AccountNotFoundError,
                 $"Account with Id {role.AccountId} not found",
@@ -78,7 +61,7 @@ internal class RoleProcessor(
 
         if (check.RoleNameExists)
         {
-            _logger.LogWarning("Role with name {RoleName} already exists", role.Name);
+            logger.LogWarning("Role with name {RoleName} already exists", role.Name);
             return new CreateRoleResult(
                 CreateRoleResultCode.RoleExistsError,
                 $"Role with name {role.Name} already exists",
@@ -88,7 +71,7 @@ internal class RoleProcessor(
 
         var roleEntity = role.ToEntity();
         roleEntity.Id = Guid.CreateVersion7();
-        var created = await _roleRepo.CreateAsync(roleEntity);
+        var created = await roleRepo.CreateAsync(roleEntity);
 
         return new CreateRoleResult(CreateRoleResultCode.Success, string.Empty, created.Id);
     }
@@ -105,18 +88,18 @@ internal class RoleProcessor(
             IsSystemDefined = true,
         };
 
-        await _roleRepo.CreateAsync(ownerRole);
+        await roleRepo.CreateAsync(ownerRole);
 
         return new CreateDefaultSystemRolesResult(ownerRole.Id);
     }
 
     public async Task<GetRoleResult> GetRoleAsync(Guid roleId)
     {
-        var roleEntity = await _roleRepo.GetAsync(r => r.Id == roleId);
+        var roleEntity = await roleRepo.GetAsync(r => r.Id == roleId);
 
         if (roleEntity == null)
         {
-            _logger.LogInformation("Role with Id {RoleId} not found", roleId);
+            logger.LogInformation("Role with Id {RoleId} not found", roleId);
             return new GetRoleResult(
                 GetRoleResultCode.RoleNotFoundError,
                 $"Role with Id {roleId} not found",
@@ -129,13 +112,13 @@ internal class RoleProcessor(
 
     public async Task<GetRoleResult> GetRoleAsync(string roleName, Guid ownerAccountId)
     {
-        var roleEntity = await _roleRepo.GetAsync(r =>
+        var roleEntity = await roleRepo.GetAsync(r =>
             r.Name == roleName && r.AccountId == ownerAccountId
         );
 
         if (roleEntity == null)
         {
-            _logger.LogInformation("Role with name {RoleName} not found", roleName);
+            logger.LogInformation("Role with name {RoleName} not found", roleName);
             return new GetRoleResult(
                 GetRoleResultCode.RoleNotFoundError,
                 $"Role with name {roleName} not found",
@@ -152,7 +135,7 @@ internal class RoleProcessor(
     )
     {
         return await ListQueryHelper.ExecuteListAsync(
-            _roleRepo,
+            roleRepo,
             r => r.AccountId == request.AccountId,
             request.Filter,
             request.Order,
@@ -170,7 +153,7 @@ internal class RoleProcessor(
     )
     {
         var roleEntity = hydrate
-            ? await _roleRepo.GetAsync(
+            ? await roleRepo.GetAsync(
                 accountId.ByIdPredicate<RoleEntity>(roleId),
                 include: q =>
                     q.Include(r => r.Users)
@@ -178,11 +161,11 @@ internal class RoleProcessor(
                         .Include(r => r.Permissions)
                         .Include(r => r.ApiKeys)
             )
-            : await _roleRepo.GetAsync(accountId.ByIdPredicate<RoleEntity>(roleId));
+            : await roleRepo.GetAsync(accountId.ByIdPredicate<RoleEntity>(roleId));
 
         if (roleEntity == null)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Role with Id {RoleId} not found for account {AccountId}",
                 roleId,
                 accountId
@@ -215,12 +198,12 @@ internal class RoleProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var roleEntity = await _roleRepo.GetAsync(
+        var roleEntity = await roleRepo.GetAsync(
             request.AccountId.ByIdPredicate<RoleEntity>(request.RoleId)
         );
         if (roleEntity == null)
         {
-            _logger.LogWarning("Role with Id {RoleId} not found", request.RoleId);
+            logger.LogWarning("Role with Id {RoleId} not found", request.RoleId);
             return new AssignPermissionsToRoleResult(
                 AssignPermissionsToRoleResultCode.RoleNotFoundError,
                 $"Role with Id {request.RoleId} not found",
@@ -229,7 +212,7 @@ internal class RoleProcessor(
             );
         }
 
-        var permissionEntities = await _permissionRepo.ListAsync(p =>
+        var permissionEntities = await permissionRepo.ListAsync(p =>
             request.PermissionIds.Contains(p.Id)
             && !p.Roles!.Any(r => r.Id == roleEntity.Id)
             && p.Account!.Id == roleEntity.AccountId
@@ -237,7 +220,7 @@ internal class RoleProcessor(
 
         if (permissionEntities.Count == 0)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "All permission ids are invalid (not found, from different account, or already assigned to role) : {@InvalidPermissionIds}",
                 request.PermissionIds
             );
@@ -255,14 +238,14 @@ internal class RoleProcessor(
             roleEntity.Permissions.Add(permission);
         }
 
-        await _roleRepo.UpdateAsync(roleEntity);
+        await roleRepo.UpdateAsync(roleEntity);
 
         var invalidPermissionIds = request
             .PermissionIds.Except(permissionEntities.Select(p => p.Id))
             .ToList();
         if (invalidPermissionIds.Count > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Some permission ids are invalid (not found, from different account, or already assigned to role) : {@InvalidPermissionIds}",
                 invalidPermissionIds
             );
@@ -288,13 +271,13 @@ internal class RoleProcessor(
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
 
-        var roleEntity = await _roleRepo.GetAsync(
+        var roleEntity = await roleRepo.GetAsync(
             request.AccountId.ByIdPredicate<RoleEntity>(request.RoleId),
             include: q => q.Include(r => r.Permissions)
         );
         if (roleEntity == null)
         {
-            _logger.LogWarning("Role with Id {RoleId} not found", request.RoleId);
+            logger.LogWarning("Role with Id {RoleId} not found", request.RoleId);
             return new RemovePermissionsFromRoleResult(
                 RemovePermissionsFromRoleResultCode.RoleNotFoundError,
                 $"Role with Id {request.RoleId} not found",
@@ -308,7 +291,7 @@ internal class RoleProcessor(
 
         if (permissionsToRemove.Count == 0)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "All permission ids are invalid (not found or not assigned to role) : {@InvalidPermissionIds}",
                 request.PermissionIds
             );
@@ -328,7 +311,7 @@ internal class RoleProcessor(
             if (ownerPermissions.Count > 0)
             {
                 blockedSystemPermissionIds = [.. ownerPermissions.Select(p => p.Id)];
-                _logger.LogWarning(
+                logger.LogWarning(
                     "Cannot remove owner system permissions {@OwnerPermissionIds} from owner role {RoleId}",
                     blockedSystemPermissionIds,
                     request.RoleId
@@ -356,7 +339,7 @@ internal class RoleProcessor(
 
         if (permissionsToRemove.Count > 0)
         {
-            await _roleRepo.UpdateAsync(roleEntity);
+            await roleRepo.UpdateAsync(roleEntity);
         }
 
         var invalidPermissionIds = request
@@ -366,7 +349,7 @@ internal class RoleProcessor(
 
         if (blockedSystemPermissionIds.Count > 0 || invalidPermissionIds.Count > 0)
         {
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Some permissions were not removed: invalid {@InvalidPermissionIds}, system-defined {@SystemPermissionIds}",
                 invalidPermissionIds,
                 blockedSystemPermissionIds
@@ -393,18 +376,18 @@ internal class RoleProcessor(
     public async Task<ModifyResult> UpdateRoleAsync(UpdateRoleRequest request)
     {
         ArgumentNullException.ThrowIfNull(request, nameof(request));
-        var validation = _validationProvider.ValidateAndLog(request);
+        var validation = validationProvider.ValidateAndLog(request);
         if (!validation.IsValid)
         {
             return new ModifyResult(ModifyResultCode.ValidationError, validation.Message);
         }
 
-        var entity = await _roleRepo.GetAsync(
+        var entity = await roleRepo.GetAsync(
             AccountScope.Of(request.AccountId).ByIdPredicate<RoleEntity>(request.RoleId)
         );
         if (entity == null)
         {
-            _logger.LogWarning("Role with Id {RoleId} not found", request.RoleId);
+            logger.LogWarning("Role with Id {RoleId} not found", request.RoleId);
             return new ModifyResult(
                 ModifyResultCode.NotFoundError,
                 $"Role with Id {request.RoleId} not found"
@@ -413,7 +396,7 @@ internal class RoleProcessor(
 
         if (entity.IsSystemDefined)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Cannot modify system-defined role {RoleName} with Id {RoleId}",
                 entity.Name,
                 request.RoleId
@@ -426,13 +409,13 @@ internal class RoleProcessor(
 
         entity.Name = request.Name;
         entity.Description = request.Description;
-        await _roleRepo.UpdateAsync(entity);
+        await roleRepo.UpdateAsync(entity);
         return new ModifyResult(ModifyResultCode.Success, string.Empty);
     }
 
     public async Task<DeleteRoleResult> DeleteRoleAsync(Guid roleId, AccountScope accountId)
     {
-        var roleEntity = await _roleRepo.GetAsync(
+        var roleEntity = await roleRepo.GetAsync(
             accountId.ByIdPredicate<RoleEntity>(roleId),
             include: q =>
                 q.Include(r => r.Users)
@@ -442,7 +425,7 @@ internal class RoleProcessor(
         );
         if (roleEntity == null)
         {
-            _logger.LogWarning("Role with Id {RoleId} not found", roleId);
+            logger.LogWarning("Role with Id {RoleId} not found", roleId);
             return new DeleteRoleResult(
                 DeleteRoleResultCode.RoleNotFoundError,
                 $"Role with Id {roleId} not found"
@@ -451,7 +434,7 @@ internal class RoleProcessor(
 
         if (roleEntity.IsSystemDefined)
         {
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Cannot delete system-defined role {RoleName} with Id {RoleId}",
                 roleEntity.Name,
                 roleId
@@ -467,9 +450,9 @@ internal class RoleProcessor(
         roleEntity.Permissions?.Clear();
         roleEntity.ApiKeys?.Clear();
 
-        await _roleRepo.DeleteAsync(roleEntity);
+        await roleRepo.DeleteAsync(roleEntity);
 
-        _logger.LogInformation("Role with Id {RoleId} deleted", roleId);
+        logger.LogInformation("Role with Id {RoleId} deleted", roleId);
         return new DeleteRoleResult(DeleteRoleResultCode.Success, string.Empty);
     }
 }

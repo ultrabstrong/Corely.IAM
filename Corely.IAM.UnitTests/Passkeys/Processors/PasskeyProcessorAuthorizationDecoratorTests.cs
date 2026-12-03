@@ -132,10 +132,4 @@ public class PasskeyProcessorAuthorizationDecoratorTests
             Times.Never
         );
     }
-
-    [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new PasskeyProcessorAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
 }

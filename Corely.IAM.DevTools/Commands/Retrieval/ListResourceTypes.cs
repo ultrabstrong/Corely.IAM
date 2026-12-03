@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Permissions.Providers;
 
 namespace Corely.IAM.DevTools.Commands.Retrieval;
@@ -8,12 +7,9 @@ internal partial class Retrieval : CommandBase
     internal class ListResourceTypes(IResourceTypeRegistry resourceTypeRegistry)
         : CommandBase("list-resource-types", "List all registered resource types")
     {
-        private readonly IResourceTypeRegistry _resourceTypeRegistry =
-            resourceTypeRegistry.ThrowIfNull(nameof(resourceTypeRegistry));
-
         protected override Task ExecuteAsync()
         {
-            var resourceTypes = _resourceTypeRegistry.GetAll();
+            var resourceTypes = resourceTypeRegistry.GetAll();
 
             if (resourceTypes.Count == 0)
             {

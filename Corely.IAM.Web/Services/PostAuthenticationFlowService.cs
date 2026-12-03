@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Services;
 using Corely.IAM.Users.Providers;
@@ -19,15 +18,6 @@ internal class PostAuthenticationFlowService(
     IOptions<IAMWebOptions> iamWebOptions
 ) : IPostAuthenticationFlowService
 {
-    private readonly IAuthenticationService _authenticationService =
-        authenticationService.ThrowIfNull(nameof(authenticationService));
-    private readonly IUserContextProvider _userContextProvider = userContextProvider.ThrowIfNull(
-        nameof(userContextProvider)
-    );
-    private readonly IAuthCookieManager _authCookieManager = authCookieManager.ThrowIfNull(
-        nameof(authCookieManager)
-    );
-
     public async Task<IActionResult> CompleteSignInAsync(
         HttpContext httpContext,
         SignInResultModel signInResult,
@@ -50,7 +40,7 @@ internal class PostAuthenticationFlowService(
             );
         }
 
-        _authCookieManager.SetAuthCookies(
+        authCookieManager.SetAuthCookies(
             httpContext.Response.Cookies,
             signInResult.AuthToken!,
             signInResult.AuthTokenId!.Value,
@@ -61,7 +51,7 @@ internal class PostAuthenticationFlowService(
 
         var homePath = iamWebOptions.Value.HomePath;
         var localReturnUrl = returnUrl.AsLocalUrl();
-        var userContext = _userContextProvider.GetUserContext();
+        var userContext = userContextProvider.GetUserContext();
         if (userContext == null || userContext.AvailableAccounts.Count == 0)
         {
             return new RedirectResult(localReturnUrl ?? homePath);
@@ -72,7 +62,7 @@ internal class PostAuthenticationFlowService(
             return new RedirectResult(localReturnUrl ?? AppRoutes.SelectAccount);
         }
 
-        var switchResult = await _authenticationService.SwitchAccountAsync(
+        var switchResult = await authenticationService.SwitchAccountAsync(
             new SwitchAccountRequest(userContext.AvailableAccounts[0].Id)
         );
         if (switchResult.ResultCode != SignInResultCode.Success)
@@ -80,7 +70,7 @@ internal class PostAuthenticationFlowService(
             return new RedirectResult(AppRoutes.SelectAccount);
         }
 
-        _authCookieManager.SetAuthCookies(
+        authCookieManager.SetAuthCookies(
             httpContext.Response.Cookies,
             switchResult.AuthToken!,
             switchResult.AuthTokenId!.Value,

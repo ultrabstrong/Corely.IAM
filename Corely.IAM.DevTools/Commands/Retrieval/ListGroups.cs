@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Corely.Common.Extensions;
 using Corely.IAM.DevTools.Attributes;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Services;
@@ -8,7 +7,10 @@ namespace Corely.IAM.DevTools.Commands.Retrieval;
 
 internal partial class Retrieval : CommandBase
 {
-    internal class ListGroups : CommandBase
+    internal class ListGroups(
+        IRetrievalService retrievalService,
+        IAuthenticationService authenticationService
+    ) : CommandBase("list-groups", "List groups")
     {
         private static readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
 
@@ -21,21 +23,6 @@ internal partial class Retrieval : CommandBase
         [Option("-t", "--take", Description = "Number of records to take")]
         private int Take { get; init; } = 25;
 
-        private readonly IRetrievalService _retrievalService;
-        private readonly IAuthenticationService _authenticationService;
-
-        public ListGroups(
-            IRetrievalService retrievalService,
-            IAuthenticationService authenticationService
-        )
-            : base("list-groups", "List groups")
-        {
-            _retrievalService = retrievalService.ThrowIfNull(nameof(retrievalService));
-            _authenticationService = authenticationService.ThrowIfNull(
-                nameof(authenticationService)
-            );
-        }
-
         protected override async Task ExecuteAsync()
         {
             if (string.IsNullOrWhiteSpace(AccountId))
@@ -44,10 +31,10 @@ internal partial class Retrieval : CommandBase
                 return;
             }
 
-            if (!await SetUserContextFromAuthTokenFileAsync(_authenticationService))
+            if (!await SetUserContextFromAuthTokenFileAsync(authenticationService))
                 return;
 
-            var result = await _retrievalService.ListGroupsAsync(
+            var result = await retrievalService.ListGroupsAsync(
                 new ListGroupsRequest(Guid.Parse(AccountId), Skip: Skip, Take: Take)
             );
             Console.WriteLine(JsonSerializer.Serialize(result, _jsonOptions));

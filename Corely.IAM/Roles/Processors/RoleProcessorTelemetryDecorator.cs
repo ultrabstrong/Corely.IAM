@@ -1,4 +1,3 @@
-using Corely.Common.Extensions;
 using Corely.IAM.Extensions;
 using Corely.IAM.Models;
 using Corely.IAM.Roles.Models;
@@ -12,42 +11,37 @@ internal class RoleProcessorTelemetryDecorator(
     ILogger<RoleProcessorTelemetryDecorator> logger
 ) : IRoleProcessor
 {
-    private readonly IRoleProcessor _inner = inner.ThrowIfNull(nameof(inner));
-    private readonly ILogger<RoleProcessorTelemetryDecorator> _logger = logger.ThrowIfNull(
-        nameof(logger)
-    );
-
     public async Task<CreateRoleResult> CreateRoleAsync(CreateRoleRequest createRoleRequest) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RoleProcessor),
             createRoleRequest,
-            () => _inner.CreateRoleAsync(createRoleRequest),
+            () => inner.CreateRoleAsync(createRoleRequest),
             logResult: true
         );
 
     public async Task<CreateDefaultSystemRolesResult> CreateDefaultSystemRolesAsync(
         Guid ownerAccountId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RoleProcessor),
             ownerAccountId,
-            () => _inner.CreateDefaultSystemRolesAsync(ownerAccountId),
+            () => inner.CreateDefaultSystemRolesAsync(ownerAccountId),
             logResult: true
         );
 
     public async Task<GetRoleResult> GetRoleAsync(Guid roleId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RoleProcessor),
             roleId,
-            () => _inner.GetRoleAsync(roleId),
+            () => inner.GetRoleAsync(roleId),
             logResult: true
         );
 
     public async Task<GetRoleResult> GetRoleAsync(string roleName, Guid ownerAccountId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RoleProcessor),
             new { roleName, ownerAccountId },
-            () => _inner.GetRoleAsync(roleName, ownerAccountId),
+            () => inner.GetRoleAsync(roleName, ownerAccountId),
             logResult: true
         );
 
@@ -55,10 +49,10 @@ internal class RoleProcessorTelemetryDecorator(
         ListRolesRequest request,
         IReadOnlySet<Guid>? authorizedResourceIds = null
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RoleProcessor),
             request,
-            () => _inner.ListRolesAsync(request, authorizedResourceIds),
+            () => inner.ListRolesAsync(request, authorizedResourceIds),
             logResult: true
         );
 
@@ -67,7 +61,7 @@ internal class RoleProcessorTelemetryDecorator(
         bool hydrate,
         AccountScope accountId
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RoleProcessor),
             new
             {
@@ -75,43 +69,43 @@ internal class RoleProcessorTelemetryDecorator(
                 hydrate,
                 accountId,
             },
-            () => _inner.GetRoleByIdAsync(roleId, hydrate, accountId),
+            () => inner.GetRoleByIdAsync(roleId, hydrate, accountId),
             logResult: true
         );
 
     public async Task<AssignPermissionsToRoleResult> AssignPermissionsToRoleAsync(
         AssignPermissionsToRoleRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RoleProcessor),
             request,
-            () => _inner.AssignPermissionsToRoleAsync(request),
+            () => inner.AssignPermissionsToRoleAsync(request),
             logResult: true
         );
 
     public async Task<RemovePermissionsFromRoleResult> RemovePermissionsFromRoleAsync(
         RemovePermissionsFromRoleRequest request
     ) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RoleProcessor),
             request,
-            () => _inner.RemovePermissionsFromRoleAsync(request),
+            () => inner.RemovePermissionsFromRoleAsync(request),
             logResult: true
         );
 
     public async Task<ModifyResult> UpdateRoleAsync(UpdateRoleRequest request) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RoleProcessor),
             request,
-            () => _inner.UpdateRoleAsync(request),
+            () => inner.UpdateRoleAsync(request),
             logResult: true
         );
 
     public async Task<DeleteRoleResult> DeleteRoleAsync(Guid roleId, AccountScope accountId) =>
-        await _logger.ExecuteWithLoggingAsync(
+        await logger.ExecuteWithLoggingAsync(
             nameof(RoleProcessor),
             new { roleId, accountId },
-            () => _inner.DeleteRoleAsync(roleId, accountId),
+            () => inner.DeleteRoleAsync(roleId, accountId),
             logResult: true
         );
 }

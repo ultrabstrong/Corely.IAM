@@ -412,18 +412,6 @@ public class RoleProcessorAuthorizationDecoratorTests
     }
 
     [Fact]
-    public void Constructor_ThrowsOnNullInnerProcessor() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new RoleProcessorAuthorizationDecorator(null!, _mockAuthorizationProvider.Object)
-        );
-
-    [Fact]
-    public void Constructor_ThrowsOnNullAuthorizationProvider() =>
-        Assert.Throws<ArgumentNullException>(() =>
-            new RoleProcessorAuthorizationDecorator(_mockInnerProcessor.Object, null!)
-        );
-
-    [Fact]
     public async Task AssignPermissionsToRole_RefusesWithoutCallingInner_ForUncoveredGrant()
     {
         var request = new AssignPermissionsToRoleRequest(

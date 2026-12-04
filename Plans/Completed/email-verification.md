@@ -300,7 +300,9 @@ Read after building, at the cited sections:
    11). Rate limit token requests: the resend wait.
 2. **S2 (OWASP authentication):** registration should answer the same whether or not the user exists
    ("A link to activate your account has been emailed"). Corely.IAM.Web's sign up still says which
-   username or email is taken. That predates this plan and is not changed by it.
+   username or email is taken. That predates this plan and is not changed by it. A duplicate that
+   differs only in case is refused with an empty message, because UserProcessor names the taken
+   field by an exact comparison in C#; it leaks less, and stays until S2 is settled.
 3. **S3 (NIST 800-63B-4):** email must not be an authenticator, but confirmation codes sent to
    validate an address are outside that rule. Recovery codes sent by email last at most 24 hours; the
    link lifetime's range tops out at 86400 seconds.

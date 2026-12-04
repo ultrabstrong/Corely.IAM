@@ -19,4 +19,13 @@ public class DatabaseProviderExtensionsTests
             DatabaseProvider.MySql.PlaceholderConnectionString()
         );
     }
+
+    [Fact]
+    public void PlaceholderConnectionString_UsesALocalFile_ForSqlite()
+    {
+        Assert.Equal(
+            "Data Source=CorelyIam.db",
+            DatabaseProvider.Sqlite.PlaceholderConnectionString()
+        );
+    }
 }

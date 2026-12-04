@@ -4,6 +4,7 @@ public enum DatabaseProvider
 {
     MySql,
     MsSql,
+    Sqlite,
 }
 
 public static class DatabaseProviderExtensions
@@ -27,6 +28,7 @@ public static class DatabaseProviderExtensions
             provider switch
             {
                 DatabaseProvider.MsSql => "Server=.;Database=CorelyIam;Trusted_Connection=True;",
+                DatabaseProvider.Sqlite => "Data Source=CorelyIam.db",
                 _ => "Server=localhost;Database=CorelyIam;Uid=root;Pwd=;",
             };
     }

@@ -40,6 +40,7 @@
     <ProjectReference Include="..\Corely.IAM.Testing\Corely.IAM.Testing.csproj" />
     <ProjectReference Include="..\Corely.IAM.DataAccessMigrations.MsSql\Corely.IAM.DataAccessMigrations.MsSql.csproj" />
     <ProjectReference Include="..\Corely.IAM.DataAccessMigrations.MySql\Corely.IAM.DataAccessMigrations.MySql.csproj" />
+    <ProjectReference Include="..\Corely.IAM.DataAccessMigrations.Sqlite\Corely.IAM.DataAccessMigrations.Sqlite.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile

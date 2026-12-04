@@ -5,7 +5,8 @@
 
 $projects = @(
     "Corely.IAM.DataAccessMigrations.MySql",
-    "Corely.IAM.DataAccessMigrations.MsSql"
+    "Corely.IAM.DataAccessMigrations.MsSql",
+    "Corely.IAM.DataAccessMigrations.Sqlite"
 )
 
 foreach ($project in $projects) {

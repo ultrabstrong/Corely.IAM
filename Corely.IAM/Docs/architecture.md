@@ -62,7 +62,7 @@ FluentValidation is used for all input validation. Validators are auto-discovere
 
 ## Database
 
-- **Entity Framework Core** with two providers: MySQL, SQL Server
+- **Entity Framework Core** with three providers: MySQL, SQL Server, SQLite
 - Entity configurations auto-discovered via reflection in `IamDbContext.OnModelCreating`
 - **SQL Server constraint**: no cascade deletes on M:M relationships, so processors manually clear collections before deleting
 - Migrations are in separate projects per provider

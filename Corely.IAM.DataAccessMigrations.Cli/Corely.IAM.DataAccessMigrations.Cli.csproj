@@ -9,7 +9,7 @@
     <ToolCommandName>corely-iam-db</ToolCommandName>
     <PackageId>Corely.IAM.DataAccessMigrations.Cli</PackageId>
     <Title>Corely IAM Migration CLI</Title>
-    <Description>Command-line tool that creates and migrates the Corely IAM database schema. Ships the SQL Server and MySQL migrations, so a consumer of the Corely.IAM package can stand up a database without referencing anything beyond this tool.</Description>
+    <Description>Command-line tool that creates and migrates the Corely IAM database schema. Ships the SQL Server, MySQL and SQLite migrations, so a consumer of the Corely.IAM package can stand up a database without referencing anything beyond this tool.</Description>
     <PackageTags>Corely IAM Migrations EntityFrameworkCore Database CLI DotnetTool</PackageTags>
     <RepositoryUrl>https://github.com/ultrabstrong/Corely.IAM</RepositoryUrl>
     <PackageProjectUrl>https://github.com/ultrabstrong/Corely.IAM</PackageProjectUrl>
@@ -58,5 +58,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Corely.IAM.DataAccessMigrations.MySql\Corely.IAM.DataAccessMigrations.MySql.csproj" />
     <ProjectReference Include="..\Corely.IAM.DataAccessMigrations.MsSql\Corely.IAM.DataAccessMigrations.MsSql.csproj" />
+    <ProjectReference Include="..\Corely.IAM.DataAccessMigrations.Sqlite\Corely.IAM.DataAccessMigrations.Sqlite.csproj" />
   </ItemGroup>
 </Project>

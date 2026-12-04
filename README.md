@@ -45,14 +45,14 @@ graph LR
 - **Invitation system**: token-based onboarding with expiry and revocation
 - **Per-entity encryption**: account and user-scoped key pairs, stored encrypted
 - **Pluggable crypto**: configure algorithms via the `IAMOptions` builder
-- **Two database providers**: SQL Server and MySQL via EF Core
+- **Three database providers**: SQL Server, MySQL and SQLite via EF Core
 
 ## Quick Start
 
 ### 1. Create the database schema
 
 The library never applies migrations at runtime. Create the schema with the migration tool, which
-ships both providers' migrations:
+ships every provider's migrations:
 
 ```bash
 dotnet tool install --global Corely.IAM.DataAccessMigrations.Cli
@@ -61,7 +61,7 @@ corely-iam-db db create -p MsSql -c "Server=(localdb)\MSSQLLocalDB;Database=Core
 ```
 
 See the [Migration CLI docs](https://github.com/ultrabstrong/Corely.IAM/blob/master/Corely.IAM.DataAccessMigrations.Cli/Docs/index.md) for deployment
-scripting, environment-variable configuration, and running against MySQL.
+scripting, environment-variable configuration, and running against MySQL or SQLite.
 
 ### 2. Register and use the services
 
@@ -103,7 +103,7 @@ var accountResult = await registrationService.RegisterAccountAsync(
 | `Corely.IAM.DevTools` | Developer CLI for crypto and IAM operations |
 | `Corely.IAM.DataAccessMigrations.Cli` | Migration CLI that creates and migrates the IAM schema (published as a .NET tool) |
 | `Corely.IAM.Testing` | Test only package: proves every service method of an app has a cross account attack or a reasoned exemption |
-| `Corely.IAM.DataAccessMigrations.MsSql` / `.MySql` | EF Core migrations per database provider, bundled into the CLI |
+| `Corely.IAM.DataAccessMigrations.MsSql` / `.MySql` / `.Sqlite` | EF Core migrations per database provider, bundled into the CLI |
 | `Corely.IAM.CompiledModel.MsSql` / `.MySql` | Optional: IAM's EF Core model built ahead of time for one provider, so an app skips building it on its first database call. Released with `Corely.IAM` at the same version |
 
 ## License

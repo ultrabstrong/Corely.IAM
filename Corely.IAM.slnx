@@ -31,6 +31,7 @@
   <Project Path="Corely.IAM.DataAccessMigrations.Cli.UnitTests/Corely.IAM.DataAccessMigrations.Cli.UnitTests.csproj" />
   <Project Path="Corely.IAM.DataAccessMigrations.MsSql/Corely.IAM.DataAccessMigrations.MsSql.csproj" />
   <Project Path="Corely.IAM.DataAccessMigrations.MySql/Corely.IAM.DataAccessMigrations.MySql.csproj" />
+  <Project Path="Corely.IAM.DataAccessMigrations.Sqlite/Corely.IAM.DataAccessMigrations.Sqlite.csproj" />
   <Project Path="Corely.IAM.DevTools/Corely.IAM.DevTools.csproj" />
   <Project Path="Corely.IAM.Demos.Bootstrap/Corely.IAM.Demos.Bootstrap.csproj" />
   <Project Path="Corely.IAM.Demos.SharedAccount/Corely.IAM.Demos.SharedAccount.csproj" />

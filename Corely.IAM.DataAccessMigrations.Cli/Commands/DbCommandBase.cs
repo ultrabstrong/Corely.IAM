@@ -2,6 +2,7 @@ using Corely.IAM.DataAccess;
 using Corely.IAM.DataAccessMigrations.Cli.Attributes;
 using Corely.IAM.DataAccessMigrations.MsSql;
 using Corely.IAM.DataAccessMigrations.MySql;
+using Corely.IAM.DataAccessMigrations.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Corely.IAM.DataAccessMigrations.Cli.Commands;
@@ -12,7 +13,7 @@ internal abstract class DbCommandBase(string name, string description)
     [Option(
         "-p",
         "--provider",
-        Description = $"Database provider (MySql, MsSql). Falls back to {ConnectionSettings.PROVIDER_VARIABLE}."
+        Description = $"Database provider (MySql, MsSql, Sqlite). Falls back to {ConnectionSettings.PROVIDER_VARIABLE}."
     )]
     private string ProviderName { get; init; } = null!;
 
@@ -74,6 +75,10 @@ internal abstract class DbCommandBase(string name, string description)
                 historyTable
             ),
             DatabaseProvider.MySql => MySqlIamDbContextFactory.Create(
+                connectionString,
+                historyTable
+            ),
+            DatabaseProvider.Sqlite => SqliteIamDbContextFactory.Create(
                 connectionString,
                 historyTable
             ),

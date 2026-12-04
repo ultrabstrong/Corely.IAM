@@ -18,6 +18,8 @@ public class ConnectionSettingsTests
     [InlineData("MsSql", DatabaseProvider.MsSql)]
     [InlineData("mssql", DatabaseProvider.MsSql)]
     [InlineData("MySql", DatabaseProvider.MySql)]
+    [InlineData("Sqlite", DatabaseProvider.Sqlite)]
+    [InlineData("sqlite", DatabaseProvider.Sqlite)]
     public void TryResolveProvider_ParsesOption_CaseInsensitively(
         string value,
         DatabaseProvider expected

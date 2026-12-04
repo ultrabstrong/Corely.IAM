@@ -11,7 +11,8 @@
 
 $projects = @(
     "Corely.IAM.DataAccessMigrations.MySql",
-    "Corely.IAM.DataAccessMigrations.MsSql"
+    "Corely.IAM.DataAccessMigrations.MsSql",
+    "Corely.IAM.DataAccessMigrations.Sqlite"
 )
 
 $failed = @()

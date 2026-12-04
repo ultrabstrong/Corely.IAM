@@ -3,12 +3,13 @@
 Creates and migrates the Corely IAM database schema. This is the supported way to stand up the IAM
 tables. The library itself never applies migrations at runtime.
 
-The tool ships both provider migration sets, so nothing beyond it needs to be referenced.
+The tool ships every provider's migration set, so nothing beyond it needs to be referenced.
 
 | Provider | Value |
 |----------|-------|
 | SQL Server | `MsSql` |
 | MySQL | `MySql` |
+| SQLite | `Sqlite` |
 
 ## Install
 
@@ -136,7 +137,7 @@ or copy the records across once and drop the option:
 -- SQL Server
 SELECT * INTO __CorelyIamMigrationsHistory FROM __EFMigrationsHistory;
 
--- MySQL
+-- MySQL or SQLite
 CREATE TABLE __CorelyIamMigrationsHistory AS SELECT * FROM __EFMigrationsHistory;
 ```
 
@@ -164,7 +165,7 @@ CORELY_IAM_DB_PROVIDER=MsSql CORELY_IAM_DB_CONNECTION="$CONN" corely-iam-db db c
 ## Authoring migrations
 
 Creating migrations is a development task that needs the repository, not this tool. Use the scripts
-at the repository root, which target both providers:
+at the repository root, which target every provider:
 
 ```powershell
 .\AddMigration.ps1 "MigrationName"

@@ -1,6 +1,6 @@
 # Corely.IAM Documentation
 
-Host-agnostic, multi-tenant identity and access management for .NET applications. Provides authentication, authorization, RBAC, and permission management with no external service dependencies. Supports MySQL and SQL Server.
+Host-agnostic, multi-tenant identity and access management for .NET applications. Provides authentication, authorization, RBAC, and permission management with no external service dependencies. Supports MySQL, SQL Server and SQLite.
 
 ```mermaid
 graph LR
@@ -110,3 +110,4 @@ var accountResult = await registrationService.RegisterAccountAsync(
 |----------|----------------------|
 | SQL Server | `MsSqlEFConfiguration` |
 | MySQL | `MySqlEFConfiguration` |
+| SQLite | `SqliteEFConfiguration` |

@@ -93,7 +93,8 @@ var options = IAMOptions.Create(configuration, securityConfigProvider, efConfigF
 
 Reference the package for the provider the app's `IEFConfiguration` uses; a model for another
 provider describes the wrong column types. Without a package nothing changes: the model is built at
-first use, as before.
+first use, as before. SQLite has no compiled model package: an app on SQLite builds the model at
+first use.
 
 A compiled model package is released with `Corely.IAM` at the same version, and its call refuses to
 start against any other `Corely.IAM` version. Inside this repository, `AddMigration.ps1` and

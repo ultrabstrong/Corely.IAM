@@ -47,6 +47,7 @@ internal abstract class IamCommandBase(string name, string description)
                     {
                         DatabaseProvider.MsSql => new MsSqlEFConfiguration(connectionString),
                         DatabaseProvider.MySql => new MySqlEFConfiguration(connectionString),
+                        DatabaseProvider.Sqlite => new SqliteEFConfiguration(connectionString),
                         _ => throw new NotSupportedException($"Unsupported provider: {provider}"),
                     }
             )

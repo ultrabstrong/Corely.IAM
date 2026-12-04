@@ -158,7 +158,7 @@ CSharpier enforced via MSBuild integration. Files are auto-formatted on build.
 ## Migrations
 
 ```powershell
-# Run from repo root — all scripts target both DB providers (MySQL, SQL Server)
+# Run from repo root — all scripts target every DB provider (MySQL, SQL Server, SQLite)
 .\AddMigration.ps1 "MigrationName"    # Creates migration in all providers
 .\RemoveMigration.ps1                  # Removes last migration from all providers
 .\ListMigrations.ps1                   # Lists migrations (no DB connection needed)
@@ -323,6 +323,7 @@ The default config sends structured logs to [Seq](https://datalust.co/seq) at `h
 | `Corely.IAM.DataAccessMigrations.Cli` | Database migration CLI, published as the `corely-iam-db` .NET tool (System.CommandLine). Its **major** version tracks `Corely.IAM`'s — CLI 2.x targets IAM 2.x — while minor and patch move independently |
 | `Corely.IAM.DataAccessMigrations.MySql` | MySQL EF Core migrations |
 | `Corely.IAM.DataAccessMigrations.MsSql` | SQL Server EF Core migrations |
+| `Corely.IAM.DataAccessMigrations.Sqlite` | SQLite EF Core migrations, starting from the full schema at 8.1.0 |
 | `Corely.IAM.Demos.UsersOnly` / `.SharedAccount` | Demo hosts for the simpler usage shapes (see `Corely.IAM/Docs/usage-shapes.md`). They use `Corely.IAM.Web`'s Razor Pages but not its Blazor assembly, and schema comes from the migration CLI. Smoke-tested in `Corely.IAM.Web.FunctionalTests/Demos`, which references them through extern aliases because every host's top-level `Program` is public |
 | `Corely.IAM.Demos.Bootstrap` | Bootstrap for the demos, served as a static web asset so it is vendored once |
 
@@ -386,7 +387,7 @@ on the way.
 
 - **Entity Framework Core** — primary ORM, single `IamDbContext` for all providers via `IEFConfiguration`
 - Entity configurations auto-discovered via reflection in `IamDbContext.OnModelCreating`
-- Two DB providers (MySQL, SQL Server) each in separate migration projects. MySQL uses
+- Three DB providers (MySQL, SQL Server, SQLite) each in separate migration projects. SQLite's history starts at 8.1.0 with one migration holding the full schema. MySQL uses
   Oracle's `MySql.EntityFrameworkCore`; MariaDB support was dropped when Pomelo stopped
   shipping (no EF 10 release, no commits since August 2025).
 

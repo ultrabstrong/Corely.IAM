@@ -30,7 +30,7 @@ There is no settings file. Each `db` command resolves its provider and connectio
 | `-p, --provider` | `CORELY_IAM_DB_PROVIDER` |
 | `-c, --connection-string` | `CORELY_IAM_DB_CONNECTION` |
 
-Supported providers: `MsSql`, `MySql`. Parsing is case-insensitive.
+Supported providers: `MsSql`, `MySql`, `Sqlite`. Parsing is case-insensitive.
 
 Options are per invocation, which suits CI and test fixtures that receive a connection string at runtime. Environment variables suit an interactive shell, where setting them once avoids repeating the connection string on every command.
 
@@ -147,12 +147,13 @@ The alternative is to copy the records into the new table once. See the [tool RE
 corely-iam-db provider list
 ```
 
-Each provider uses its own migration assembly, both of which ship inside the tool:
+Each provider uses its own migration assembly, all of which ship inside the tool:
 
 | Provider | Migration Project |
 |----------|------------------|
 | `MySql` | `Corely.IAM.DataAccessMigrations.MySql` |
 | `MsSql` | `Corely.IAM.DataAccessMigrations.MsSql` |
+| `Sqlite` | `Corely.IAM.DataAccessMigrations.Sqlite` |
 
 ## Common Workflows
 
@@ -167,8 +168,8 @@ corely-iam-db db create -p MsSql -c "your-connection-string"
 Migrations are created using the PowerShell scripts at the repository root, not this CLI:
 
 ```powershell
-.\AddMigration.ps1 "MigrationName"    # Creates migration in both providers
-.\RemoveMigration.ps1                  # Removes last migration from both providers
+.\AddMigration.ps1 "MigrationName"    # Creates migration in every provider
+.\RemoveMigration.ps1                  # Removes last migration from every provider
 ```
 
 This CLI applies migrations that have already been created.

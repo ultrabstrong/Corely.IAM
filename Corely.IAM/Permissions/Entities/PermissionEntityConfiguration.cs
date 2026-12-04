@@ -1,5 +1,6 @@
 ﻿using Corely.DataAccess;
 using Corely.DataAccess.EntityFramework.Configurations;
+using Corely.IAM.DataAccess;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Corely.IAM.Permissions.Entities;
@@ -13,6 +14,7 @@ internal sealed class PermissionEntityConfiguration : EntityConfigurationBase<Pe
     {
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.ResourceType).ComparedIgnoringCase(DbTypes);
 
         builder
             .HasIndex(e => new

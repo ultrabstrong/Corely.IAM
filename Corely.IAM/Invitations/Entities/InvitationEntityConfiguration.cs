@@ -1,5 +1,6 @@
 using Corely.DataAccess;
 using Corely.DataAccess.EntityFramework.Configurations;
+using Corely.IAM.DataAccess;
 using Corely.IAM.Invitations.Models;
 using Corely.IAM.Users.Models;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,11 @@ internal sealed class InvitationEntityConfiguration : EntityConfigurationBase<In
             .IsRequired()
             .HasMaxLength(InvitationEntity.SECRET_HASH_MAX_LENGTH);
 
-        builder.Property(e => e.Email).IsRequired().HasMaxLength(User.EMAIL_MAX_LENGTH);
+        builder
+            .Property(e => e.Email)
+            .IsRequired()
+            .HasMaxLength(User.EMAIL_MAX_LENGTH)
+            .ComparedIgnoringCase(DbTypes);
 
         builder.Property(e => e.Description).HasMaxLength(Invitation.DESCRIPTION_MAX_LENGTH);
 

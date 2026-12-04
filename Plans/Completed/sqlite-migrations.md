@@ -30,4 +30,5 @@ SQL Server and MySQL ones do. Bellwether asked for it.
 3. **The CLI's unit tests** parse `Sqlite` and check its placeholder connection string.
 4. **`Corely.IAM.DevTools` is unchanged.** It keeps its own provider list for its configuration file;
    SQLite there can follow when someone needs it.
-5. **Unreleased:** Corely.IAM stays 8.1.0 and the CLI 8.1.0. Proved in Bellwether on a local build.
+5. **Case-insensitive identity on SQLite.** SQL Server's and MySQL's default collations ignore case and SQLite's does not, so on the first build `Alice` and `alice` could register as two users and one email could hold two. Usernames, the emails of users, invitations, email verifications and federated identities, account, group, role and API key names, and permission resource types now take the `NOCASE` collation on SQLite only (`CollationExtensions.ComparedIgnoringCase`), and `InitialMigration` was regenerated in place, since nothing had shipped. The SQL Server and MySQL models are unchanged. Tokens, hashes, keys, codes and federated subjects stay exact. `NOCASE` folds ASCII only; `Docs/architecture.md` notes the difference. `SqliteMigrationTests` proves a username or email in another case is refused and that sign in ignores the username's case, as on SQL Server.
+6. **Unreleased:** Corely.IAM stays 8.1.0 and the CLI 8.1.0. Proved in Bellwether on a local build.

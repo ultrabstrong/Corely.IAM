@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
 {
     [DbContext(typeof(IamDbContext))]
-    [Migration("20261204194551_InitialMigration")]
+    [Migration("20261204213338_InitialMigration")]
     partial class InitialMigration
     {
         /// <inheritdoc />
@@ -74,7 +74,8 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
                     b.Property<string>("AccountName")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<DateTime>("CreatedUtc")
                         .ValueGeneratedOnAdd()
@@ -173,7 +174,8 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<int>("TotalFailedLogins")
                         .HasColumnType("INTEGER");
@@ -409,7 +411,8 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<DateTime>("ExpiresUtc")
                         .HasColumnType("TEXT");
@@ -552,7 +555,8 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
 
                     b.Property<string>("Email")
                         .HasMaxLength(254)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<bool>("EmailVerified")
                         .HasColumnType("INTEGER");
@@ -615,7 +619,8 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.HasKey("Id");
 
@@ -697,7 +702,8 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<DateTime>("ExpiresUtc")
                         .HasColumnType("TEXT");
@@ -1017,7 +1023,8 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
 
                     b.Property<string>("ResourceType")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<bool>("Update")
                         .HasColumnType("INTEGER");
@@ -1227,7 +1234,8 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.HasKey("Id");
 
@@ -1449,7 +1457,8 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<DateTime?>("EmailVerifiedUtc")
                         .HasColumnType("TEXT");
@@ -1481,7 +1490,8 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
                     b.Property<string>("Username")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<string>("WebAuthnUserHandle")
                         .HasMaxLength(64)

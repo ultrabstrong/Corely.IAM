@@ -2,6 +2,7 @@ using Corely.DataAccess;
 using Corely.DataAccess.EntityFramework.Configurations;
 using Corely.DataAccess.Extensions;
 using Corely.IAM.ApiKeys.Models;
+using Corely.IAM.DataAccess;
 using Corely.IAM.Entities;
 using Corely.IAM.Groups.Entities;
 using Corely.IAM.Roles.Entities;
@@ -20,7 +21,11 @@ internal sealed class ApiKeyEntityConfiguration : EntityConfigurationBase<ApiKey
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).ValueGeneratedNever();
 
-        builder.Property(e => e.Name).IsRequired().HasMaxLength(ApiKey.NAME_MAX_LENGTH);
+        builder
+            .Property(e => e.Name)
+            .IsRequired()
+            .HasMaxLength(ApiKey.NAME_MAX_LENGTH)
+            .ComparedIgnoringCase(DbTypes);
         builder.Property(e => e.Description).HasMaxLength(ApiKey.DESCRIPTION_MAX_LENGTH);
         builder.Property(e => e.LockedUtc).IsRequired(false);
 

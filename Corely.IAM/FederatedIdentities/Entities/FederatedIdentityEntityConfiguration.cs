@@ -1,5 +1,6 @@
 using Corely.DataAccess;
 using Corely.DataAccess.EntityFramework.Configurations;
+using Corely.IAM.DataAccess;
 using Corely.IAM.Users.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -26,7 +27,10 @@ internal sealed class FederatedIdentityEntityConfiguration
             .Property(e => e.Subject)
             .IsRequired()
             .HasMaxLength(FederatedIdentityEntity.SUBJECT_MAX_LENGTH);
-        builder.Property(e => e.Email).HasMaxLength(User.EMAIL_MAX_LENGTH);
+        builder
+            .Property(e => e.Email)
+            .HasMaxLength(User.EMAIL_MAX_LENGTH)
+            .ComparedIgnoringCase(DbTypes);
 
         builder.HasIndex(e => new { e.Issuer, e.Subject }).IsUnique();
         builder.HasIndex(e => new { e.UserId, e.ProviderType }).IsUnique();

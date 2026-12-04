@@ -66,6 +66,7 @@ FluentValidation is used for all input validation. Validators are auto-discovere
 - Entity configurations auto-discovered via reflection in `IamDbContext.OnModelCreating`
 - **SQL Server constraint**: no cascade deletes on M:M relationships, so processors manually clear collections before deleting
 - Migrations are in separate projects per provider
+- **Case in names and emails**: SQL Server and MySQL compare text without case by default; SQLite compares it exactly. Usernames, emails (users, invitations, email verifications, federated identities), account, group, role and API key names, and permission resource types use the `NOCASE` collation on SQLite (`ComparedIgnoringCase` in their entity configurations), so `Alice` and `alice` are one user on every provider. SQLite's `NOCASE` folds only ASCII letters, so names differing only in the case of a non-ASCII letter (`Émile` and `émile`) are still two on SQLite, while SQL Server treats them as one.
 
 ## Target Framework
 

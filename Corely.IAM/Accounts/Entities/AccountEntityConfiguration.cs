@@ -1,6 +1,7 @@
 ﻿using Corely.DataAccess;
 using Corely.DataAccess.EntityFramework.Configurations;
 using Corely.IAM.Accounts.Models;
+using Corely.IAM.DataAccess;
 using Corely.IAM.Invitations.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -20,7 +21,8 @@ internal sealed class AccountEntityConfiguration : EntityConfigurationBase<Accou
         builder
             .Property(e => e.AccountName)
             .IsRequired()
-            .HasMaxLength(Account.ACCOUNT_NAME_MAX_LENGTH);
+            .HasMaxLength(Account.ACCOUNT_NAME_MAX_LENGTH)
+            .ComparedIgnoringCase(DbTypes);
 
         builder.HasIndex(e => e.AccountName).IsUnique();
 

@@ -102,6 +102,66 @@ public sealed class SqliteMigrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task Username_InAnotherCase_IsRefusedAsTheSameUser()
+    {
+        Assert.Equal(
+            RegisterUserResultCode.Success,
+            await RegisterAsync("sqlite-owner", "owner@example.com")
+        );
+
+        Assert.NotEqual(
+            RegisterUserResultCode.Success,
+            await RegisterAsync("SQLITE-Owner", "someone-else@example.com")
+        );
+        Assert.Equal(1, await CountUsersAsync());
+    }
+
+    [Fact]
+    public async Task Email_InAnotherCase_IsRefusedAsTheSameEmail()
+    {
+        Assert.Equal(
+            RegisterUserResultCode.Success,
+            await RegisterAsync("first-user", "Owner@Example.com")
+        );
+
+        Assert.NotEqual(
+            RegisterUserResultCode.Success,
+            await RegisterAsync("second-user", "OWNER@example.COM")
+        );
+        Assert.Equal(1, await CountUsersAsync());
+    }
+
+    [Fact]
+    public async Task SignIn_IgnoresTheUsernamesCase_AsOnSqlServer()
+    {
+        Assert.Equal(
+            RegisterUserResultCode.Success,
+            await RegisterAsync("sqlite-owner", "owner@example.com")
+        );
+
+        using var scope = _services.CreateScope();
+        var signedIn = await scope
+            .ServiceProvider.GetRequiredService<IAuthenticationService>()
+            .SignInAsync(new SignInRequest("SQLite-OWNER", Password, "device"));
+        Assert.Equal(SignInResultCode.Success, signedIn.ResultCode);
+    }
+
+    private async Task<RegisterUserResultCode> RegisterAsync(string username, string email)
+    {
+        using var scope = _services.CreateScope();
+        var registered = await scope
+            .ServiceProvider.GetRequiredService<IRegistrationService>()
+            .RegisterUserAsync(new RegisterUserRequest(username, email, Password));
+        return registered.ResultCode;
+    }
+
+    private async Task<int> CountUsersAsync()
+    {
+        using var scope = _services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IamDbContext>().Users.CountAsync();
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _services.DisposeAsync();

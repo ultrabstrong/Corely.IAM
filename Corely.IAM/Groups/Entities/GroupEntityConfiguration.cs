@@ -1,6 +1,7 @@
 ﻿using Corely.DataAccess;
 using Corely.DataAccess.EntityFramework.Configurations;
 using Corely.DataAccess.Extensions;
+using Corely.IAM.DataAccess;
 using Corely.IAM.Entities;
 using Corely.IAM.Groups.Models;
 using Corely.IAM.Roles.Entities;
@@ -19,7 +20,11 @@ internal sealed class GroupEntityConfiguration : EntityConfigurationBase<GroupEn
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).ValueGeneratedNever();
 
-        builder.Property(e => e.Name).IsRequired().HasMaxLength(Group.NAME_MAX_LENGTH);
+        builder
+            .Property(e => e.Name)
+            .IsRequired()
+            .HasMaxLength(Group.NAME_MAX_LENGTH)
+            .ComparedIgnoringCase(DbTypes);
 
         builder.HasIndex(e => new { e.AccountId, e.Name }).IsUnique();
 

@@ -1,5 +1,6 @@
 using Corely.DataAccess;
 using Corely.DataAccess.EntityFramework.Configurations;
+using Corely.IAM.DataAccess;
 using Corely.IAM.Users.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -18,7 +19,11 @@ internal sealed class EmailVerificationEntityConfiguration
         builder.Property(e => e.Id).ValueGeneratedNever();
 
         builder.Property(e => e.UserId).IsRequired();
-        builder.Property(e => e.Email).IsRequired().HasMaxLength(User.EMAIL_MAX_LENGTH);
+        builder
+            .Property(e => e.Email)
+            .IsRequired()
+            .HasMaxLength(User.EMAIL_MAX_LENGTH)
+            .ComparedIgnoringCase(DbTypes);
         builder
             .Property(e => e.SecretHash)
             .IsRequired()

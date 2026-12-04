@@ -3,6 +3,7 @@ using Corely.DataAccess.EntityFramework.Configurations;
 using Corely.DataAccess.Extensions;
 using Corely.IAM.Accounts.Entities;
 using Corely.IAM.BasicAuths.Entities;
+using Corely.IAM.DataAccess;
 using Corely.IAM.Entities;
 using Corely.IAM.Groups.Entities;
 using Corely.IAM.Roles.Entities;
@@ -25,11 +26,19 @@ internal sealed class UserEntityConfiguration : EntityConfigurationBase<UserEnti
         builder.Property(e => e.LockedUtc).IsRequired(false);
         builder.Property(e => e.EmailVerifiedUtc).IsRequired(false);
 
-        builder.Property(e => e.Username).HasMaxLength(User.USERNAME_MAX_LENGTH).IsRequired();
+        builder
+            .Property(e => e.Username)
+            .HasMaxLength(User.USERNAME_MAX_LENGTH)
+            .IsRequired()
+            .ComparedIgnoringCase(DbTypes);
 
         builder.HasIndex(e => e.Username).IsUnique();
 
-        builder.Property(e => e.Email).HasMaxLength(User.EMAIL_MAX_LENGTH).IsRequired();
+        builder
+            .Property(e => e.Email)
+            .HasMaxLength(User.EMAIL_MAX_LENGTH)
+            .IsRequired()
+            .ComparedIgnoringCase(DbTypes);
 
         builder.HasIndex(e => e.Email).IsUnique();
 

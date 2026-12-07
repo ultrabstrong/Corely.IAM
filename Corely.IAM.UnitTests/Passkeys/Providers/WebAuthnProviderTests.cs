@@ -1,4 +1,5 @@
 using System.Buffers.Text;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Corely.IAM.Passkeys.Entities;
 using Corely.IAM.Passkeys.Models;
@@ -204,6 +205,62 @@ public class WebAuthnProviderTests
         );
 
         Assert.Equal(PasskeyCheckResultCode.CredentialMismatchError, result.ResultCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CheckAttestation_Refuses_APublicKeyOtherThanTheOneTheAuthenticatorReported(
+        bool es256
+    )
+    {
+        using var authenticator = es256 ? FakeAuthenticator.Es256() : FakeAuthenticator.Rs256();
+        using var other = es256 ? FakeAuthenticator.Es256() : FakeAuthenticator.Rs256();
+
+        var result = _provider.CheckAttestation(
+            authenticator.Attest(CHALLENGE) with
+            {
+                PublicKey = other.PublicKey,
+            },
+            CHALLENGE,
+            _relyingParty
+        );
+
+        Assert.Equal(PasskeyCheckResultCode.PublicKeyMismatchError, result.ResultCode);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0xA1, 0x01 })]
+    [InlineData(new byte[] { 0x01 })]
+    [InlineData(new byte[] { 0xBF, 0x01, 0x02, 0xFF })]
+    [InlineData(new byte[] { 0xA2, 0x01, 0x02, 0x01, 0x02 })]
+    [InlineData(new byte[] { 0xA1, 0x21, 0x5A, 0xFF, 0xFF, 0xFF, 0xFF })]
+    public void CheckAttestation_Refuses_AuthenticatorDataWhoseKeyCannotBeRead(byte[] coseKey)
+    {
+        using var authenticator = FakeAuthenticator.Es256();
+        authenticator.CoseKeyOverride = coseKey;
+
+        var result = _provider.CheckAttestation(
+            authenticator.Attest(CHALLENGE),
+            CHALLENGE,
+            _relyingParty
+        );
+
+        Assert.Equal(PasskeyCheckResultCode.InvalidAuthenticatorDataError, result.ResultCode);
+    }
+
+    [Fact]
+    public void CheckAttestation_Refuses_AnEs256KeyOnACurveOtherThanP256()
+    {
+        using var authenticator = FakeAuthenticator.Es256On(ECCurve.NamedCurves.brainpoolP256r1);
+
+        var result = _provider.CheckAttestation(
+            authenticator.Attest(CHALLENGE),
+            CHALLENGE,
+            _relyingParty
+        );
+
+        Assert.Equal(PasskeyCheckResultCode.UnsupportedAlgorithmError, result.ResultCode);
     }
 
     [Fact]

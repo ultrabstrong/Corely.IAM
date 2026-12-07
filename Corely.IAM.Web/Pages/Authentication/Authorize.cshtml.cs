@@ -7,9 +7,11 @@ using Corely.IAM.Web.Extensions;
 using Corely.IAM.Web.Security;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 
 namespace Corely.IAM.Web.Pages.Authentication;
 
@@ -43,21 +45,27 @@ public class AuthorizeModel(
     private IOAuthClientProvider ClientProvider =>
         HttpContext.RequestServices.GetRequiredService<IOAuthClientProvider>();
 
+    public override void OnPageHandlerExecuting(PageHandlerExecutingContext context)
+    {
+        var headers = Response.Headers;
+        headers.CacheControl = "no-store";
+        headers.XFrameOptions = "DENY";
+        headers.Append(HeaderNames.ContentSecurityPolicy, "frame-ancestors 'none'");
+    }
+
     public async Task<IActionResult> OnGetAsync()
     {
-        Response.Headers.CacheControl = "no-store";
         if (options.Value.OpenIdIssuer is not { } issuer)
             return NotFound();
 
         if (Request.Query.ContainsKey(OAuthAuthorizeRequest.CLIENT_ID_PARAMETER))
-            return Start(OAuthAuthorizeRequest.FromQuery(Request.Query), issuer);
+            return await StartAsync(OAuthAuthorizeRequest.FromQuery(Request.Query), issuer);
 
         return await ContinueAsync(issuer, issueWithoutConfirm: Request.IsSameOrigin());
     }
 
     public async Task<IActionResult> OnPostConfirmAsync()
     {
-        Response.Headers.CacheControl = "no-store";
         if (options.Value.OpenIdIssuer is not { } issuer)
             return NotFound();
 
@@ -74,7 +82,7 @@ public class AuthorizeModel(
         return Redirect(SignInUrl);
     }
 
-    private IActionResult Start(OAuthAuthorizeRequest request, string issuer)
+    private async Task<IActionResult> StartAsync(OAuthAuthorizeRequest request, string issuer)
     {
         var client = ClientProvider.Find(request.ClientId);
         if (request.Failure(client) is { } failure)
@@ -100,7 +108,10 @@ public class AuthorizeModel(
             );
         }
 
-        var state = request.ToState(timeProvider.GetUtcNow().UtcDateTime);
+        var state = request.ToState(
+            timeProvider.GetUtcNow().UtcDateTime,
+            signedIn && request.MaxAgeSeconds is not null ? await SessionStartedUtcAsync() : null
+        );
         AuthorizeCookie.Set(HttpContext, state);
 
         if (!signedIn)
@@ -140,7 +151,10 @@ public class AuthorizeModel(
         var fresh = state.IsFreshSignIn(await SessionStartedUtcAsync());
         if (state.RequireFreshSignIn && !fresh)
             return Show(AuthorizeView.SignInAgain, client);
-        if (!issueWithoutConfirm || (!fresh && HttpMethods.IsGet(Request.Method)))
+        if (
+            !issueWithoutConfirm
+            || ((!fresh || state.RequireConsent) && HttpMethods.IsGet(Request.Method))
+        )
             return Show(AuthorizeView.Confirm, client);
 
         var result = await openIdProviderService.IssueOAuthAuthorizationCodeAsync(

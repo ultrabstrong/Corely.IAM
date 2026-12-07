@@ -57,8 +57,8 @@ public class OAuthAuthorizeRequestTests
             { "code_challenge=", OAuthAuthorizeFailure.INVALID_REQUEST },
             { "code_challenge_method=plain", OAuthAuthorizeFailure.INVALID_REQUEST },
             { "code_challenge=short", OAuthAuthorizeFailure.INVALID_REQUEST },
-            { "scope=openid documents.read", OAuthAuthorizeFailure.INVALID_SCOPE },
-            { "prompt=consent", OAuthAuthorizeFailure.INVALID_REQUEST },
+            { "prompt=bogus", OAuthAuthorizeFailure.INVALID_REQUEST },
+            { "max_age=-1", OAuthAuthorizeFailure.INVALID_REQUEST },
             { "prompt=none login", OAuthAuthorizeFailure.INVALID_REQUEST },
             { "nonce=" + new string('n', 256), OAuthAuthorizeFailure.INVALID_REQUEST },
         };
@@ -75,6 +75,7 @@ public class OAuthAuthorizeRequestTests
             "code_challenge_method" => Valid() with { CodeChallengeMethod = value },
             "scope" => Valid() with { Scope = value },
             "prompt" => Valid() with { Prompt = value },
+            "max_age" => Valid() with { MaxAge = value },
             _ => Valid() with { Nonce = value },
         };
 
@@ -97,13 +98,13 @@ public class OAuthAuthorizeRequestTests
     {
         var uri = Valid()
             .ErrorRedirect(
-                new OAuthAuthorizeFailure(OAuthAuthorizeFailure.INVALID_SCOPE, "bad scope", true),
+                new OAuthAuthorizeFailure(OAuthAuthorizeFailure.INVALID_REQUEST, "bad scope", true),
                 ISSUER
             );
 
         var query = QueryHelpers.ParseQuery(uri[uri.IndexOf('?')..]);
         Assert.StartsWith(REDIRECT_URI + "?", uri);
-        Assert.Equal(OAuthAuthorizeFailure.INVALID_SCOPE, query["error"]);
+        Assert.Equal(OAuthAuthorizeFailure.INVALID_REQUEST, query["error"]);
         Assert.Equal("bad scope", query["error_description"]);
         Assert.Equal("st", query["state"]);
         Assert.Equal(ISSUER, query["iss"]);
@@ -125,7 +126,38 @@ public class OAuthAuthorizeRequestTests
         Assert.Equal("app", request.ClientId);
         Assert.Equal(REDIRECT_URI, request.RedirectUri);
         Assert.Null(request.State);
+        Assert.Equal(["state"], request.Repeated);
         Assert.Equal(["login"], request.Prompts);
+    }
+
+    [Fact]
+    public void Scopes_DropsTheOnesThisServerDoesNotSupport()
+    {
+        var request = Valid() with { Scope = "openid documents.read email" };
+
+        Assert.Equal(["openid", "email"], request.Scopes);
+        Assert.Null(request.Failure(_client));
+    }
+
+    [Fact]
+    public void ToState_RequiresAFreshSignIn_WhenTheSessionIsOlderThanMaxAge()
+    {
+        var now = new DateTime(2026, 1, 1, 0, 10, 0, DateTimeKind.Utc);
+        var request = Valid() with { MaxAge = "300" };
+
+        Assert.True(request.ToState(now, now.AddSeconds(-301)).RequireFreshSignIn);
+        Assert.False(request.ToState(now, now.AddSeconds(-300)).RequireFreshSignIn);
+        Assert.True(request.ToState(now, null).RequireFreshSignIn);
+        Assert.False(Valid().ToState(now, now.AddDays(-30)).RequireFreshSignIn);
+    }
+
+    [Fact]
+    public void ToState_RecordsThatConsentWasAskedFor()
+    {
+        var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        Assert.True((Valid() with { Prompt = "consent" }).ToState(now).RequireConsent);
+        Assert.False(Valid().ToState(now).RequireConsent);
     }
 
     [Fact]

@@ -53,7 +53,7 @@ public clients: they hold no secret and always use PKCE.
 |---|---|
 | `GET /oauth/authorize` | Starts a sign in. A Razor Page, so the host's layout and CSP apply |
 | `POST /oauth/token` | `authorization_code` and `refresh_token` grants, form encoded |
-| `GET /oauth/userinfo` | The signed in user's identity, for a bearer token |
+| `GET` or `POST /oauth/userinfo` | The signed in user's identity, for a bearer token in the `Authorization` header |
 | `GET /oauth/jwks` | The public keys ID tokens are signed with |
 | `GET /.well-known/openid-configuration` | Discovery |
 
@@ -65,9 +65,11 @@ response carries `Cache-Control: no-store`.
 
 1. The app opens `/oauth/authorize` with `response_type=code`, its `client_id` and `redirect_uri`, a
    `state`, a PKCE `code_challenge` with `code_challenge_method=S256`, the `scope`
-   (`openid profile email offline_access`, any of them) and an optional `nonce`.
+   (`openid profile email offline_access`, any of them; others are ignored) and an optional `nonce`.
 2. An unknown client or a redirect URI it did not register is refused on the page and never redirected
-   to. Anything else wrong goes back to the app with `error` and the `state`.
+   to, and so is a repeated `client_id` or `redirect_uri`. Anything else wrong goes back to the app
+   with `error` and the `state`: any other repeated parameter is `invalid_request`, and a `request` or
+   `request_uri` parameter is `request_not_supported` or `request_uri_not_supported`.
 3. The request is sealed in the `__Host-oauth_authorize` cookie for ten minutes, and a signed out user
    goes through the ordinary sign in pages and comes back. Nothing on those pages changes.
 4. A browser that was already signed in is asked "Continue to {app} as {user}?", with "Switch account"
@@ -85,9 +87,13 @@ response carries `Cache-Control: no-store`.
 8. The `refresh_token` grant takes the app's `client_id` too, and refuses a refresh token issued to
    any other app, or to a browser, with `invalid_grant` before anything is renewed.
 
-`prompt` takes `login` (sign in again first), `select_account`, `create` (open sign up) and `none`
-(answer `login_required`, `account_selection_required` or `interaction_required` without showing
-anything).
+`prompt` takes `login` (sign in again first), `consent` (always ask "Continue to {app}?", even right
+after signing in), `select_account`, `create` (open sign up) and `none` (answer `login_required`,
+`account_selection_required` or `interaction_required` without showing anything). `max_age` asks a
+browser whose session signed in longer ago than that many seconds to sign in again.
+
+The authorize page refuses to be framed (`frame-ancestors 'none'` and `X-Frame-Options: DENY`) on
+its own, whatever the host's CSP says.
 
 ## Sessions
 

@@ -46,7 +46,7 @@ public class MfaTests : FunctionalTestBase
     {
         var secret = await EnableMfaAsync();
         var challenge = await StartMfaChallengeAsync();
-        var code = await GenerateTotpCodeAsync(secret);
+        var code = await NextTotpCodeAsync(secret);
 
         using var response = await Client.PostFormAsync(
             AppRoutes.VerifyMfa,
@@ -99,7 +99,7 @@ public class MfaTests : FunctionalTestBase
         var challenge = await StartMfaChallengeAsync();
 
         Clock.AdvanceSeconds(400);
-        var code = await GenerateTotpCodeAsync(secret);
+        var code = await NextTotpCodeAsync(secret);
 
         using var response = await Client.PostFormAsync(
             AppRoutes.VerifyMfa,

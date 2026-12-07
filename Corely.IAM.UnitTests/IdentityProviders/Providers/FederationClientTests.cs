@@ -4,6 +4,7 @@ using Corely.IAM.IdentityProviders.Models;
 using Corely.IAM.IdentityProviders.Providers;
 using Corely.IAM.IdentityProviders.Types;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Corely.IAM.UnitTests.IdentityProviders.Providers;
 
@@ -198,6 +199,79 @@ public sealed class FederationClientTests : IDisposable
         Assert.Contains("code_verifier=verifier-verifier-verifier-verifier-verifier", body);
         Assert.Contains($"client_secret={SECRET}", body);
         Assert.Contains("grant_type=authorization_code", body);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Authorize_RecordsWhetherTheProviderPromisesAnIssuerInItsResponse(
+        bool promised
+    )
+    {
+        _stub.ServeDiscovery(
+            GoogleProviderDefinition.DISCOVERY_URL,
+            GOOGLE_ISSUER,
+            issuerInResponse: promised
+        );
+
+        var authorization = await _client.AuthorizeAsync(
+            new GoogleProviderDefinition(),
+            Provider(IdentityProviderType.Google),
+            FederatedSignInPurpose.SignIn,
+            REDIRECT,
+            _now
+        );
+
+        Assert.Equal(promised, authorization!.Correlation.IssuerRequired);
+    }
+
+    [Fact]
+    public async Task Redeem_Refuses_ATokenSignedWithAnAlgorithmTheProviderDoesNotUse()
+    {
+        ServeGoogleToken(
+            _stub.IdToken(
+                GOOGLE_ISSUER,
+                CLIENT_ID,
+                "google-subject",
+                "nonce",
+                _now,
+                algorithm: SecurityAlgorithms.RsaSha512
+            )
+        );
+
+        Assert.Null(
+            await RedeemAsync(
+                new GoogleProviderDefinition(),
+                Correlation(IdentityProviderType.Google)
+            )
+        );
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("someone-else", false)]
+    [InlineData(CLIENT_ID, true)]
+    public async Task Redeem_AcceptsATokenWithSeveralAudiences_OnlyWhenAuthorizedPartyIsUs(
+        string? authorizedParty,
+        bool accepted
+    )
+    {
+        var claims = new Dictionary<string, object>
+        {
+            ["aud"] = new[] { CLIENT_ID, "someone-else" },
+        };
+        if (authorizedParty is not null)
+            claims["azp"] = authorizedParty;
+        ServeGoogleToken(
+            _stub.IdToken(GOOGLE_ISSUER, CLIENT_ID, "google-subject", "nonce", _now, claims)
+        );
+
+        var identity = await RedeemAsync(
+            new GoogleProviderDefinition(),
+            Correlation(IdentityProviderType.Google)
+        );
+
+        Assert.Equal(accepted, identity is not null);
     }
 
     [Fact]
@@ -524,6 +598,36 @@ public sealed class FederationClientTests : IDisposable
             FacebookProviderDefinition.AppSecretProof("fb-token", SECRET),
             HttpUtility.ParseQueryString(me.RequestUri!.Query)["appsecret_proof"]
         );
+    }
+
+    [Fact]
+    public async Task Facebook_NeverPutsTheAppSecretInAUrl()
+    {
+        ServeFacebook(CLIENT_ID);
+
+        await RedeemAsync(
+            new FacebookProviderDefinition(),
+            Correlation(
+                IdentityProviderType.Facebook,
+                nonce: null,
+                issuer: "https://www.facebook.com"
+            )
+        );
+
+        Assert.All(
+            _stub.Requests,
+            r => Assert.DoesNotContain(SECRET, Uri.UnescapeDataString(r.RequestUri!.ToString()))
+        );
+        var token = _stub.Requests.Single(r =>
+            r.RequestUri!.AbsolutePath.EndsWith("/oauth/access_token")
+        );
+        Assert.Equal(HttpMethod.Post, token.Method);
+        Assert.Contains(
+            $"client_secret={SECRET}",
+            _stub.RequestBodies[_stub.Requests.IndexOf(token)]
+        );
+        var debug = _stub.Requests.Single(r => r.RequestUri!.AbsolutePath.EndsWith("/debug_token"));
+        Assert.Equal($"{CLIENT_ID}|{SECRET}", debug.Headers.Authorization!.Parameter);
     }
 
     [Fact]

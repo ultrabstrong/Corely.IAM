@@ -20,6 +20,8 @@ internal sealed class FakeAuthenticator(ECDsa? ecdsa, RSA? rsa) : IDisposable
     public static FakeAuthenticator Es256() =>
         new(ECDsa.Create(ECCurve.NamedCurves.nistP256), null);
 
+    public static FakeAuthenticator Es256On(ECCurve curve) => new(ECDsa.Create(curve), null);
+
     public static FakeAuthenticator Rs256() => new(null, RSA.Create(2048));
 
     public byte[] CredentialIdBytes { get; } = RandomNumberGenerator.GetBytes(16);
@@ -34,6 +36,57 @@ internal sealed class FakeAuthenticator(ECDsa? ecdsa, RSA? rsa) : IDisposable
         );
 
     public uint SignCount { get; set; }
+
+    public byte Backup { get; set; }
+
+    public byte[]? CoseKeyOverride { get; set; }
+
+    public byte[] CoseKey()
+    {
+        if (ecdsa != null)
+        {
+            var point = ecdsa.ExportParameters(false).Q;
+            return
+            [
+                0xA5,
+                0x01,
+                0x02,
+                0x03,
+                0x26,
+                0x20,
+                0x01,
+                0x21,
+                0x58,
+                (byte)point.X!.Length,
+                .. point.X,
+                0x22,
+                0x58,
+                (byte)point.Y!.Length,
+                .. point.Y,
+            ];
+        }
+
+        var parameters = rsa!.ExportParameters(false);
+        var modulusLength = new byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(modulusLength, (ushort)parameters.Modulus!.Length);
+        return
+        [
+            0xA4,
+            0x01,
+            0x03,
+            0x03,
+            0x39,
+            0x01,
+            0x00,
+            0x20,
+            0x59,
+            .. modulusLength,
+            .. parameters.Modulus,
+            0x21,
+            (byte)(0x40 | parameters.Exponent!.Length),
+            .. parameters.Exponent,
+        ];
+    }
 
     public PasskeyAttestation Attest(
         string challenge,
@@ -105,7 +158,7 @@ internal sealed class FakeAuthenticator(ECDsa? ecdsa, RSA? rsa) : IDisposable
     public byte[] AuthenticatorData(string rpId, byte flags, bool withCredential)
     {
         var bytes = new List<byte>(SHA256.HashData(Encoding.UTF8.GetBytes(rpId)));
-        bytes.Add(withCredential ? (byte)(flags | ATTESTED_CREDENTIAL_DATA) : flags);
+        bytes.Add((byte)((withCredential ? flags | ATTESTED_CREDENTIAL_DATA : flags) | Backup));
         var count = new byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(count, SignCount);
         bytes.AddRange(count);
@@ -116,6 +169,7 @@ internal sealed class FakeAuthenticator(ECDsa? ecdsa, RSA? rsa) : IDisposable
             BinaryPrimitives.WriteUInt16BigEndian(length, (ushort)CredentialIdBytes.Length);
             bytes.AddRange(length);
             bytes.AddRange(CredentialIdBytes);
+            bytes.AddRange(CoseKeyOverride ?? CoseKey());
         }
         return [.. bytes];
     }

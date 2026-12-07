@@ -30,15 +30,18 @@ public class PasskeyRelyingPartyTests
 
     [Theory]
     [InlineData("https://example.com", true)]
-    [InlineData("https://example.com:8443", true)]
+    [InlineData("https://example.com:8443", false)]
+    [InlineData("https://example.com:80", false)]
     [InlineData("https://app.example.com", false)]
     [InlineData("http://example.com", false)]
     [InlineData("https://badexample.com", false)]
     [InlineData("https://example.com.evil.test", false)]
     [InlineData("https://example.com/path", false)]
     [InlineData("not a url", false)]
-    public void AllowsOrigin_AcceptsOnlyTheExactDomainOverHttps(string origin, bool allowed) =>
-        Assert.Equal(allowed, _relyingParty.AllowsOrigin(origin));
+    public void AllowsOrigin_AcceptsOnlyTheExactDomainOverHttpsOnItsDefaultPort(
+        string origin,
+        bool allowed
+    ) => Assert.Equal(allowed, _relyingParty.AllowsOrigin(origin));
 
     [Fact]
     public void AllowsOrigin_AcceptsPlainHttp_OnlyForLocalhost()

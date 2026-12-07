@@ -23,5 +23,8 @@ internal sealed class TotpAuthEntityConfiguration : EntityConfigurationBase<Totp
             .HasMaxLength(TotpAuthEntity.ENCRYPTED_SECRET_MAX_LENGTH);
 
         builder.Property(e => e.IsEnabled).IsRequired().HasDefaultValue(false);
+        builder.Property(e => e.LastUsedTimeStep).IsRequired(false);
+        builder.Property(e => e.FailedCodesSinceLastSuccess).IsRequired().HasDefaultValue(0);
+        builder.Property(e => e.LockedUtc).IsRequired(false);
     }
 }

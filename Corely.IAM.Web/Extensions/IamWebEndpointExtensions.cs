@@ -136,7 +136,11 @@ public static class IamWebEndpointExtensions
                 .AllowAnonymous()
                 .DisableAntiforgery();
             endpoints
-                .MapGet(OpenIdDiscoveryDocument.USERINFO_PATH, UserInfoAsync)
+                .MapMethods(
+                    OpenIdDiscoveryDocument.USERINFO_PATH,
+                    [HttpMethods.Get, HttpMethods.Post],
+                    UserInfoAsync
+                )
                 .WithTags(OPENID_ENDPOINTS_TAG)
                 .WithName("IamOpenIdUserInfo")
                 .WithSummary("The signed in user's identity, for the bearer token on the request")

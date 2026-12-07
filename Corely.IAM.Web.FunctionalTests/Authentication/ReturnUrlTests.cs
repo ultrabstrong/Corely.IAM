@@ -40,7 +40,7 @@ public class ReturnUrlTests : FunctionalTestBase
             AppRoutes.VerifyMfa,
             new Dictionary<string, string>
             {
-                ["Code"] = await GenerateTotpCodeAsync(secret),
+                ["Code"] = await NextTotpCodeAsync(secret),
                 ["MfaChallengeToken"] = Html.InputValue(html, "MfaChallengeToken")!,
                 ["ReturnUrl"] = Html.InputValue(html, "ReturnUrl") ?? string.Empty,
             },

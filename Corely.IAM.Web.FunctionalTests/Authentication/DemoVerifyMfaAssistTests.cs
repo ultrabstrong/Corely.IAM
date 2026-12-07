@@ -16,7 +16,7 @@ public class DemoVerifyMfaAssistTests : FunctionalTestBase
     public async Task TheCodePageOffersPlatformOwnersCurrentCodeInDevelopment()
     {
         var html = await GetVerifyMfaPageAsync();
-        var code = await GenerateTotpCodeAsync(PLATFORM_OWNER_SECRET);
+        var code = await CurrentTotpCodeAsync(PLATFORM_OWNER_SECRET);
 
         Assert.Contains("id=\"demo-fill-code\"", html);
         Assert.Contains($"data-code=\"{code}\"", html);

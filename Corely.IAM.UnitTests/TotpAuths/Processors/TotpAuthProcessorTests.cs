@@ -1,4 +1,5 @@
 using Corely.DataAccess.Interfaces.Repos;
+using Corely.IAM.Platform.Models;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.TotpAuths.Entities;
 using Corely.IAM.TotpAuths.Models;
@@ -11,27 +12,39 @@ namespace Corely.IAM.UnitTests.TotpAuths.Processors;
 
 public class TotpAuthProcessorTests
 {
+    private const int PERIOD_SECONDS = 30;
+
+    private static readonly SecurityPolicy _policy = SecurityPolicy.Default;
+
     private readonly ServiceFactory _serviceFactory = new();
+    private readonly Mock<TimeProvider> _time = new();
     private readonly TotpAuthProcessor _processor;
     private readonly ITotpProvider _totpProvider;
+    private DateTimeOffset _now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     public TotpAuthProcessorTests()
     {
-        _totpProvider = _serviceFactory.GetRequiredService<ITotpProvider>();
+        _time.Setup(t => t.GetUtcNow()).Returns(() => _now);
+        _totpProvider = new TotpProvider(_time.Object);
         _processor = new TotpAuthProcessor(
             _serviceFactory.GetRequiredService<IRepo<TotpAuthEntity>>(),
             _totpProvider,
             _serviceFactory.GetRequiredService<ISecurityConfigurationProvider>(),
             _serviceFactory.GetRequiredService<ISymmetricEncryptionProviderFactory>(),
+            new FixedSecurityPolicyProvider(_policy),
+            _time.Object,
             _serviceFactory.GetRequiredService<ILogger<TotpAuthProcessor>>()
         );
     }
+
+    private void NextStep() => _now = _now.AddSeconds(PERIOD_SECONDS);
 
     private async Task<string> EnableAndConfirmTotpAsync(Guid userId)
     {
         var enableResult = await _processor.EnableTotpAsync(userId, "TestIssuer", "user@test.com");
         var code = _totpProvider.GenerateCode(enableResult.Secret!);
         await _processor.ConfirmTotpAsync(userId, code);
+        NextStep();
         return enableResult.Secret!;
     }
 
@@ -190,6 +203,108 @@ public class TotpAuthProcessorTests
                 userId,
                 _totpProvider.GenerateCode(enableResult.Secret!)
             )
+        );
+    }
+
+    [Fact]
+    public async Task VerifyTotpCodeAsync_RefusesACodeItAlreadyAccepted()
+    {
+        var userId = Guid.CreateVersion7();
+        var secret = await EnableAndConfirmTotpAsync(userId);
+        var code = _totpProvider.GenerateCode(secret);
+
+        Assert.True(await _processor.VerifyTotpCodeAsync(userId, code));
+        Assert.False(await _processor.VerifyTotpCodeAsync(userId, code));
+    }
+
+    [Fact]
+    public async Task VerifyTotpCodeAsync_RefusesTheCodeThatConfirmedSetup()
+    {
+        var userId = Guid.CreateVersion7();
+        var enableResult = await _processor.EnableTotpAsync(userId, "TestIssuer", "user@test.com");
+        var code = _totpProvider.GenerateCode(enableResult.Secret!);
+        await _processor.ConfirmTotpAsync(userId, code);
+
+        Assert.False(await _processor.VerifyTotpCodeAsync(userId, code));
+    }
+
+    [Fact]
+    public async Task VerifyTotpCodeAsync_RefusesAnEarlierCode_AfterALaterOneWasAccepted()
+    {
+        var userId = Guid.CreateVersion7();
+        var secret = await EnableAndConfirmTotpAsync(userId);
+        var earlier = _totpProvider.GenerateCode(secret);
+        NextStep();
+        var later = _totpProvider.GenerateCode(secret);
+
+        Assert.True(await _processor.VerifyTotpCodeAsync(userId, later));
+        Assert.False(await _processor.VerifyTotpCodeAsync(userId, earlier));
+    }
+
+    [Fact]
+    public async Task WrongCodes_BlockEveryCode_UntilTheLockoutCooldownPasses()
+    {
+        var userId = Guid.CreateVersion7();
+        var secret = await EnableAndConfirmTotpAsync(userId);
+        for (var i = 0; i < _policy.MaxLoginAttempts; i++)
+            Assert.False(await _processor.VerifyTotpCodeAsync(userId, "000000"));
+        NextStep();
+
+        Assert.False(
+            await _processor.VerifyTotpCodeAsync(userId, _totpProvider.GenerateCode(secret))
+        );
+
+        _now = _now.AddSeconds(_policy.LockoutCooldownSeconds);
+        Assert.True(
+            await _processor.VerifyTotpCodeAsync(userId, _totpProvider.GenerateCode(secret))
+        );
+    }
+
+    [Fact]
+    public async Task WrongCodesToDisable_CountTowardTheSameLimit()
+    {
+        var userId = Guid.CreateVersion7();
+        var secret = await EnableAndConfirmTotpAsync(userId);
+        for (var i = 0; i < _policy.MaxLoginAttempts; i++)
+            await _processor.DisableTotpAsync(userId, "000000");
+        NextStep();
+
+        var result = await _processor.DisableTotpAsync(userId, _totpProvider.GenerateCode(secret));
+
+        Assert.Equal(DisableTotpResultCode.InvalidCodeError, result.ResultCode);
+    }
+
+    [Fact]
+    public async Task WrongCodesToConfirm_CountTowardTheSameLimit()
+    {
+        var userId = Guid.CreateVersion7();
+        var enableResult = await _processor.EnableTotpAsync(userId, "TestIssuer", "user@test.com");
+        for (var i = 0; i < _policy.MaxLoginAttempts; i++)
+            await _processor.ConfirmTotpAsync(userId, "000000");
+
+        var result = await _processor.ConfirmTotpAsync(
+            userId,
+            _totpProvider.GenerateCode(enableResult.Secret!)
+        );
+
+        Assert.Equal(ConfirmTotpResultCode.InvalidCodeError, result.ResultCode);
+    }
+
+    [Fact]
+    public async Task ARightCode_ClearsTheWrongOnesBeforeIt()
+    {
+        var userId = Guid.CreateVersion7();
+        var secret = await EnableAndConfirmTotpAsync(userId);
+        for (var i = 0; i < _policy.MaxLoginAttempts - 1; i++)
+            await _processor.VerifyTotpCodeAsync(userId, "000000");
+        Assert.True(
+            await _processor.VerifyTotpCodeAsync(userId, _totpProvider.GenerateCode(secret))
+        );
+        NextStep();
+
+        Assert.False(await _processor.VerifyTotpCodeAsync(userId, "000000"));
+        Assert.True(
+            await _processor.VerifyTotpCodeAsync(userId, _totpProvider.GenerateCode(secret))
         );
     }
 

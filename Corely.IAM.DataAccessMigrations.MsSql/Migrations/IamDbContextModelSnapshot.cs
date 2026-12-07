@@ -1376,10 +1376,21 @@ namespace Corely.IAM.DataAccessMigrations.MsSql.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int>("FailedCodesSinceLastSuccess")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<bool>("IsEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
+
+                    b.Property<long?>("LastUsedTimeStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("LockedUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("ModifiedUtc")
                         .HasColumnType("DATETIME2");

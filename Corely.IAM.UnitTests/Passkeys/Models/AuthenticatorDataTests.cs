@@ -95,6 +95,24 @@ public class AuthenticatorDataTests
         );
     }
 
+    [Theory]
+    [InlineData((byte)0x10, true)]
+    [InlineData((byte)0x08, false)]
+    [InlineData((byte)0x18, false)]
+    public void Failure_RefusesABackedUpCredential_ThatIsNotEligibleForBackup(
+        byte backup,
+        bool refused
+    )
+    {
+        using var authenticator = FakeAuthenticator.Es256();
+        authenticator.Backup = backup;
+
+        Assert.Equal(
+            refused ? PasskeyCheckResultCode.InvalidAuthenticatorDataError : null,
+            Data(authenticator, FakeAuthenticator.USER_PRESENT).Failure(RelyingParty)
+        );
+    }
+
     [Fact]
     public void SignedBytes_AreTheDataThenTheClientDataHash()
     {

@@ -43,33 +43,19 @@ internal class AuthenticationProvider(
 
         if (request.ContinuedTokenId is { } continuedTokenId)
         {
-            continued = await sessionTokenProvider.ClaimContinuationAsync(
+            continued = await sessionTokenProvider.FindContinuableAsync(
                 continuedTokenId,
-                request.UserId,
-                tokenId
+                request.UserId
             );
             if (continued == null)
-            {
-                logger.LogInformation(
-                    "Session of token {TokenId} is no longer active and cannot be continued",
-                    continuedTokenId
-                );
-                return UserAuthTokenResult.Failed(UserAuthTokenResultCode.SessionNotFoundError);
-            }
+                return SessionNotContinued(continuedTokenId);
 
             sessionId = continued.SessionId;
             sessionStartedUtc = continued.SessionStartedUtc;
         }
 
-        var signedInAccountId = tokenIssueContext.Context!.SignedInAccount?.Id;
-        await sessionTokenProvider.RevokeActiveAsync(t =>
-            t.UserId == request.UserId
-            && t.AccountId == signedInAccountId
-            && t.DeviceId == request.DeviceId
-        );
-
-        return await IssueAsync(
-            tokenIssueContext.Context,
+        var issued = await IssueAsync(
+            tokenIssueContext.Context!,
             request.DeviceId,
             tokenId,
             sessionId,
@@ -78,6 +64,30 @@ internal class AuthenticationProvider(
             request.OAuthClientId,
             request.Device
         );
+        if (
+            continued != null
+            && !await sessionTokenProvider.ClaimReplacementAsync(continued, tokenId)
+        )
+            return SessionNotContinued(continued.Id);
+
+        var signedInAccountId = tokenIssueContext.Context!.SignedInAccount?.Id;
+        await sessionTokenProvider.RevokeActiveAsync(t =>
+            t.UserId == request.UserId
+            && t.AccountId == signedInAccountId
+            && t.DeviceId == request.DeviceId
+            && t.Id != tokenId
+        );
+
+        return issued;
+    }
+
+    private UserAuthTokenResult SessionNotContinued(Guid continuedTokenId)
+    {
+        logger.LogInformation(
+            "Session of token {TokenId} is no longer active and cannot be continued",
+            continuedTokenId
+        );
+        return UserAuthTokenResult.Failed(UserAuthTokenResultCode.SessionNotFoundError);
     }
 
     public async Task<RenewUserAuthTokenResult> RenewUserAuthTokenAsync(string refreshToken)
@@ -125,11 +135,7 @@ internal class AuthenticationProvider(
                 }
             );
 
-        if (await sessionTokenProvider.ClaimRenewalAsync(token) is not { } renewedTokenId)
-            return RenewUserAuthTokenResult.Failed(
-                RenewUserAuthTokenResultCode.RefreshTokenAlreadyRotatedError
-            );
-
+        var renewedTokenId = Guid.CreateVersion7();
         var renewed = await IssueAsync(
             tokenIssueContext.Context!,
             token.DeviceId,
@@ -138,6 +144,10 @@ internal class AuthenticationProvider(
             token.SessionStartedUtc,
             token
         );
+        if (!await sessionTokenProvider.ClaimReplacementAsync(token, renewedTokenId))
+            return RenewUserAuthTokenResult.Failed(
+                RenewUserAuthTokenResultCode.RefreshTokenAlreadyRotatedError
+            );
         return new RenewUserAuthTokenResult(
             RenewUserAuthTokenResultCode.Success,
             renewed.Token,

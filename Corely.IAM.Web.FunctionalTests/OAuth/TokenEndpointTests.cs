@@ -176,14 +176,16 @@ public class TokenEndpointTests : OAuthTestBase
         );
     }
 
-    [Fact]
-    public async Task TheAccessToken_WorksAsABearerToken()
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("POST")]
+    public async Task TheAccessToken_WorksAsABearerToken(string method)
     {
         var code = await CodeThroughSignInAsync();
         using var redeemed = await RedeemAsync(code);
         var accessToken = (await JsonAsync(redeemed)).GetProperty("access_token").GetString();
         using var app = CreateClientWith(new Dictionary<string, string>());
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/oauth/userinfo");
+        using var request = new HttpRequestMessage(new HttpMethod(method), "/oauth/userinfo");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
         using var response = await app.SendAsync(request);

@@ -6,6 +6,8 @@ namespace Corely.IAM.Passkeys.Models;
 
 internal sealed partial record PasskeyRelyingParty(string Id, string Name)
 {
+    private const string LOCALHOST = "localhost";
+
     public static bool IsValidId(string id) => HostNamePattern().IsMatch(id);
 
     public byte[] IdHash() => SHA256.HashData(Encoding.UTF8.GetBytes(Id));
@@ -20,10 +22,9 @@ internal sealed partial record PasskeyRelyingParty(string Id, string Name)
             return false;
         }
 
-        var secure =
-            uri.Scheme == Uri.UriSchemeHttps
-            || (uri.Scheme == Uri.UriSchemeHttp && Id == "localhost");
-        return uri.Host == Id && secure;
+        var local = Id == LOCALHOST;
+        var secure = uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && local);
+        return uri.Host == Id && secure && (uri.IsDefaultPort || local);
     }
 
     [GeneratedRegex(@"^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))*$")]

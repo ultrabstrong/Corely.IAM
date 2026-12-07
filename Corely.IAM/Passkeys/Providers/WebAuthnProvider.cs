@@ -111,6 +111,9 @@ internal class WebAuthnProvider : IWebAuthnProvider
         if (!attestation.HasAcceptedKey())
             return PasskeyCheckResult.Failed(PasskeyCheckResultCode.UnsupportedAlgorithmError);
 
+        if (!attestation.MatchesKeyIn(authenticatorData))
+            return PasskeyCheckResult.Failed(PasskeyCheckResultCode.PublicKeyMismatchError);
+
         return new(
             PasskeyCheckResultCode.Valid,
             authenticatorData.SignCount,

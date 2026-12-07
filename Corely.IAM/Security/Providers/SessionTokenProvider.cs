@@ -201,14 +201,12 @@ internal class SessionTokenProvider(
 
     public bool IsSignedBy(string authToken, IEnumerable<AsymmetricKeyEntity> signatureKeys)
     {
-        var keys = signatureKeys
+        var credentials = signatureKeys
             .Select(k =>
-                securityProvider
-                    .GetAsymmetricSigningCredentials(k.ProviderName, k.PublicKey, false)
-                    .Key
+                securityProvider.GetAsymmetricSigningCredentials(k.ProviderName, k.PublicKey, false)
             )
             .ToList();
-        if (keys.Count == 0)
+        if (credentials.Count == 0)
         {
             logger.LogWarning("No signature key to validate the auth token against");
             return false;
@@ -217,7 +215,8 @@ internal class SessionTokenProvider(
         var parameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
-            IssuerSigningKeys = keys,
+            IssuerSigningKeys = credentials.Select(c => c.Key),
+            ValidAlgorithms = credentials.Select(c => c.Algorithm).Distinct(),
             ValidateIssuer = true,
             ValidIssuer = ISSUER,
             ValidateAudience = true,
@@ -294,49 +293,39 @@ internal class SessionTokenProvider(
         await authTokenRepo.UpdateAsync(token);
     }
 
-    public async Task<Guid?> ClaimRenewalAsync(AuthTokenEntity token)
+    public async Task<AuthTokenEntity?> FindContinuableAsync(Guid tokenId, Guid userId)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var renewedTokenId = Guid.CreateVersion7();
-        var claimed = await authTokenRepo.ExecuteUpdateAsync(
-            t => t.Id == token.Id && t.RevokedUtc == null && t.ReplacedByTokenId == null,
-            s =>
-                s.SetProperty(t => t.RevokedUtc, now)
-                    .SetProperty(t => t.ReplacedByTokenId, renewedTokenId)
-        );
-        if (claimed > 0)
-            return renewedTokenId;
-
-        logger.LogInformation(
-            "Refresh token {TokenId} was replaced by a concurrent renewal",
-            token.Id
-        );
-        return null;
-    }
-
-    public async Task<AuthTokenEntity?> ClaimContinuationAsync(
-        Guid tokenId,
-        Guid userId,
-        Guid continuingTokenId
-    )
-    {
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        var token = await authTokenRepo.GetAsync(t =>
+        return await authTokenRepo.GetAsync(t =>
             t.Id == tokenId
             && t.UserId == userId
             && t.RevokedUtc == null
             && t.RefreshExpiresUtc > now
         );
-        if (token == null)
-            return null;
+    }
 
+    public async Task<bool> ClaimReplacementAsync(AuthTokenEntity replaced, Guid replacementTokenId)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         var claimed = await authTokenRepo.ExecuteUpdateAsync(
-            t => t.Id == tokenId && t.RevokedUtc == null && t.ReplacedByTokenId == null,
+            t => t.Id == replaced.Id && t.RevokedUtc == null && t.ReplacedByTokenId == null,
             s =>
                 s.SetProperty(t => t.RevokedUtc, now)
-                    .SetProperty(t => t.ReplacedByTokenId, continuingTokenId)
+                    .SetProperty(t => t.ReplacedByTokenId, replacementTokenId)
         );
-        return claimed > 0 ? token : null;
+        if (claimed > 0)
+            return true;
+
+        await authTokenRepo.ExecuteUpdateAsync(
+            t => t.Id == replacementTokenId,
+            s => s.SetProperty(t => t.RevokedUtc, now)
+        );
+        logger.LogInformation(
+            "Token {TokenId} was replaced or revoked while its replacement was issued; revoked the replacement {ReplacementTokenId}",
+            replaced.Id,
+            replacementTokenId
+        );
+        return false;
     }
 
     public async Task<int> RevokeActiveAsync(Expression<Func<AuthTokenEntity, bool>> which)

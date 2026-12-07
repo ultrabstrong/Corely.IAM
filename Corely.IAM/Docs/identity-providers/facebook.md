@@ -21,7 +21,8 @@ OAuth 2.0 through Facebook Login, with the app secret.
 
 - IAM checks every access token with `debug_token`: it must be valid and issued to this app, for the
   user it reads.
-- Graph calls carry `appsecret_proof`.
+- Graph calls carry `appsecret_proof`. The app secret never goes in a URL: the code is redeemed with
+  a form POST, and `debug_token` takes the app token in the `Authorization` header.
 - Facebook returns an email only once it is confirmed, so a returned email counts as verified. An
   account registered with a phone number has none, and can be linked but cannot sign up.
 - The Graph API version is fixed in IAM and moves with Meta's schedule.

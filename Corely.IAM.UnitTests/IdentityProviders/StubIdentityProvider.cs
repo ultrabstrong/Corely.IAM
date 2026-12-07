@@ -21,7 +21,12 @@ internal sealed class StubIdentityProvider : HttpMessageHandler
 
     public RsaSecurityKey SigningKey => new(_rsa) { KeyId = KEY_ID };
 
-    public void ServeDiscovery(string discoveryUrl, string issuer, string? keyIssuer = null)
+    public void ServeDiscovery(
+        string discoveryUrl,
+        string issuer,
+        string? keyIssuer = null,
+        bool issuerInResponse = false
+    )
     {
         var baseUrl = new Uri(discoveryUrl).GetLeftPart(UriPartial.Authority);
         var jwksUrl = $"{baseUrl}/test-jwks";
@@ -33,6 +38,7 @@ internal sealed class StubIdentityProvider : HttpMessageHandler
                 authorization_endpoint = $"{baseUrl}/authorize",
                 token_endpoint = $"{baseUrl}/token",
                 jwks_uri = jwksUrl,
+                authorization_response_iss_parameter_supported = issuerInResponse,
             }
         );
 
@@ -57,7 +63,8 @@ internal sealed class StubIdentityProvider : HttpMessageHandler
         string? nonce,
         DateTime utcNow,
         IDictionary<string, object>? claims = null,
-        int lifetimeSeconds = 300
+        int lifetimeSeconds = 300,
+        string algorithm = SecurityAlgorithms.RsaSha256
     )
     {
         var tokenClaims = new List<Claim> { new("sub", subject) };
@@ -69,7 +76,7 @@ internal sealed class StubIdentityProvider : HttpMessageHandler
             tokenClaims,
             utcNow.AddSeconds(Math.Min(-1, lifetimeSeconds - 600)),
             utcNow.AddSeconds(lifetimeSeconds),
-            new SigningCredentials(SigningKey, SecurityAlgorithms.RsaSha256)
+            new SigningCredentials(SigningKey, algorithm)
         );
         foreach (var claim in claims ?? new Dictionary<string, object>())
             token.Payload[claim.Key] = claim.Value;

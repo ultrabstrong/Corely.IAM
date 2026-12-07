@@ -5,7 +5,7 @@ namespace Corely.IAM.Passkeys.Models.Extensions;
 
 internal static class PasskeyAlgorithmExtensions
 {
-    private const int ES256_KEY_SIZE = 256;
+    private const string P256_OID = "1.2.840.10045.3.1.7";
     private const int RS256_MINIMUM_KEY_SIZE = 2048;
 
     extension(PasskeyAlgorithm algorithm)
@@ -21,7 +21,7 @@ internal static class PasskeyAlgorithmExtensions
                         using var ecdsa = ECDsa.Create();
                         ecdsa.ImportSubjectPublicKeyInfo(subjectPublicKeyInfo, out var read);
                         return read == subjectPublicKeyInfo.Length
-                            && ecdsa.KeySize == ES256_KEY_SIZE;
+                            && ecdsa.ExportParameters(false).Curve.Oid.Value == P256_OID;
                     }
                     case PasskeyAlgorithm.Rs256:
                     {

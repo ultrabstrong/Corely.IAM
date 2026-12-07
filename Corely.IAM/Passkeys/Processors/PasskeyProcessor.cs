@@ -282,10 +282,24 @@ internal class PasskeyProcessor(
             return false;
         }
 
-        passkey.SignCount = check.SignCount;
-        passkey.IsUserVerified = check.UserVerified;
-        passkey.LastUsedUtc = timeProvider.GetUtcNow().UtcDateTime;
-        await passkeyRepo.UpdateAsync(passkey);
+        var readSignCount = passkey.SignCount;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var recorded = await passkeyRepo.ExecuteUpdateAsync(
+            p => p.Id == passkey.Id && p.SignCount == readSignCount,
+            u =>
+                u.SetProperty(p => p.SignCount, (long)check.SignCount)
+                    .SetProperty(p => p.IsUserVerified, check.UserVerified)
+                    .SetProperty(p => p.LastUsedUtc, now)
+        );
+        if (recorded == 0)
+        {
+            logger.LogDebug(
+                "Passkey {PasskeyId} was used by another request while this one was checked",
+                passkey.Id
+            );
+            return false;
+        }
+
         return true;
     }
 
@@ -347,9 +361,11 @@ internal class PasskeyProcessor(
         if (challenge == null)
             return null;
 
-        challenge.UsedUtc = now;
-        await challengeRepo.UpdateAsync(challenge);
-        return challenge.ExpiresUtc > now ? challenge : null;
+        var claimed = await challengeRepo.ExecuteUpdateAsync(
+            c => c.Id == challenge.Id && c.UsedUtc == null,
+            u => u.SetProperty(c => c.UsedUtc, now)
+        );
+        return claimed > 0 && challenge.ExpiresUtc > now ? challenge : null;
     }
 
     private static RegisterPasskeyResult Failed(

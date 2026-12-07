@@ -1,4 +1,5 @@
 using Corely.DataAccess.Interfaces.Repos;
+using Corely.IAM.Platform.Models;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.TotpAuths.Entities;
 using Corely.IAM.TotpAuths.Processors;
@@ -29,6 +30,8 @@ public class TotpAuthProcessorDecryptTests
             _totpProvider,
             _securityConfig,
             new SymmetricEncryptionProviderFactory(CURRENT_DEFAULT_PROVIDER),
+            new FixedSecurityPolicyProvider(SecurityPolicy.Default),
+            TimeProvider.System,
             _serviceFactory.GetRequiredService<ILogger<TotpAuthProcessor>>()
         );
     }

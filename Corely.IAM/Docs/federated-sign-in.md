@@ -30,9 +30,11 @@ var result = await federatedSignInService.CompleteFederatedSignInAsync(
 ```
 
 `CompleteFederatedSignInAsync` refuses a sign in older than ten minutes, a `state` that does not match,
-an `iss` from another issuer, and a response carrying `error`, before it redeems anything. It then
-redeems the code with the verifier and the provider's credential, and for OpenID Connect validates the
-ID token's signature, issuer, audience, lifetime and nonce. Codes, tokens and credentials are never
+an `iss` from another issuer (or no `iss` from a provider whose discovery says it always sends one),
+and a response carrying `error`, before it redeems anything. It then redeems the code with the
+verifier and the provider's credential, and for OpenID Connect validates the ID token's signature
+(RS256 only), issuer, audience (with several audiences, `azp` must be this client), lifetime and
+nonce. Codes, tokens and credentials are never
 logged, and the provider's tokens are discarded once the identity is read.
 
 A host gives each provider its own redirect URI, so a response can only be redeemed with the provider

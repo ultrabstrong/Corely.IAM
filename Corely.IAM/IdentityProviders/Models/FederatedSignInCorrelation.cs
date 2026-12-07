@@ -10,7 +10,8 @@ public sealed record FederatedSignInCorrelation(
     string CodeVerifier,
     string? Nonce,
     string Issuer,
-    DateTime StartedUtc
+    DateTime StartedUtc,
+    bool IssuerRequired = false
 )
 {
     public const int MAX_AGE_SECONDS = 600;

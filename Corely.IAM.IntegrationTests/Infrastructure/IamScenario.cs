@@ -30,6 +30,7 @@ public sealed class IamScenario : IAsyncLifetime
     public const string Password = "Test1234";
     public const string INVOICE_RESOURCE_TYPE = "invoice";
     public const string REPORT_RESOURCE_TYPE = "report";
+    private const int TOTP_PERIOD_SECONDS = 30;
 
     private readonly Dictionary<string, string> _totpSecrets = [];
 
@@ -123,7 +124,7 @@ public sealed class IamScenario : IAsyncLifetime
                 signIn = await authentication.VerifyMfaAsync(
                     new VerifyMfaRequest(
                         signIn.MfaChallengeToken!,
-                        services.GetRequiredService<ITotpProvider>().GenerateCode(secret)
+                        NextTotpCodeFor(services, secret)
                     )
                 );
             }
@@ -140,7 +141,14 @@ public sealed class IamScenario : IAsyncLifetime
             return await work(services);
         });
 
-    public string TotpSecretOf(string username) => _totpSecrets[username];
+    public string NextTotpCode(IServiceProvider services, string username) =>
+        NextTotpCodeFor(services, _totpSecrets[username]);
+
+    private string NextTotpCodeFor(IServiceProvider services, string secret)
+    {
+        Host.TimeProvider.AdvanceSeconds(TOTP_PERIOD_SECONDS);
+        return services.GetRequiredService<ITotpProvider>().GenerateCode(secret);
+    }
 
     public Task EnrollTwoFactorAsync(string username) =>
         ActAsAsync(

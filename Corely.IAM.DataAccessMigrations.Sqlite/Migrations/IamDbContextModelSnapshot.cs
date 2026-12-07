@@ -1379,10 +1379,21 @@ namespace Corely.IAM.DataAccessMigrations.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("FailedCodesSinceLastSuccess")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<bool>("IsEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(false);
+
+                    b.Property<long?>("LastUsedTimeStep")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LockedUtc")
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("ModifiedUtc")
                         .HasColumnType("TEXT");

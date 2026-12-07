@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using Corely.IAM.IdentityProviders.Enums;
 using Corely.IAM.IdentityProviders.Models;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Corely.IAM.IdentityProviders.Types;
 
@@ -11,6 +12,8 @@ internal abstract class OpenIdConnectProviderDefinition : IdentityProviderDefini
     public override IReadOnlyList<string> Scopes { get; } = ["openid", "email", "profile"];
 
     public virtual bool ForcesFreshSignInForReauthentication => false;
+
+    public IReadOnlyList<string> SigningAlgorithms { get; } = [SecurityAlgorithms.RsaSha256];
 
     public abstract string DiscoveryUrl(IdentityProviderSettings settings);
 

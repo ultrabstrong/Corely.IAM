@@ -9,6 +9,7 @@ internal sealed record AuthenticatorData(
     byte Flags,
     uint SignCount,
     byte[]? CredentialId,
+    CoseKey? CredentialPublicKey,
     byte[] Bytes
 )
 {
@@ -17,10 +18,14 @@ internal sealed record AuthenticatorData(
     private const int AAGUID_LENGTH = 16;
     private const byte USER_PRESENT = 0x01;
     private const byte USER_VERIFIED = 0x04;
+    private const byte BACKUP_ELIGIBLE = 0x08;
+    private const byte BACKUP_STATE = 0x10;
     private const byte ATTESTED_CREDENTIAL_DATA = 0x40;
 
     public bool UserPresent => (Flags & USER_PRESENT) != 0;
     public bool UserVerified => (Flags & USER_VERIFIED) != 0;
+    public bool BackupEligible => (Flags & BACKUP_ELIGIBLE) != 0;
+    public bool BackedUp => (Flags & BACKUP_STATE) != 0;
 
     public static AuthenticatorData? Parse(string authenticatorData) =>
         authenticatorData.FromBase64Url() is { } bytes ? Parse(bytes) : null;
@@ -35,6 +40,7 @@ internal sealed record AuthenticatorData(
         var signCount = BinaryPrimitives.ReadUInt32BigEndian(span[(RP_ID_HASH_LENGTH + 1)..]);
 
         byte[]? credentialId = null;
+        CoseKey? credentialPublicKey = null;
         if ((flags & ATTESTED_CREDENTIAL_DATA) != 0)
         {
             var lengthOffset = HEADER_LENGTH + AAGUID_LENGTH;
@@ -47,9 +53,19 @@ internal sealed record AuthenticatorData(
                 return null;
 
             credentialId = span.Slice(idOffset, length).ToArray();
+            credentialPublicKey = CoseKey.Read(span[(idOffset + length)..]);
+            if (credentialPublicKey is null)
+                return null;
         }
 
-        return new(span[..RP_ID_HASH_LENGTH].ToArray(), flags, signCount, credentialId, bytes);
+        return new(
+            span[..RP_ID_HASH_LENGTH].ToArray(),
+            flags,
+            signCount,
+            credentialId,
+            credentialPublicKey,
+            bytes
+        );
     }
 
     public bool IsFor(PasskeyRelyingParty relyingParty) =>
@@ -58,6 +74,7 @@ internal sealed record AuthenticatorData(
     public PasskeyCheckResultCode? Failure(PasskeyRelyingParty relyingParty) =>
         !IsFor(relyingParty) ? PasskeyCheckResultCode.RelyingPartyMismatchError
         : !UserPresent ? PasskeyCheckResultCode.UserNotPresentError
+        : BackedUp && !BackupEligible ? PasskeyCheckResultCode.InvalidAuthenticatorDataError
         : null;
 
     public byte[] SignedBytes(ClientData clientData) =>

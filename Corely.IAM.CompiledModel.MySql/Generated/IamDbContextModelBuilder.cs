@@ -11,7 +11,7 @@ namespace Corely.IAM.CompiledModel.MySql.Generated
     public partial class IamDbContextModel
     {
         private IamDbContextModel()
-            : base(skipDetectChanges: false, modelId: new Guid("b55851c2-4503-4b21-bddb-414179f15f0a"), entityTypeCount: 37)
+            : base(skipDetectChanges: false, modelId: new Guid("76364413-c14e-4edb-96fb-47cefbdc1c89"), entityTypeCount: 37)
         {
         }
 

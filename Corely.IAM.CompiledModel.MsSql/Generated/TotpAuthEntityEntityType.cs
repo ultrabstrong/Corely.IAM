@@ -21,7 +21,7 @@ namespace Corely.IAM.CompiledModel.MsSql.Generated
                 "Corely.IAM.TotpAuths.Entities.TotpAuthEntity",
                 typeof(TotpAuthEntity),
                 baseEntityType,
-                propertyCount: 6,
+                propertyCount: 9,
                 navigationCount: 1,
                 foreignKeyCount: 1,
                 unnamedIndexCount: 1,
@@ -57,6 +57,16 @@ namespace Corely.IAM.CompiledModel.MsSql.Generated
                 maxLength: 500);
             encryptedSecret.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
 
+            var failedCodesSinceLastSuccess = runtimeEntityType.AddProperty(
+                "FailedCodesSinceLastSuccess",
+                typeof(int),
+                propertyInfo: typeof(TotpAuthEntity).GetProperty("FailedCodesSinceLastSuccess", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(TotpAuthEntity).GetField("<FailedCodesSinceLastSuccess>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                valueGenerated: ValueGenerated.OnAdd,
+                sentinel: 0);
+            failedCodesSinceLastSuccess.AddAnnotation("Relational:DefaultValue", 0);
+            failedCodesSinceLastSuccess.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+
             var isEnabled = runtimeEntityType.AddProperty(
                 "IsEnabled",
                 typeof(bool),
@@ -66,6 +76,22 @@ namespace Corely.IAM.CompiledModel.MsSql.Generated
                 sentinel: false);
             isEnabled.AddAnnotation("Relational:DefaultValue", false);
             isEnabled.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+
+            var lastUsedTimeStep = runtimeEntityType.AddProperty(
+                "LastUsedTimeStep",
+                typeof(long?),
+                propertyInfo: typeof(TotpAuthEntity).GetProperty("LastUsedTimeStep", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(TotpAuthEntity).GetField("<LastUsedTimeStep>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+            lastUsedTimeStep.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+
+            var lockedUtc = runtimeEntityType.AddProperty(
+                "LockedUtc",
+                typeof(DateTime?),
+                propertyInfo: typeof(TotpAuthEntity).GetProperty("LockedUtc", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(TotpAuthEntity).GetField("<LockedUtc>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+            lockedUtc.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
 
             var modifiedUtc = runtimeEntityType.AddProperty(
                 "ModifiedUtc",

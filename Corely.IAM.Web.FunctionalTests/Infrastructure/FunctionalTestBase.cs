@@ -18,6 +18,8 @@ public abstract class FunctionalTestBase : IAsyncLifetime
 {
     protected IamWebApplicationFactory Factory { get; private set; } = null!;
     protected TestClient Client { get; private set; } = null!;
+    private const int TOTP_PERIOD_SECONDS = 30;
+
     protected TestTimeProvider Clock => Factory.TimeProvider;
 
     protected Guid OwnerUserId { get; private set; }
@@ -158,7 +160,13 @@ public abstract class FunctionalTestBase : IAsyncLifetime
         return await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
     }
 
-    protected Task<string> GenerateTotpCodeAsync(string secret) =>
+    protected Task<string> NextTotpCodeAsync(string secret)
+    {
+        Clock.AdvanceSeconds(TOTP_PERIOD_SECONDS);
+        return CurrentTotpCodeAsync(secret);
+    }
+
+    protected Task<string> CurrentTotpCodeAsync(string secret) =>
         Factory.WithScopeAsync(services =>
             Task.FromResult(services.GetRequiredService<ITotpProvider>().GenerateCode(secret))
         );

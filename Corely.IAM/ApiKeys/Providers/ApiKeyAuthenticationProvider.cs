@@ -164,12 +164,8 @@ internal class ApiKeyAuthenticationProvider(
         if (key!.Account is not { } account || !policy.AllowsApiKeysIn(account.IsPlatformAccount))
             return ApiKeyAuthTokenResult.Failed(ApiKeyAuthTokenResultCode.TokenValidationFailed);
 
-        if (await sessionTokenProvider.ClaimRenewalAsync(token) is not { } renewedTokenId)
-            return ApiKeyAuthTokenResult.Failed(
-                ApiKeyAuthTokenResultCode.RefreshTokenAlreadyRotatedError
-            );
-
-        return await IssueAsync(
+        var renewedTokenId = Guid.CreateVersion7();
+        var renewed = await IssueAsync(
             key,
             account,
             secret.Slot,
@@ -179,6 +175,15 @@ internal class ApiKeyAuthenticationProvider(
             token.SessionStartedUtc,
             token
         );
+        if (
+            renewed.ResultCode == ApiKeyAuthTokenResultCode.Success
+            && !await sessionTokenProvider.ClaimReplacementAsync(token, renewedTokenId)
+        )
+            return ApiKeyAuthTokenResult.Failed(
+                ApiKeyAuthTokenResultCode.RefreshTokenAlreadyRotatedError
+            );
+
+        return renewed;
     }
 
     public async Task<bool> RevokeApiKeyAuthTokenByIdAsync(Guid apiKeyId, Guid tokenId) =>

@@ -1373,10 +1373,21 @@ namespace Corely.IAM.DataAccessMigrations.MySql.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
+                    b.Property<int>("FailedCodesSinceLastSuccess")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<bool>("IsEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint(1)")
                         .HasDefaultValue(false);
+
+                    b.Property<long?>("LastUsedTimeStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("LockedUtc")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("ModifiedUtc")
                         .HasColumnType("TIMESTAMP");

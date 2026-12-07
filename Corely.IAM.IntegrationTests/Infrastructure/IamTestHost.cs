@@ -90,6 +90,15 @@ public sealed class IamTestHost : IDisposable
     internal Task<T> QueryAsync<T>(Func<IamDbContext, Task<T>> query) =>
         WithScopeAsync(services => query(services.GetRequiredService<IamDbContext>()));
 
+    internal Task RevokeTheSessionAsEachTokenJoinsItAsync() =>
+        QueryAsync(db =>
+            db.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER revoke_session_as_token_joins BEFORE INSERT ON AuthTokens "
+                    + "BEGIN UPDATE AuthTokens SET RevokedUtc = NEW.IssuedUtc "
+                    + "WHERE SessionId = NEW.SessionId AND RevokedUtc IS NULL; END"
+            )
+        );
+
     public void Dispose()
     {
         _serviceProvider.Dispose();

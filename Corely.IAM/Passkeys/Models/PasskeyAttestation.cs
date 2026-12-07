@@ -22,6 +22,11 @@ public record PasskeyAttestation(
         && Base64Url.EncodeToString(credentialId) == CredentialId
         && credentialId.AsSpan().SequenceEqual(expected);
 
+    internal bool MatchesKeyIn(AuthenticatorData authenticatorData) =>
+        authenticatorData.CredentialPublicKey is { } reported
+        && PublicKey.FromBase64Url() is { } publicKey
+        && reported.Matches((PasskeyAlgorithm)Algorithm, publicKey);
+
     internal bool HasAcceptedKey() =>
         Enum.IsDefined((PasskeyAlgorithm)Algorithm)
         && PublicKey.Length <= PasskeyEntity.PUBLIC_KEY_MAX_LENGTH

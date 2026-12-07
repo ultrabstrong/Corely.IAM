@@ -199,6 +199,17 @@ public class FederatedSignInServiceTests
     }
 
     [Fact]
+    public async Task Complete_RefusesAResponseWithoutAnIssuer_FromAProviderThatPromisesOne()
+    {
+        var result = await _service.CompleteFederatedSignInAsync(
+            Request(correlation: Correlation() with { IssuerRequired = true }, issuer: null)
+        );
+
+        Assert.Equal(CompleteFederatedSignInResultCode.IssuerMismatchError, result.ResultCode);
+        _client.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task Complete_ChangesNothing_WhenTheProviderReturnsAnError()
     {
         var result = await _service.CompleteFederatedSignInAsync(

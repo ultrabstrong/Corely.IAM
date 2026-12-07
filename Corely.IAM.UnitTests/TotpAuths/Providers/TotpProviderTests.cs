@@ -159,4 +159,21 @@ public class TotpProviderTests
 
         Assert.False(result);
     }
+
+    [Fact]
+    public void TimeStepOf_IsTheStepTheCodeBelongsTo_WithinTheTolerance()
+    {
+        var secret = _totpProvider.GenerateSecret();
+        var baseTime = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var baseStep = baseTime.ToUnixTimeSeconds() / 30;
+        _timeProviderMock.Setup(t => t.GetUtcNow()).Returns(baseTime);
+        var code = _totpProvider.GenerateCode(secret);
+
+        Assert.Equal(baseStep, _totpProvider.TimeStepOf(secret, code));
+        _timeProviderMock.Setup(t => t.GetUtcNow()).Returns(baseTime.AddSeconds(30));
+        Assert.Equal(baseStep, _totpProvider.TimeStepOf(secret, code));
+        _timeProviderMock.Setup(t => t.GetUtcNow()).Returns(baseTime.AddSeconds(90));
+        Assert.Null(_totpProvider.TimeStepOf(secret, code));
+        Assert.Null(_totpProvider.TimeStepOf(secret, "12345"));
+    }
 }

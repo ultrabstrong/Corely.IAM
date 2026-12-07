@@ -47,7 +47,7 @@ public class OpenIdDiscoveryDocumentTests
         );
         Assert.Equal(["none"], Strings(json, "token_endpoint_auth_methods_supported"));
         Assert.Equal(
-            ["none", "login", "select_account", "create"],
+            ["none", "login", "select_account", "create", "consent"],
             Strings(json, "prompt_values_supported")
         );
         Assert.True(

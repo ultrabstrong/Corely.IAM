@@ -11,6 +11,9 @@ internal class TotpAuthEntity : IHasCreatedUtc, IHasModifiedUtc
     public Guid UserId { get; set; }
     public string EncryptedSecret { get; set; } = null!;
     public bool IsEnabled { get; set; }
+    public long? LastUsedTimeStep { get; set; }
+    public int FailedCodesSinceLastSuccess { get; set; }
+    public DateTime? LockedUtc { get; set; }
     public DateTime CreatedUtc { get; set; }
     public DateTime? ModifiedUtc { get; set; }
     public virtual UserEntity User { get; set; } = null!;

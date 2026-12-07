@@ -1,4 +1,5 @@
 using Corely.DataAccess.Interfaces.Repos;
+using Corely.IAM.Platform.Providers;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.TotpAuths.Entities;
 using Corely.IAM.TotpAuths.Models;
@@ -13,6 +14,8 @@ internal class TotpAuthProcessor(
     ITotpProvider totpProvider,
     ISecurityConfigurationProvider securityConfigProvider,
     ISymmetricEncryptionProviderFactory encryptionProviderFactory,
+    ISecurityPolicyProvider securityPolicyProvider,
+    TimeProvider timeProvider,
     ILogger<TotpAuthProcessor> logger
 ) : ITotpAuthProcessor
 {
@@ -42,6 +45,7 @@ internal class TotpAuthProcessor(
         {
             existing.EncryptedSecret = encryptedSecret;
             existing.IsEnabled = false;
+            existing.LastUsedTimeStep = null;
             await totpAuthRepo.UpdateAsync(existing);
         }
         else
@@ -87,8 +91,7 @@ internal class TotpAuthProcessor(
             );
         }
 
-        var secret = DecryptWithSystemKey(totpAuth.EncryptedSecret);
-        if (!totpProvider.ValidateCode(secret, code))
+        if (!await AcceptsCodeAsync(totpAuth, code))
         {
             return new ConfirmTotpResult(
                 ConfirmTotpResultCode.InvalidCodeError,
@@ -96,8 +99,10 @@ internal class TotpAuthProcessor(
             );
         }
 
-        totpAuth.IsEnabled = true;
-        await totpAuthRepo.UpdateAsync(totpAuth);
+        await totpAuthRepo.ExecuteUpdateAsync(
+            t => t.Id == totpAuth.Id,
+            u => u.SetProperty(t => t.IsEnabled, true)
+        );
 
         logger.LogDebug("TOTP confirmed and enabled for UserId {UserId}", userId);
 
@@ -115,8 +120,7 @@ internal class TotpAuthProcessor(
             );
         }
 
-        var secret = DecryptWithSystemKey(totpAuth.EncryptedSecret);
-        if (!totpProvider.ValidateCode(secret, code))
+        if (!await AcceptsCodeAsync(totpAuth, code))
         {
             return new DisableTotpResult(
                 DisableTotpResultCode.InvalidCodeError,
@@ -134,14 +138,71 @@ internal class TotpAuthProcessor(
     public async Task<bool> VerifyTotpCodeAsync(Guid userId, string code)
     {
         var totpAuth = await totpAuthRepo.GetAsync(e => e.UserId == userId);
-        return totpAuth is { IsEnabled: true }
-            && totpProvider.ValidateCode(DecryptWithSystemKey(totpAuth.EncryptedSecret), code);
+        return totpAuth is { IsEnabled: true } && await AcceptsCodeAsync(totpAuth, code);
     }
 
     public async Task<bool> IsTotpEnabledAsync(Guid userId)
     {
         var totpAuth = await totpAuthRepo.GetAsync(e => e.UserId == userId);
         return totpAuth is { IsEnabled: true };
+    }
+
+    private async Task<bool> AcceptsCodeAsync(TotpAuthEntity totpAuth, string code)
+    {
+        var policy = await securityPolicyProvider.GetPolicyAsync();
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        if (totpAuth.LockedUtc is { } lockedUtc)
+        {
+            if (lockedUtc.AddSeconds(policy.LockoutCooldownSeconds) > now)
+            {
+                logger.LogInformation(
+                    "TOTP codes for UserId {UserId} are locked out after repeated wrong codes",
+                    totpAuth.UserId
+                );
+                return false;
+            }
+
+            await totpAuthRepo.ExecuteUpdateAsync(
+                t => t.Id == totpAuth.Id && t.LockedUtc == lockedUtc,
+                u =>
+                    u.SetProperty(t => t.LockedUtc, (DateTime?)null)
+                        .SetProperty(t => t.FailedCodesSinceLastSuccess, 0)
+            );
+        }
+
+        var timeStep = totpProvider.TimeStepOf(
+            DecryptWithSystemKey(totpAuth.EncryptedSecret),
+            code
+        );
+        var accepted =
+            timeStep is { } step
+            && await totpAuthRepo.ExecuteUpdateAsync(
+                t =>
+                    t.Id == totpAuth.Id
+                    && (t.LastUsedTimeStep == null || t.LastUsedTimeStep < step),
+                u =>
+                    u.SetProperty(t => t.LastUsedTimeStep, step)
+                        .SetProperty(t => t.FailedCodesSinceLastSuccess, 0)
+            ) > 0;
+        if (accepted)
+            return true;
+
+        await totpAuthRepo.ExecuteUpdateAsync(
+            t => t.Id == totpAuth.Id,
+            u =>
+                u.SetProperty(
+                    t => t.FailedCodesSinceLastSuccess,
+                    t => t.FailedCodesSinceLastSuccess + 1
+                )
+        );
+        await totpAuthRepo.ExecuteUpdateAsync(
+            t =>
+                t.Id == totpAuth.Id
+                && t.LockedUtc == null
+                && t.FailedCodesSinceLastSuccess >= policy.MaxLoginAttempts,
+            u => u.SetProperty(t => t.LockedUtc, now)
+        );
+        return false;
     }
 
     private string EncryptWithSystemKey(string plaintext)

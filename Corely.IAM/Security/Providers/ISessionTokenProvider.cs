@@ -19,12 +19,8 @@ internal interface ISessionTokenProvider
     bool IsSignedBy(string authToken, IEnumerable<AsymmetricKeyEntity> signatureKeys);
     Task<SessionTokenRenewal> BeginRenewalAsync(string refreshToken);
     Task EndAsync(AuthTokenEntity token);
-    Task<Guid?> ClaimRenewalAsync(AuthTokenEntity token);
-    Task<AuthTokenEntity?> ClaimContinuationAsync(
-        Guid tokenId,
-        Guid userId,
-        Guid continuingTokenId
-    );
+    Task<AuthTokenEntity?> FindContinuableAsync(Guid tokenId, Guid userId);
+    Task<bool> ClaimReplacementAsync(AuthTokenEntity replaced, Guid replacementTokenId);
     Task<int> RevokeActiveAsync(Expression<Func<AuthTokenEntity, bool>> which);
     Task<List<AuthTokenEntity>> ListActiveAsync(Expression<Func<AuthTokenEntity, bool>> which);
     Task<int> DeleteExpiredAsync();

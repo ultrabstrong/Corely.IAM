@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Models;
 using Corely.IAM.Passkeys.Entities;
@@ -40,10 +41,14 @@ public class PasskeyProcessorTests : IDisposable
 
     public void Dispose() => _authenticator.Dispose();
 
-    private PasskeyProcessor Processor(SecurityPolicy? policy = null) =>
+    private PasskeyProcessor Processor(
+        SecurityPolicy? policy = null,
+        IRepo<PasskeyEntity>? passkeyRepo = null,
+        IRepo<PasskeyChallengeEntity>? challengeRepo = null
+    ) =>
         new(
-            _passkeyRepo,
-            _challengeRepo,
+            passkeyRepo ?? _passkeyRepo,
+            challengeRepo ?? _challengeRepo,
             _userRepo,
             _serviceFactory.GetRequiredService<IReadonlyRepo<TotpAuthEntity>>(),
             new WebAuthnProvider(),
@@ -375,6 +380,119 @@ public class PasskeyProcessorTests : IDisposable
                 null
             )
         );
+    }
+
+    [Fact]
+    public async Task Verify_Refuses_AChallengeAnotherRequestUsedAfterThisOneReadIt()
+    {
+        await CreateUserAsync();
+        var processor = Processor();
+        await RegisterAsync(processor);
+        var start = await processor.StartPasskeyVerificationAsync(
+            _user.Id,
+            PasskeyChallengePurpose.Reauthenticate,
+            null
+        );
+        var assertion = _authenticator.Assert(FakeAuthenticator.ChallengeOf(start.OptionsJson!));
+        var stored = (
+            await _challengeRepo.GetAsync(c =>
+                c.UserId == _user.Id && c.Purpose == PasskeyChallengePurpose.Reauthenticate
+            )
+        )!;
+        var readBeforeTheOtherRequest = new PasskeyChallengeEntity
+        {
+            Id = stored.Id,
+            UserId = stored.UserId,
+            Purpose = stored.Purpose,
+            Challenge = stored.Challenge,
+            MfaChallengeId = stored.MfaChallengeId,
+            ExpiresUtc = stored.ExpiresUtc,
+        };
+        await _challengeRepo.ExecuteUpdateAsync(
+            c => c.Id == stored.Id,
+            u => u.SetProperty(c => c.UsedUtc, _now.UtcDateTime)
+        );
+
+        Assert.False(
+            await Processor(challengeRepo: StaleReads(_challengeRepo, readBeforeTheOtherRequest))
+                .VerifyPasskeyAsync(
+                    _user.Id,
+                    assertion,
+                    PasskeyChallengePurpose.Reauthenticate,
+                    null
+                )
+        );
+    }
+
+    [Fact]
+    public async Task Verify_Refuses_ASignCountAnotherRequestAdvancedAfterThisOneReadIt()
+    {
+        await CreateUserAsync();
+        var processor = Processor();
+        var passkeyId = await RegisterAsync(processor);
+        var start = await processor.StartPasskeyVerificationAsync(
+            _user.Id,
+            PasskeyChallengePurpose.Reauthenticate,
+            null
+        );
+        _authenticator.SignCount = 5;
+        var assertion = _authenticator.Assert(FakeAuthenticator.ChallengeOf(start.OptionsJson!));
+        var stored = (await _passkeyRepo.GetAsync(p => p.Id == passkeyId))!;
+        var readBeforeTheOtherRequest = new PasskeyEntity
+        {
+            Id = stored.Id,
+            UserId = stored.UserId,
+            CredentialId = stored.CredentialId,
+            PublicKey = stored.PublicKey,
+            Algorithm = stored.Algorithm,
+            SignCount = stored.SignCount,
+            Name = stored.Name,
+            Transports = stored.Transports,
+        };
+        await _passkeyRepo.ExecuteUpdateAsync(
+            p => p.Id == passkeyId,
+            u => u.SetProperty(p => p.SignCount, 5L)
+        );
+
+        Assert.False(
+            await Processor(passkeyRepo: StaleReads(_passkeyRepo, readBeforeTheOtherRequest))
+                .VerifyPasskeyAsync(
+                    _user.Id,
+                    assertion,
+                    PasskeyChallengePurpose.Reauthenticate,
+                    null
+                )
+        );
+    }
+
+    private static IRepo<T> StaleReads<T>(IRepo<T> repo, T stale)
+        where T : class
+    {
+        var mock = new Mock<IRepo<T>>();
+        mock.Setup(r =>
+                r.GetAsync(
+                    It.IsAny<Expression<Func<T, bool>>>(),
+                    It.IsAny<Func<IQueryable<T>, IOrderedQueryable<T>>?>(),
+                    It.IsAny<Func<IQueryable<T>, IQueryable<T>>?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(stale);
+        mock.Setup(r =>
+                r.ExecuteUpdateAsync(
+                    It.IsAny<Expression<Func<T, bool>>>(),
+                    It.IsAny<Action<IUpdateSetters<T>>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (
+                    Expression<Func<T, bool>> query,
+                    Action<IUpdateSetters<T>> set,
+                    CancellationToken token
+                ) => repo.ExecuteUpdateAsync(query, set, token)
+            );
+        return mock.Object;
     }
 
     [Fact]

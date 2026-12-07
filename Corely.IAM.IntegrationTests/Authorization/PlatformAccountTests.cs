@@ -440,9 +440,7 @@ public class PlatformAccountTests : IAsyncLifetime
                             _scenario.AccountId,
                             KeyType.SymmetricEncryption,
                             IamScenario.Password,
-                            services
-                                .GetRequiredService<ITotpProvider>()
-                                .GenerateCode(_scenario.TotpSecretOf(_scenario.OutsiderUsername))
+                            _scenario.NextTotpCode(services, _scenario.OutsiderUsername)
                         )
                     )
         );

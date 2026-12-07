@@ -29,13 +29,18 @@ internal sealed class FacebookProviderDefinition : OAuth2ProviderDefinition
         string redirectUri,
         string? codeVerifier
     ) =>
-        new(
-            HttpMethod.Get,
-            $"{TokenEndpoint}?client_id={Uri.EscapeDataString(provider.Settings.ClientId)}"
-                + $"&redirect_uri={Uri.EscapeDataString(redirectUri)}"
-                + $"&client_secret={Uri.EscapeDataString(provider.ClientSecret ?? string.Empty)}"
-                + $"&code={Uri.EscapeDataString(code)}"
-        );
+        new(HttpMethod.Post, TokenEndpoint)
+        {
+            Content = new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["client_id"] = provider.Settings.ClientId,
+                    ["redirect_uri"] = redirectUri,
+                    ["client_secret"] = provider.ClientSecret ?? string.Empty,
+                    ["code"] = code,
+                }
+            ),
+        };
 
     public override async Task<ExternalIdentity?> ReadIdentityAsync(
         string accessToken,
@@ -48,8 +53,8 @@ internal sealed class FacebookProviderDefinition : OAuth2ProviderDefinition
         var appToken = $"{provider.Settings.ClientId}|{secret}";
         using var debug = await GetJsonAsync(
             http,
-            $"{GRAPH_URL}/debug_token?input_token={Uri.EscapeDataString(accessToken)}&access_token={Uri.EscapeDataString(appToken)}",
-            null,
+            $"{GRAPH_URL}/debug_token?input_token={Uri.EscapeDataString(accessToken)}",
+            appToken,
             cancellationToken
         );
         if (

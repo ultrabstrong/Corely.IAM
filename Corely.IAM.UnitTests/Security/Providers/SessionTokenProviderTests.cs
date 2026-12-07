@@ -10,7 +10,9 @@ using Corely.IAM.Users.Entities;
 using Corely.IAM.Validators;
 using Corely.Security.Hashing.Factories;
 using Corely.Security.Secrets;
+using Corely.Security.Signature;
 using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Corely.IAM.UnitTests.Security.Providers;
 
@@ -35,11 +37,16 @@ public class SessionTokenProviderTests
             TimeProvider.System
         );
 
-    private SessionTokenSubject Subject(string? clientId = null, SessionDevice? device = null)
+    private SessionTokenSubject Subject(
+        string? clientId = null,
+        SessionDevice? device = null,
+        string? signatureProvider = null
+    )
     {
-        var key = _serviceFactory
-            .GetRequiredService<ISecurityProvider>()
-            .GetAsymmetricSignatureKeyEncryptedWithSystemKey();
+        var security = _serviceFactory.GetRequiredService<ISecurityProvider>();
+        var key = signatureProvider is null
+            ? security.GetAsymmetricSignatureKeyEncryptedWithSystemKey()
+            : security.GetAsymmetricSignatureKeyEncryptedWithSystemKey(signatureProvider);
         return new SessionTokenSubject(
             TokenPrincipalType.User,
             Guid.CreateVersion7(),
@@ -84,6 +91,38 @@ public class SessionTokenProviderTests
         Assert.Equal("Chrome", SessionDevice.FromStoredValue(stored.Device)!.Browser);
         Assert.Equal("203.0.113.7", stored.IpAddress);
         Assert.Null(stored.OAuthClientId);
+    }
+
+    [Fact]
+    public async Task IsSignedBy_RefusesTheSameKey_UnderAnAlgorithmIamDoesNotIssue()
+    {
+        Origin(null, null);
+        var subject = Subject(signatureProvider: AsymmetricSignatureConstants.RSA_SHA256_CODE);
+        var provider = CreateProvider();
+        var issued = await provider.IssueAsync(
+            subject,
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            _now
+        );
+        var security = _serviceFactory.GetRequiredService<ISecurityProvider>();
+        var privateKey = security
+            .GetAsymmetricSigningCredentials(
+                subject.SignatureKey.ProviderName,
+                security.DecryptWithSystemKey(subject.SignatureKey.EncryptedPrivateKey),
+                true
+            )
+            .Key;
+        var handler = new JwtSecurityTokenHandler();
+        var resigned = handler.WriteToken(
+            new JwtSecurityToken(
+                new JwtHeader(new SigningCredentials(privateKey, SecurityAlgorithms.RsaSha512)),
+                handler.ReadJwtToken(issued.Token).Payload
+            )
+        );
+
+        Assert.True(provider.IsSignedBy(issued.Token, [subject.SignatureKey]));
+        Assert.False(provider.IsSignedBy(resigned, [subject.SignatureKey]));
     }
 
     [Fact]

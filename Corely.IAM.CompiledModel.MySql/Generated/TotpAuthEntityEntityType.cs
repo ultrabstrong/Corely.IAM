@@ -21,7 +21,7 @@ namespace Corely.IAM.CompiledModel.MySql.Generated
                 "Corely.IAM.TotpAuths.Entities.TotpAuthEntity",
                 typeof(TotpAuthEntity),
                 baseEntityType,
-                propertyCount: 6,
+                propertyCount: 9,
                 navigationCount: 1,
                 foreignKeyCount: 1,
                 unnamedIndexCount: 1,
@@ -54,6 +54,15 @@ namespace Corely.IAM.CompiledModel.MySql.Generated
                 fieldInfo: typeof(TotpAuthEntity).GetField("<EncryptedSecret>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
                 maxLength: 500);
 
+            var failedCodesSinceLastSuccess = runtimeEntityType.AddProperty(
+                "FailedCodesSinceLastSuccess",
+                typeof(int),
+                propertyInfo: typeof(TotpAuthEntity).GetProperty("FailedCodesSinceLastSuccess", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(TotpAuthEntity).GetField("<FailedCodesSinceLastSuccess>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                valueGenerated: ValueGenerated.OnAdd,
+                sentinel: 0);
+            failedCodesSinceLastSuccess.AddAnnotation("Relational:DefaultValue", 0);
+
             var isEnabled = runtimeEntityType.AddProperty(
                 "IsEnabled",
                 typeof(bool),
@@ -62,6 +71,20 @@ namespace Corely.IAM.CompiledModel.MySql.Generated
                 valueGenerated: ValueGenerated.OnAdd,
                 sentinel: false);
             isEnabled.AddAnnotation("Relational:DefaultValue", false);
+
+            var lastUsedTimeStep = runtimeEntityType.AddProperty(
+                "LastUsedTimeStep",
+                typeof(long?),
+                propertyInfo: typeof(TotpAuthEntity).GetProperty("LastUsedTimeStep", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(TotpAuthEntity).GetField("<LastUsedTimeStep>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+
+            var lockedUtc = runtimeEntityType.AddProperty(
+                "LockedUtc",
+                typeof(DateTime?),
+                propertyInfo: typeof(TotpAuthEntity).GetProperty("LockedUtc", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(TotpAuthEntity).GetField("<LockedUtc>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
 
             var modifiedUtc = runtimeEntityType.AddProperty(
                 "ModifiedUtc",

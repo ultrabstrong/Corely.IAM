@@ -7,7 +7,7 @@ for either kind.
 
 ## Features
 
-- **TOTP**: HMAC-SHA1, 6 digit codes, 30 second period, 1 step tolerance
+- **TOTP**: HMAC-SHA1, 6 digit codes, 30 second period, 1 step tolerance, each code accepted once
 - **Passkeys**: any number per user, ES256 or RS256, `none` attestation, checked without a third
   party library
 - **Recovery codes**: single use `XXXX-XXXX` codes that belong to the user, not to one factor
@@ -27,12 +27,19 @@ var disable = await mfaService.DisableTotpAsync(new DisableTotpRequest("123456")
 
 The secret is shown once. Nothing returns it again.
 
+A code is accepted once: after it works, it and every code from an earlier 30 second step are
+refused, including the code that confirmed setup. Wrong codes are counted wherever a code is checked
+(sign in, proving it is you, confirming and turning off the app). After `MaxLoginAttempts` of them,
+every authenticator code is refused for `LockoutCooldownSeconds`, right or wrong; a right code before
+then clears the count. Only code entry stops: passwords, passkeys and recovery codes still work.
+
 ## Passkeys
 
 Passkeys need a relying party: the site's domain and a name, both [security
 settings](platform.md#where-security-settings-come-from). With no domain, no passkey can be added or
-used. A passkey response is accepted only from that exact host over `https://` (or `http://localhost`),
-never from a subdomain, so a page on another host of the same site cannot use one. Changing the
+used. A passkey response is accepted only from that exact host over `https://` on the default port (or
+`localhost` on any port, over either scheme), never from a subdomain or another port, so a page on
+another host or port of the same site cannot use one. Changing the
 domain stops every passkey.
 
 Adding one is two calls around the browser's `navigator.credentials.create`:
@@ -57,8 +64,9 @@ A passkey added without a `Name` is called "Passkey 1", or the lowest number not
 
 The attestation carries the browser's `getPublicKey()`, `getPublicKeyAlgorithm()`,
 `getAuthenticatorData()`, `getTransports()` and `clientDataJSON`, base64url. IAM checks the
-challenge, the origin, the domain hash, that the user was present, and that the key matches the
-algorithm. Every passkey is made discoverable, with a random user handle that is never the user's id
+challenge, the origin, the domain hash, that the user was present, that the backup flags are a
+combination an authenticator can report, that the key is the one inside the authenticator data, and
+that it matches the algorithm (P-256 for ES256). Every passkey is made discoverable, with a random user handle that is never the user's id
 or username, and records whether the device verified the user (fingerprint, face or PIN).
 
 ```csharp

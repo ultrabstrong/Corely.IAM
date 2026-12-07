@@ -8,6 +8,7 @@ internal enum PasskeyCheckResultCode
     RelyingPartyMismatchError,
     UserNotPresentError,
     CredentialMismatchError,
+    PublicKeyMismatchError,
     UnsupportedAlgorithmError,
     InvalidSignatureError,
     SignCountError,

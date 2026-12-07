@@ -41,6 +41,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
         string endpoint;
         string issuer;
         string? nonce = null;
+        var issuerRequired = false;
 
         if (definition is OpenIdConnectProviderDefinition oidc)
         {
@@ -49,6 +50,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
                 return null;
             endpoint = configuration.AuthorizationEndpoint;
             issuer = oidc.ExpectedIssuer(configuration.Issuer);
+            issuerRequired = configuration.AuthorizationResponseIssParameterSupported;
             nonce = NewRandomValue();
         }
         else
@@ -83,7 +85,8 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
             codeVerifier,
             nonce,
             issuer,
-            utcNow
+            utcNow,
+            issuerRequired
         );
         return new FederationAuthorization(AppendQuery(endpoint, parameters), correlation);
     }
@@ -229,6 +232,7 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
                         $"Issuer {issuer} is not one {definition.Type} issues tokens under"
                     ),
             IssuerSigningKeys = configuration.SigningKeys,
+            ValidAlgorithms = definition.SigningAlgorithms,
             ValidateIssuerSigningKey = true,
             IssuerSigningKeyValidator = (key, token, _) =>
                 definition.IsValidSigningKeyIssuer(
@@ -245,6 +249,18 @@ internal sealed class FederationClient(FederationHttp http, ILogger<FederationCl
         var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
         handler.ValidateToken(idToken, parameters, out var validated);
         var jwt = (JwtSecurityToken)validated;
+
+        if (
+            jwt.Audiences.Count() > 1
+            && Claim(jwt, JwtRegisteredClaimNames.Azp) != provider.Settings.ClientId
+        )
+        {
+            logger.LogInformation(
+                "{IdentityProvider} returned an ID token for several audiences that was not authorized to this client",
+                definition.Type
+            );
+            return null;
+        }
 
         var nonce = Claim(jwt, "nonce");
         if (

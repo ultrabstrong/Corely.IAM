@@ -119,6 +119,38 @@ public class SessionLifecycleTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ARevocationDuringRenewal_LeavesNoTokenOfTheSessionActive()
+    {
+        var signIn = await SignInAsync("device-a");
+        await _scenario.Host.RevokeTheSessionAsEachTokenJoinsItAsync();
+        _scenario.Host.TimeProvider.AdvanceSeconds(60);
+
+        var renewed = await RenewAsync(signIn.RefreshToken!);
+
+        Assert.NotEqual(RenewAuthTokenResultCode.Success, renewed.ResultCode);
+        Assert.Equal(0, await ActiveRowCountAsync("device-a"));
+    }
+
+    [Fact]
+    public async Task ARevocationDuringAnAccountSwitch_LeavesNoTokenOfTheSessionActive()
+    {
+        var switched = await _scenario.Host.WithScopeAsync(async services =>
+        {
+            var authentication = services.GetRequiredService<IAuthenticationService>();
+            await authentication.SignInAsync(
+                new SignInRequest(_scenario.DirectMemberUsername, IamScenario.Password, "device-a")
+            );
+            await _scenario.Host.RevokeTheSessionAsEachTokenJoinsItAsync();
+            return await authentication.SwitchAccountAsync(
+                new SwitchAccountRequest(_scenario.AccountId)
+            );
+        });
+
+        Assert.NotEqual(SignInResultCode.Success, switched.ResultCode);
+        Assert.Equal(0, await ActiveRowCountAsync("device-a"));
+    }
+
+    [Fact]
     public async Task DeletingExpiredTokens_RemovesOnlyRowsPastTheirRefreshExpiry()
     {
         await SignInAsync("device-old");

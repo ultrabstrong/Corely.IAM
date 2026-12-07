@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using Corely.IAM.Extensions;
 
 namespace Corely.IAM.TotpAuths.Providers;
@@ -30,20 +31,24 @@ internal class TotpProvider(TimeProvider timeProvider) : ITotpProvider
         return ComputeCode(secret, timeStep);
     }
 
-    public bool ValidateCode(string secret, string code)
+    public bool ValidateCode(string secret, string code) => TimeStepOf(secret, code) is not null;
+
+    public long? TimeStepOf(string secret, string code)
     {
         if (string.IsNullOrWhiteSpace(code) || code.Length != DIGITS)
-            return false;
+            return null;
 
+        var codeBytes = Encoding.ASCII.GetBytes(code);
         var timeStep = GetCurrentTimeStep();
+        long? matched = null;
         for (var i = -TOLERANCE_STEPS; i <= TOLERANCE_STEPS; i++)
         {
-            var candidateCode = ComputeCode(secret, timeStep + i);
-            if (string.Equals(code, candidateCode, StringComparison.Ordinal))
-                return true;
+            var candidate = Encoding.ASCII.GetBytes(ComputeCode(secret, timeStep + i));
+            if (CryptographicOperations.FixedTimeEquals(codeBytes, candidate))
+                matched = timeStep + i;
         }
 
-        return false;
+        return matched;
     }
 
     private long GetCurrentTimeStep()

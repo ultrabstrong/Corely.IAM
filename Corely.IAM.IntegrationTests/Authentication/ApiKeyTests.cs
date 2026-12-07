@@ -198,6 +198,26 @@ public class ApiKeyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ARevocationDuringAKeyRenewal_LeavesNoTokenOfTheSessionActive()
+    {
+        var created = await CreateKeyAsync("racing");
+        var signIn = await SignInAsync(created.Key!);
+        await _scenario.Host.RevokeTheSessionAsEachTokenJoinsItAsync();
+        _scenario.Host.TimeProvider.AdvanceSeconds(60);
+
+        var renewed = await RenewAsync(signIn.RefreshToken!);
+
+        Assert.NotEqual(RenewAuthTokenResultCode.Success, renewed.ResultCode);
+        Assert.Equal(
+            0,
+            await _scenario.Host.QueryAsync(db =>
+                db.AuthTokens.AsNoTracking()
+                    .CountAsync(t => t.ApiKeyId == created.CreatedApiKeyId && t.RevokedUtc == null)
+            )
+        );
+    }
+
+    [Fact]
     public async Task AKey_CannotSwitchAccounts()
     {
         var created = await CreateKeyAsync("switcher");

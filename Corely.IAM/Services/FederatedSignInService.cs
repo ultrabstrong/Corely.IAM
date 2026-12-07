@@ -124,7 +124,10 @@ internal class FederatedSignInService(
                 "This sign in could not be matched to one started here. Start again."
             );
 
-        if (request.Issuer is not null && correlation.Issuer != request.Issuer)
+        if (
+            (request.Issuer is not null || correlation.IssuerRequired)
+            && correlation.Issuer != request.Issuer
+        )
             return Failed(
                 request,
                 CompleteFederatedSignInResultCode.IssuerMismatchError,

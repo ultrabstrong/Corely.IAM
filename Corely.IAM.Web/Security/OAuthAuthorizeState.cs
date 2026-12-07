@@ -10,7 +10,8 @@ internal sealed record OAuthAuthorizeState(
     List<string> Scopes,
     string? Nonce,
     bool RequireFreshSignIn,
-    DateTime SealedUtc
+    DateTime SealedUtc,
+    bool RequireConsent = false
 )
 {
     public bool IsFreshSignIn(DateTime? sessionStartedUtc) => sessionStartedUtc >= SealedUtc;

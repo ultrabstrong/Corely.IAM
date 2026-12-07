@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Platform.Models;
 using Corely.IAM.Security.Providers;
@@ -26,8 +27,12 @@ public class TotpAuthProcessorTests
     {
         _time.Setup(t => t.GetUtcNow()).Returns(() => _now);
         _totpProvider = new TotpProvider(_time.Object);
-        _processor = new TotpAuthProcessor(
-            _serviceFactory.GetRequiredService<IRepo<TotpAuthEntity>>(),
+        _processor = Processor(_serviceFactory.GetRequiredService<IRepo<TotpAuthEntity>>());
+    }
+
+    private TotpAuthProcessor Processor(IRepo<TotpAuthEntity> repo) =>
+        new(
+            repo,
             _totpProvider,
             _serviceFactory.GetRequiredService<ISecurityConfigurationProvider>(),
             _serviceFactory.GetRequiredService<ISymmetricEncryptionProviderFactory>(),
@@ -35,7 +40,6 @@ public class TotpAuthProcessorTests
             _time.Object,
             _serviceFactory.GetRequiredService<ILogger<TotpAuthProcessor>>()
         );
-    }
 
     private void NextStep() => _now = _now.AddSeconds(PERIOD_SECONDS);
 
@@ -288,6 +292,61 @@ public class TotpAuthProcessorTests
         );
 
         Assert.Equal(ConfirmTotpResultCode.InvalidCodeError, result.ResultCode);
+    }
+
+    [Fact]
+    public async Task ARequestThatReadTheRowBeforeTheLock_IsStillRefused()
+    {
+        var userId = Guid.CreateVersion7();
+        var secret = await EnableAndConfirmTotpAsync(userId);
+        var repo = _serviceFactory.GetRequiredService<IRepo<TotpAuthEntity>>();
+        var stored = (await repo.GetAsync(t => t.UserId == userId))!;
+        var readBeforeTheLock = new TotpAuthEntity
+        {
+            Id = stored.Id,
+            UserId = stored.UserId,
+            EncryptedSecret = stored.EncryptedSecret,
+            IsEnabled = true,
+            LastUsedTimeStep = stored.LastUsedTimeStep,
+        };
+        for (var i = 0; i < _policy.MaxLoginAttempts; i++)
+            await _processor.VerifyTotpCodeAsync(userId, "000000");
+        NextStep();
+
+        var stale = new Mock<IRepo<TotpAuthEntity>>();
+        stale
+            .Setup(r =>
+                r.GetAsync(
+                    It.IsAny<Expression<Func<TotpAuthEntity, bool>>>(),
+                    It.IsAny<Func<
+                        IQueryable<TotpAuthEntity>,
+                        IOrderedQueryable<TotpAuthEntity>
+                    >?>(),
+                    It.IsAny<Func<IQueryable<TotpAuthEntity>, IQueryable<TotpAuthEntity>>?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(readBeforeTheLock);
+        stale
+            .Setup(r =>
+                r.ExecuteUpdateAsync(
+                    It.IsAny<Expression<Func<TotpAuthEntity, bool>>>(),
+                    It.IsAny<Action<IUpdateSetters<TotpAuthEntity>>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (
+                    Expression<Func<TotpAuthEntity, bool>> query,
+                    Action<IUpdateSetters<TotpAuthEntity>> set,
+                    CancellationToken token
+                ) => repo.ExecuteUpdateAsync(query, set, token)
+            );
+
+        Assert.False(
+            await Processor(stale.Object)
+                .VerifyTotpCodeAsync(userId, _totpProvider.GenerateCode(secret))
+        );
     }
 
     [Fact]

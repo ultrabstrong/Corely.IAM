@@ -151,23 +151,39 @@ internal class TotpAuthProcessor(
     {
         var policy = await securityPolicyProvider.GetPolicyAsync();
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        if (totpAuth.LockedUtc is { } lockedUtc)
+        if (
+            totpAuth.LockedUtc is { } lockedUtc
+            && lockedUtc.AddSeconds(policy.LockoutCooldownSeconds) <= now
+        )
         {
-            if (lockedUtc.AddSeconds(policy.LockoutCooldownSeconds) > now)
-            {
-                logger.LogInformation(
-                    "TOTP codes for UserId {UserId} are locked out after repeated wrong codes",
-                    totpAuth.UserId
-                );
-                return false;
-            }
-
             await totpAuthRepo.ExecuteUpdateAsync(
                 t => t.Id == totpAuth.Id && t.LockedUtc == lockedUtc,
                 u =>
                     u.SetProperty(t => t.LockedUtc, (DateTime?)null)
                         .SetProperty(t => t.FailedCodesSinceLastSuccess, 0)
             );
+        }
+
+        var reserved =
+            await totpAuthRepo.ExecuteUpdateAsync(
+                t =>
+                    t.Id == totpAuth.Id
+                    && t.LockedUtc == null
+                    && t.FailedCodesSinceLastSuccess < policy.MaxLoginAttempts,
+                u =>
+                    u.SetProperty(
+                        t => t.FailedCodesSinceLastSuccess,
+                        t => t.FailedCodesSinceLastSuccess + 1
+                    )
+            ) > 0;
+        if (!reserved)
+        {
+            await LockWhenSpentAsync(totpAuth.Id, policy.MaxLoginAttempts, now);
+            logger.LogInformation(
+                "TOTP codes for UserId {UserId} are locked out after repeated wrong codes",
+                totpAuth.UserId
+            );
+            return false;
         }
 
         var timeStep = totpProvider.TimeStepOf(
@@ -187,23 +203,18 @@ internal class TotpAuthProcessor(
         if (accepted)
             return true;
 
-        await totpAuthRepo.ExecuteUpdateAsync(
-            t => t.Id == totpAuth.Id,
-            u =>
-                u.SetProperty(
-                    t => t.FailedCodesSinceLastSuccess,
-                    t => t.FailedCodesSinceLastSuccess + 1
-                )
-        );
-        await totpAuthRepo.ExecuteUpdateAsync(
-            t =>
-                t.Id == totpAuth.Id
-                && t.LockedUtc == null
-                && t.FailedCodesSinceLastSuccess >= policy.MaxLoginAttempts,
-            u => u.SetProperty(t => t.LockedUtc, now)
-        );
+        await LockWhenSpentAsync(totpAuth.Id, policy.MaxLoginAttempts, now);
         return false;
     }
+
+    private Task<int> LockWhenSpentAsync(Guid totpAuthId, int maxAttempts, DateTime now) =>
+        totpAuthRepo.ExecuteUpdateAsync(
+            t =>
+                t.Id == totpAuthId
+                && t.LockedUtc == null
+                && t.FailedCodesSinceLastSuccess >= maxAttempts,
+            u => u.SetProperty(t => t.LockedUtc, now)
+        );
 
     private string EncryptWithSystemKey(string plaintext)
     {

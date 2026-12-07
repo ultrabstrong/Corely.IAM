@@ -299,7 +299,10 @@ What differs from the proposals:
 - T1 and T3 add three columns to `TotpAuths` (`LastUsedTimeStep`, `FailedCodesSinceLastSuccess`,
   `LockedUtc`) in the migration `AddTotpCodeReplayAndLockout`, for all three providers, and regenerate
   both compiled models. The limit reuses `MaxLoginAttempts` and `LockoutCooldownSeconds`, so there is
-  no new setting. A locked out code reads as a wrong one.
+  no new setting. A locked out code reads as a wrong one. Each check first reserves an attempt with
+  one conditional update (under the limit and not locked), so a burst of parallel guesses that all
+  read the row before the lock cannot get past it; `TotpAuthProcessorTests` proves it with a stale
+  read.
 - T1 adds `TimeStepOf` to the public `ITotpProvider`, a breaking change for a host with its own
   implementation; `FederatedSignInCorrelation` gains `IssuerRequired` with a default.
 - Confirming TOTP now records the step of the code that confirmed it, so that code cannot also sign

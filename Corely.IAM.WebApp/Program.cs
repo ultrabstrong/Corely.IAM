@@ -4,6 +4,7 @@ using Corely.IAM.EmailVerifications.Providers;
 using Corely.IAM.Invitations.Providers;
 using Corely.IAM.Platform.Models;
 using Corely.IAM.Security.Providers;
+using Corely.IAM.Web.Configuration;
 using Corely.IAM.Web.Extensions;
 using Corely.IAM.WebApp;
 using Corely.IAM.WebApp.Api;
@@ -53,7 +54,16 @@ builder.Services.AddIAMWeb(options =>
     );
     options.OpenIdIssuer = builder.Configuration[WebAppOpenId.ISSUER_KEY];
     if (options.OpenIdIssuer is not null)
+    {
         options.OAuthNativeClients.Add(WebAppOpenId.TestClient);
+        foreach (
+            var client in builder
+                .Configuration.GetSection(WebAppOpenId.CLIENTS_KEY)
+                .Get<List<OAuthNativeClient>>()
+                ?? []
+        )
+            options.OAuthNativeClients.Add(client);
+    }
 });
 builder.Services.AddIAMWebBlazor<WebAppLinks>();
 builder.Services.AddSingleton<InvitationPreviewStore>();

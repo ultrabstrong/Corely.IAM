@@ -98,7 +98,7 @@
         </a>
         @if (acceptInvitationUrl != null)
         {
-            <a href="@acceptInvitationUrl" class="btn btn-outline-primary w-100 mt-2">
+            <a href="@acceptInvitationUrl.WithReturnUrl(Model.ReturnUrl)" class="btn btn-outline-primary w-100 mt-2">
                 <i class="bi bi-envelope-open"></i> Accept an invitation
             </a>
         }

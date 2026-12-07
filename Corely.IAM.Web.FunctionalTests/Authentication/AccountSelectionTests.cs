@@ -99,6 +99,24 @@ public class AccountSelectionTests : FunctionalTestBase
     }
 
     [Fact]
+    public async Task SelectAccountPage_InvitationLinkCarriesTheReturnUrl()
+    {
+        await CreateAdditionalAccountAsync(SeedData.SecondAccountName);
+        using (var signIn = await SignInAsync())
+            Assert.Equal(HttpStatusCode.Redirect, signIn.StatusCode);
+
+        using var response = await Client.GetAsync(
+            $"{AppRoutes.SelectAccount}?returnUrl={Uri.EscapeDataString(AppRoutes.Authorize)}"
+        );
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains(
+            $"href=\"{WebAppRoutes.AcceptInvitation}?returnUrl={Uri.EscapeDataString(AppRoutes.Authorize)}\"",
+            System.Net.WebUtility.HtmlDecode(html)
+        );
+    }
+
+    [Fact]
     public async Task CreatingAnAccountWithATakenName_ShowsThatTheNameIsTaken()
     {
         await CreateAdditionalAccountAsync(SeedData.SecondAccountName);

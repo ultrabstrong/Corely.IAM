@@ -18,7 +18,7 @@ Sign Up tab and the register form carry `returnUrl`), so a new user lands back o
 
 **Behavior:**
 - Calls `IInvitationService.AcceptInvitationAsync()` with the token
-- On success: switches into the account and lands on `IIamWebLinks.Dashboard`
+- On success: switches into the account and lands on its local `returnUrl` query value when it has one (account selection passes it on, so a sign in started by an app carries on to the app), otherwise on `IIamWebLinks.Dashboard`
 - Error messages mapped from result codes:
     - `InvitationExpiredError` → "This invitation has expired. Ask for a new one."
     - `InvitationRevokedError` → "This invitation has been revoked."

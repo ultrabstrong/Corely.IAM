@@ -288,6 +288,21 @@ Every built finding has a test that failed before its fix, at the tier the repos
 | F1 to F4 | `FederationClientTests`, `FederatedSignInServiceTests`. F1 also reproduced: an RS512 token was accepted |
 | T1 to T3 | `TotpAuthProcessorTests`, `TotpProviderTests` |
 
+**Suite rerun** after the fixes, same plan and harness:
+
+| Test | Before | After |
+|---|---|---|
+| `max_age=1` | Failed | Every automatic check passed, including a later `auth_time` in the second ID token; the screenshot of the second sign in is the suite's manual review step |
+| `prompt=login` | Passed on review | The same: every automatic check passed, screenshot review left |
+| userinfo POST | Failed | Passed |
+| Unsigned request object | Failed | Skipped by the suite, which is its result for a server that refuses request objects as unsupported |
+| Refresh token | Failed (blocked by P4) | Passed |
+| The three redirect URI tests | Passed on review | The same: the error page is shown and nothing is redirected |
+| `prompt=none` signed in, `id_token_hint` | Failed by design | The same (P8) |
+
+Everything else passed as before, with the same warnings (P7's email claims, no `name` or `acr`, and
+the access token in a userinfo POST body). Key rotation was not run.
+
 What differs from the proposals:
 
 - P10 and F1 were expected to be guards only, since the keys are asymmetric. Both reproduced: the same

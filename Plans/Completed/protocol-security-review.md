@@ -1,8 +1,9 @@
 # Security review of the protocol implementations
 
 **Status:** all four areas reviewed, decided and built, except P7 and P8, kept with the reasons
-below. Unreleased: Corely.IAM, both compiled models and
-the migration tool 8.2.0, Corely.IAM.Web 12.2.0.
+below. Released as Corely.IAM, both compiled models and the migration tool 8.2.0, and Corely.IAM.Web
+12.2.0. F3 is unproven against Facebook itself: no app had Facebook sign in live, so the owner
+released without a real sign in, and the first one shows whether Facebook accepts both requests.
 
 | Severity | Findings |
 |---|---|

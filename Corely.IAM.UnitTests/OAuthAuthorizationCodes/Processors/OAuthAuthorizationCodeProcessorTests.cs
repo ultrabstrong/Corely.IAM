@@ -69,7 +69,8 @@ public class OAuthAuthorizationCodeProcessorTests
 
     private async Task<(UserEntity User, AccountEntity Account)> SignInAsync(
         bool withAccount = true,
-        Guid? authTokenId = null
+        Guid? authTokenId = null,
+        string username = "alice"
     )
     {
         var account = await _serviceFactory
@@ -91,8 +92,8 @@ public class OAuthAuthorizationCodeProcessorTests
                 new UserEntity
                 {
                     Id = Guid.CreateVersion7(),
-                    Username = "alice",
-                    Email = "alice@example.com",
+                    Username = username,
+                    Email = $"{username}@example.com",
                     EmailVerifiedUtc = _time.GetUtcNow().UtcDateTime,
                     SymmetricKeys = [],
                     AsymmetricKeys =
@@ -304,6 +305,207 @@ public class OAuthAuthorizationCodeProcessorTests
         Assert.NotEqual("browser-device", session.DeviceId);
         Assert.Equal("Safari", SessionDevice.FromStoredValue(session.Device)!.Browser);
         Assert.Equal("198.51.100.4", session.IpAddress);
+    }
+
+    private async Task<AuthTokenEntity> SessionOfAsync(RedeemOAuthAuthorizationCodeResult result)
+    {
+        var tokenId = Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(result.AuthToken).Id);
+        return (
+            await _serviceFactory
+                .GetRequiredService<IRepo<AuthTokenEntity>>()
+                .GetAsync(t => t.Id == tokenId)
+        )!;
+    }
+
+    private async Task<RedeemOAuthAuthorizationCodeResult> SignInOnDeviceAsync(
+        string? deviceId,
+        string clientId = CLIENT_ID
+    )
+    {
+        var issued = await _processor.IssueAsync(IssueRequest() with { OAuthClientId = clientId });
+        var result = await _processor.RedeemAsync(
+            RedeemRequest(issued.Code!) with
+            {
+                OAuthClientId = clientId,
+                DeviceId = deviceId,
+            }
+        );
+        Assert.Equal(RedeemOAuthAuthorizationCodeResultCode.Success, result.ResultCode);
+        return result;
+    }
+
+    private async Task EnterAnotherAccountAsync(UserEntity user)
+    {
+        var account = await _serviceFactory
+            .GetRequiredService<IRepo<AccountEntity>>()
+            .CreateAsync(
+                new AccountEntity
+                {
+                    Id = Guid.CreateVersion7(),
+                    AccountName = "globex",
+                    Users = [],
+                }
+            );
+        var userRepo = _serviceFactory.GetRequiredService<IRepo<UserEntity>>();
+        var stored = await userRepo.GetAsync(
+            u => u.Id == user.Id,
+            include: q => q.Include(u => u.Accounts)
+        );
+        stored!.Accounts!.Add(account);
+        await userRepo.UpdateAsync(stored);
+        _serviceFactory
+            .GetRequiredService<IUserContextSetter>()
+            .SetUserContext(
+                new UserContext(
+                    new User
+                    {
+                        Id = user.Id,
+                        Username = user.Username,
+                        Email = user.Email,
+                    },
+                    new Account { Id = account.Id, AccountName = account.AccountName },
+                    "browser-device",
+                    [new Account { Id = account.Id, AccountName = account.AccountName }],
+                    null
+                )
+            );
+    }
+
+    [Fact]
+    public async Task Redeem_WithADeviceId_KeepsItScopedToTheClient()
+    {
+        await SignInAsync();
+
+        var session = await SessionOfAsync(await SignInOnDeviceAsync("phone-1"));
+
+        Assert.Equal($"oauth:{CLIENT_ID}:phone-1", session.DeviceId);
+    }
+
+    [Fact]
+    public async Task Redeem_OnTheSameDevice_RevokesTheEarlierSession()
+    {
+        await SignInAsync();
+        var first = await SessionOfAsync(await SignInOnDeviceAsync("phone-1"));
+
+        var second = await SignInOnDeviceAsync("phone-1");
+
+        Assert.Equal(1, second.ReplacedSessions);
+        var earlier = await _serviceFactory
+            .GetRequiredService<IRepo<AuthTokenEntity>>()
+            .GetAsync(t => t.Id == first.Id);
+        Assert.NotNull(earlier!.RevokedUtc);
+        Assert.Null((await SessionOfAsync(second)).RevokedUtc);
+    }
+
+    [Fact]
+    public async Task Redeem_OnTheSameDevice_InAnotherAccount_RevokesTheEarlierSession()
+    {
+        var (user, _) = await SignInAsync();
+        var first = await SessionOfAsync(await SignInOnDeviceAsync("phone-1"));
+        await EnterAnotherAccountAsync(user);
+
+        var second = await SignInOnDeviceAsync("phone-1");
+
+        Assert.Equal(1, second.ReplacedSessions);
+        Assert.NotNull(
+            (
+                await _serviceFactory
+                    .GetRequiredService<IRepo<AuthTokenEntity>>()
+                    .GetAsync(t => t.Id == first.Id)
+            )!.RevokedUtc
+        );
+    }
+
+    [Fact]
+    public async Task Redeem_OnAnotherDevice_LeavesTheEarlierSession()
+    {
+        await SignInAsync();
+        var first = await SessionOfAsync(await SignInOnDeviceAsync("phone-1"));
+
+        var second = await SignInOnDeviceAsync("phone-2");
+
+        Assert.Equal(0, second.ReplacedSessions);
+        Assert.Null(
+            (
+                await _serviceFactory
+                    .GetRequiredService<IRepo<AuthTokenEntity>>()
+                    .GetAsync(t => t.Id == first.Id)
+            )!.RevokedUtc
+        );
+    }
+
+    [Fact]
+    public async Task Redeem_WithoutADeviceId_LeavesEarlierSessions()
+    {
+        await SignInAsync();
+        var first = await SessionOfAsync(await SignInOnDeviceAsync(null));
+
+        var second = await SignInOnDeviceAsync(null);
+
+        Assert.Equal(0, second.ReplacedSessions);
+        Assert.NotEqual(first.DeviceId, (await SessionOfAsync(second)).DeviceId);
+        Assert.Null(
+            (
+                await _serviceFactory
+                    .GetRequiredService<IRepo<AuthTokenEntity>>()
+                    .GetAsync(t => t.Id == first.Id)
+            )!.RevokedUtc
+        );
+    }
+
+    [Fact]
+    public async Task Redeem_ForAnotherClient_OnTheSameDevice_LeavesTheFirstClientsSession()
+    {
+        await SignInAsync();
+        var first = await SessionOfAsync(await SignInOnDeviceAsync("phone-1"));
+
+        var other = await SignInOnDeviceAsync("phone-1", "other-app");
+
+        Assert.Equal(0, other.ReplacedSessions);
+        Assert.NotEqual(first.DeviceId, (await SessionOfAsync(other)).DeviceId);
+        Assert.Null(
+            (
+                await _serviceFactory
+                    .GetRequiredService<IRepo<AuthTokenEntity>>()
+                    .GetAsync(t => t.Id == first.Id)
+            )!.RevokedUtc
+        );
+    }
+
+    [Fact]
+    public async Task Redeem_ForAnotherUser_OnTheSameDevice_LeavesTheFirstUsersSession()
+    {
+        await SignInAsync();
+        var first = await SessionOfAsync(await SignInOnDeviceAsync("phone-1"));
+        await SignInAsync(username: "bob");
+
+        var other = await SignInOnDeviceAsync("phone-1");
+
+        Assert.Equal(0, other.ReplacedSessions);
+        Assert.Null(
+            (
+                await _serviceFactory
+                    .GetRequiredService<IRepo<AuthTokenEntity>>()
+                    .GetAsync(t => t.Id == first.Id)
+            )!.RevokedUtc
+        );
+    }
+
+    [Fact]
+    public async Task Redeem_RefusesAnInvalidDeviceId()
+    {
+        await SignInAsync();
+        var code = await IssueCodeAsync();
+
+        var result = await _processor.RedeemAsync(
+            RedeemRequest(code) with
+            {
+                DeviceId = "phone 1",
+            }
+        );
+
+        Assert.Equal(RedeemOAuthAuthorizationCodeResultCode.ValidationError, result.ResultCode);
+        Assert.Null(result.AuthToken);
     }
 
     [Fact]

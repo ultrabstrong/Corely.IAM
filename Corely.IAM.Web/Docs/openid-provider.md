@@ -78,8 +78,8 @@ response carries `Cache-Control: no-store`.
    with a link for a browser without one. A host CSP of `form-action 'self'` would otherwise block the
    last hop to a private use scheme. The redirect carries `code`, `state` and `iss`.
 6. The app posts the code, its `redirect_uri`, `client_id` and the PKCE `code_verifier` to
-   `/oauth/token` within 60 seconds. A code works once; presenting it again ends the session it
-   started.
+   `/oauth/token` within 60 seconds, with an optional `device_id` (see [Sessions](#sessions)). A
+   code works once; presenting it again ends the session it started.
 7. The answer is `access_token`, `token_type`, `expires_in`, `refresh_token`, `id_token` (with
    `openid`) and `scope`. The access token is an IAM session token: send it as
    `Authorization: Bearer` to the host's API, renew it with the `refresh_token` grant, and end it with
@@ -101,6 +101,26 @@ The code starts a new session with its own device id, so the app lists and is re
 browser it came through: users see it in "Where you're signed in" on their profile. App sessions last
 the native session lifetime and idle timeout, 90 and 30 days by default, rather than the browser's;
 see [Platform](../../Corely.IAM/Docs/platform.md#where-security-settings-come-from).
+
+Without a `device_id` every code starts a session of its own, so an app that signs in again, or is
+reinstalled, leaves its earlier sessions listed until they expire. An app that sends one keeps one
+session per phone: the new session ends any earlier unrevoked session of the same user, app and
+`device_id`, in any account, refresh tokens included, and leaves other apps and other users alone.
+The ending is audited as `RevokeReplacedDeviceSessions`, an Update on the user (see
+[Auditing](../../Corely.IAM/Docs/auditing.md)). Refreshing keeps the device id.
+
+```http
+POST /oauth/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=authorization_code&code=...&redirect_uri=...&client_id=app&code_verifier=...&device_id=7f3c9a1e-5b2d-4c8e-9a61-2f0d4b7e8c15
+```
+
+`device_id` is 1 to 128 characters from `A` to `Z`, `a` to `z`, `0` to `9`, `-`, `.`, `_` and `~`;
+anything else is `invalid_request`, and an empty value counts as omitted. Generate it once per
+install (a random UUID kept in the app's secure storage) and send it with every code. The session
+stores it as `oauth:{client_id}:{device_id}`, so it never matches another app's device id or a
+browser's device cookie.
 
 The session describes the phone, not the app: the device is read in the phone's browser at
 `/oauth/authorize`, since the token request comes from the app's HTTP library.

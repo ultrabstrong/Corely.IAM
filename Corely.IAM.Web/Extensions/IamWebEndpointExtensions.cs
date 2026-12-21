@@ -211,7 +211,8 @@ public static class IamWebEndpointExtensions
                         form["client_id"].ToString(),
                         form["redirect_uri"].ToString(),
                         form["code_verifier"].ToString(),
-                        options.Value.OpenIdIssuer!
+                        options.Value.OpenIdIssuer!,
+                        form["device_id"].ToString() is { Length: > 0 } deviceId ? deviceId : null
                     )
                 );
                 return redeemed.ResultCode == RedeemOAuthAuthorizationCodeResultCode.Success

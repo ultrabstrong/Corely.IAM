@@ -1,3 +1,5 @@
+using System.IdentityModel.Tokens.Jwt;
+using Corely.IAM.Audits.Entities;
 using Corely.IAM.IntegrationTests.Infrastructure;
 using Corely.IAM.Models;
 using Corely.IAM.OAuthAuthorizationCodes.Entities;
@@ -28,8 +30,11 @@ public class OpenIdProviderTests : IAsyncLifetime
     public ValueTask DisposeAsync() => _scenario.DisposeAsync();
 
     private Task<string> IssueCodeAsync(params string[] scopes) =>
+        IssueCodeAsync(_scenario.DirectMemberUsername, CLIENT_ID, scopes);
+
+    private Task<string> IssueCodeAsync(string username, string clientId, params string[] scopes) =>
         _scenario.ActAsAsync(
-            _scenario.DirectMemberUsername,
+            username,
             _scenario.AccountId,
             async services =>
             {
@@ -37,7 +42,7 @@ public class OpenIdProviderTests : IAsyncLifetime
                     .GetRequiredService<IOpenIdProviderService>()
                     .IssueOAuthAuthorizationCodeAsync(
                         new IssueOAuthAuthorizationCodeRequest(
-                            CLIENT_ID,
+                            clientId,
                             REDIRECT_URI,
                             CHALLENGE,
                             scopes,
@@ -49,20 +54,99 @@ public class OpenIdProviderTests : IAsyncLifetime
             }
         );
 
-    private Task<RedeemOAuthAuthorizationCodeResult> RedeemAsync(string code) =>
+    private Task<RedeemOAuthAuthorizationCodeResult> RedeemAsync(
+        string code,
+        string clientId = CLIENT_ID,
+        string? deviceId = null
+    ) =>
         _scenario.Host.WithScopeAsync(services =>
             services
                 .GetRequiredService<IOpenIdProviderService>()
                 .RedeemOAuthAuthorizationCodeAsync(
                     new RedeemOAuthAuthorizationCodeRequest(
                         code,
-                        CLIENT_ID,
+                        clientId,
                         REDIRECT_URI,
                         VERIFIER,
-                        ISSUER
+                        ISSUER,
+                        deviceId
                     )
                 )
         );
+
+    private async Task<AuthTokenEntity> SignInOnDeviceAsync(
+        string username,
+        string clientId,
+        string deviceId
+    )
+    {
+        var redeemed = await RedeemAsync(
+            await IssueCodeAsync(username, clientId),
+            clientId,
+            deviceId
+        );
+        Assert.Equal(RedeemOAuthAuthorizationCodeResultCode.Success, redeemed.ResultCode);
+        var tokenId = Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(redeemed.AuthToken).Id);
+        return await TokenAsync(tokenId);
+    }
+
+    private Task<AuthTokenEntity> TokenAsync(Guid tokenId) =>
+        _scenario.Host.QueryAsync(db =>
+            db.AuthTokens.AsNoTracking().SingleAsync(t => t.Id == tokenId)
+        );
+
+    [Fact]
+    public async Task ADevice_KeepsOneSession_PerUserAndClient()
+    {
+        var first = await SignInOnDeviceAsync(_scenario.DirectMemberUsername, CLIENT_ID, "phone-1");
+        var otherClient = await SignInOnDeviceAsync(
+            _scenario.DirectMemberUsername,
+            "other-app",
+            "phone-1"
+        );
+        var otherUser = await SignInOnDeviceAsync(_scenario.OwnerUsername, CLIENT_ID, "phone-1");
+
+        var second = await SignInOnDeviceAsync(
+            _scenario.DirectMemberUsername,
+            CLIENT_ID,
+            "phone-1"
+        );
+
+        Assert.NotNull((await TokenAsync(first.Id)).RevokedUtc);
+        Assert.Null((await TokenAsync(otherClient.Id)).RevokedUtc);
+        Assert.Null((await TokenAsync(otherUser.Id)).RevokedUtc);
+        Assert.Null(second.RevokedUtc);
+        Assert.Equal(first.DeviceId, second.DeviceId);
+        var revocation = await _scenario.Host.QueryAsync(db =>
+            db.Set<AuditEntryEntity>()
+                .AsNoTracking()
+                .SingleAsync(e =>
+                    e.Operation
+                    == OpenIdProviderServiceAuditDecorator.REVOKE_REPLACED_DEVICE_SESSIONS_OPERATION
+                )
+        );
+        Assert.Equal(_scenario.DirectMemberUserId, revocation.ActorUserId);
+        Assert.Equal(AuthAction.Update, revocation.Action);
+    }
+
+    [Fact]
+    public async Task ADevicesSession_KeepsItsDeviceId_WhenRenewed()
+    {
+        var redeemed = await RedeemAsync(await IssueCodeAsync(), deviceId: "phone-1");
+
+        _scenario.Host.TimeProvider.AdvanceSeconds(60);
+        var renewed = await _scenario.Host.WithScopeAsync(services =>
+            services
+                .GetRequiredService<IAuthenticationService>()
+                .RenewAuthTokenAsync(new RenewAuthTokenRequest(redeemed.RefreshToken!, CLIENT_ID))
+        );
+
+        Assert.Equal(RenewAuthTokenResultCode.Success, renewed.ResultCode);
+        Assert.Equal(
+            $"oauth:{CLIENT_ID}:phone-1",
+            (await TokenAsync(renewed.AuthTokenId!.Value)).DeviceId
+        );
+    }
 
     private Task<int> CodeCountAsync() =>
         _scenario.Host.QueryAsync(db => db.Set<OAuthAuthorizationCodeEntity>().CountAsync());

@@ -76,6 +76,72 @@ public class OpenIdProviderServiceAuditDecoratorTests
     }
 
     [Fact]
+    public async Task RedeemCode_ThatReplacesADevicesSession_RecordsTheRevocation_AsTheUser()
+    {
+        var userId = Guid.CreateVersion7();
+        _inner
+            .Setup(s =>
+                s.RedeemOAuthAuthorizationCodeAsync(It.IsAny<RedeemOAuthAuthorizationCodeRequest>())
+            )
+            .ReturnsAsync(
+                new RedeemOAuthAuthorizationCodeResult(
+                    RedeemOAuthAuthorizationCodeResultCode.Success,
+                    ""
+                )
+                {
+                    UserId = userId,
+                    ReplacedSessions = 1,
+                }
+            );
+
+        await _decorator.RedeemOAuthAuthorizationCodeAsync(
+            new RedeemOAuthAuthorizationCodeRequest(
+                "c",
+                "app",
+                "https://a/cb",
+                "v",
+                "https://i",
+                "phone-1"
+            )
+        );
+
+        Assert.Equal(2, _auditProvider.Calls.Count);
+        var revocation = _auditProvider.Calls[1];
+        Assert.Equal(
+            OpenIdProviderServiceAuditDecorator.REVOKE_REPLACED_DEVICE_SESSIONS_OPERATION,
+            revocation.Operation
+        );
+        Assert.Equal(AuthAction.Update, revocation.Call.Action);
+        Assert.Equal(User.RESOURCE_TYPE, revocation.Call.ResourceType);
+        Assert.Equal(Guid.Empty, revocation.Call.AccountId);
+        Assert.Equal(userId, revocation.Outcome!.ActorUserId);
+    }
+
+    [Fact]
+    public async Task RedeemCode_ThatReplacesNothing_RecordsOnlyTheRedemption()
+    {
+        _inner
+            .Setup(s =>
+                s.RedeemOAuthAuthorizationCodeAsync(It.IsAny<RedeemOAuthAuthorizationCodeRequest>())
+            )
+            .ReturnsAsync(
+                new RedeemOAuthAuthorizationCodeResult(
+                    RedeemOAuthAuthorizationCodeResultCode.Success,
+                    ""
+                )
+                {
+                    UserId = Guid.CreateVersion7(),
+                }
+            );
+
+        await _decorator.RedeemOAuthAuthorizationCodeAsync(
+            new RedeemOAuthAuthorizationCodeRequest("c", "app", "https://a/cb", "v", "https://i")
+        );
+
+        Assert.Single(_auditProvider.Calls);
+    }
+
+    [Fact]
     public async Task UserInfo_RecordsARead()
     {
         _inner

@@ -123,6 +123,15 @@ internal class OAuthAuthorizationCodeProcessor(
             );
         }
 
+        var validation = validationProvider.ValidateAndLog(request);
+        if (!validation.IsValid)
+        {
+            return RedeemOAuthAuthorizationCodeResult.Failed(
+                RedeemOAuthAuthorizationCodeResultCode.ValidationError,
+                validation.Message
+            );
+        }
+
         if (!OAuthAuthorizationCode.TryParse(request.Code, out var code))
             return Refused(RedeemOAuthAuthorizationCodeResultCode.InvalidCodeError, null);
 
@@ -158,7 +167,7 @@ internal class OAuthAuthorizationCodeProcessor(
         var issued = await authenticationProvider.GetUserAuthTokenAsync(
             new GetUserAuthTokenRequest(
                 entity.UserId,
-                Guid.CreateVersion7().ToString(),
+                request.SessionDeviceId() ?? Guid.CreateVersion7().ToString(),
                 entity.AccountId,
                 OAuthClientId: entity.OAuthClientId,
                 Device: SessionDevice.FromStoredValue(entity.Device),
@@ -181,7 +190,11 @@ internal class OAuthAuthorizationCodeProcessor(
             return Refused(
                 RedeemOAuthAuthorizationCodeResultCode.CodeAlreadyRedeemedError,
                 entity.Id
-            );
+            ) with
+            {
+                UserId = entity.UserId,
+                ReplacedSessions = issued.ReplacedSessions,
+            };
         }
 
         var scopes = entity.Scopes();
@@ -200,10 +213,11 @@ internal class OAuthAuthorizationCodeProcessor(
             : null;
 
         logger.LogInformation(
-            "Redeemed authorization code {CodeId} for client {ClientId} as session token {TokenId}",
+            "Redeemed authorization code {CodeId} for client {ClientId} as session token {TokenId}, replacing {Replaced} earlier session token(s) of the device",
             entity.Id,
             entity.OAuthClientId,
-            issued.TokenId
+            issued.TokenId,
+            issued.ReplacedSessions
         );
         return new RedeemOAuthAuthorizationCodeResult(
             RedeemOAuthAuthorizationCodeResultCode.Success,
@@ -213,7 +227,11 @@ internal class OAuthAuthorizationCodeProcessor(
             issued.RefreshExpiresUtc,
             idToken,
             scopes
-        );
+        )
+        {
+            UserId = entity.UserId,
+            ReplacedSessions = issued.ReplacedSessions,
+        };
     }
 
     private async Task EndSessionsOfAsync(Guid codeId)

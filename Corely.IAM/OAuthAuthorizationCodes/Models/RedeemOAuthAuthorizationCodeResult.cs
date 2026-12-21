@@ -10,6 +10,9 @@ public record RedeemOAuthAuthorizationCodeResult(
     IReadOnlyList<string>? Scopes = null
 )
 {
+    internal Guid? UserId { get; init; }
+    internal int ReplacedSessions { get; init; }
+
     internal static RedeemOAuthAuthorizationCodeResult Failed(
         RedeemOAuthAuthorizationCodeResultCode resultCode,
         string message

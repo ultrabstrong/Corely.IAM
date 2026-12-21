@@ -109,7 +109,7 @@ unlinking an identity provider. A password reset through recovery ends every ses
 
 ## Session Management
 
-Tracked auth tokens are the backing store for user sessions. Each active row in `AuthTokens` represents one active session for a `(user, signed-in account, device)` combination. API key sessions live in the same table.
+Tracked auth tokens are the backing store for user sessions. Each active row in `AuthTokens` represents one active session for a `(user, signed-in account, device)` combination: signing in again with the same device id revokes the earlier session. An OAuth app's session is one per `(user, app, device)` instead, whatever the account, and only when the app sends a device id; see `RedeemOAuthAuthorizationCodeRequest.DeviceId`. API key sessions live in the same table.
 
 ```csharp
 var sessions = await authenticationService.ListSessionsAsync();

@@ -15,6 +15,8 @@ internal class OpenIdProviderServiceAuditDecorator(
 ) : IOpenIdProviderService
 {
     private const string SERVICE = nameof(IOpenIdProviderService);
+    internal const string REVOKE_REPLACED_DEVICE_SESSIONS_OPERATION =
+        "RevokeReplacedDeviceSessions";
 
     public Task<IssueOAuthAuthorizationCodeResult> IssueOAuthAuthorizationCodeAsync(
         IssueOAuthAuthorizationCodeRequest request
@@ -25,10 +27,11 @@ internal class OpenIdProviderServiceAuditDecorator(
             r => AuditOutcome.Of(r.ResultCode)
         );
 
-    public Task<RedeemOAuthAuthorizationCodeResult> RedeemOAuthAuthorizationCodeAsync(
+    public async Task<RedeemOAuthAuthorizationCodeResult> RedeemOAuthAuthorizationCodeAsync(
         RedeemOAuthAuthorizationCodeRequest request
-    ) =>
-        auditProvider.RecordAsync(
+    )
+    {
+        var result = await auditProvider.RecordAsync(
             new AuditCall(SERVICE, AuthAction.Execute, User.RESOURCE_TYPE)
             {
                 AccountId = Guid.Empty,
@@ -36,6 +39,18 @@ internal class OpenIdProviderServiceAuditDecorator(
             () => inner.RedeemOAuthAuthorizationCodeAsync(request),
             r => AuditOutcome.Of(r.ResultCode)
         );
+        if (result is { ReplacedSessions: > 0 })
+            await auditProvider.RecordAsync(
+                new AuditCall(SERVICE, AuthAction.Update, User.RESOURCE_TYPE)
+                {
+                    AccountId = Guid.Empty,
+                },
+                () => Task.FromResult(result),
+                r => new AuditOutcome(AuditEntry.SUCCESS_RESULT_CODE) { ActorUserId = r.UserId },
+                REVOKE_REPLACED_DEVICE_SESSIONS_OPERATION
+            );
+        return result;
+    }
 
     public Task<RetrieveSingleResult<OpenIdUserInfo>> GetUserInfoAsync() =>
         auditProvider.RecordAsync(

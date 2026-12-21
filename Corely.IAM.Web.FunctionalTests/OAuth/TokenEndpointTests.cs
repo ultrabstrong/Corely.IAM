@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Corely.IAM.Security.Providers;
 using Corely.IAM.Web.FunctionalTests.Infrastructure;
 using Microsoft.IdentityModel.Tokens;
 
@@ -38,6 +39,61 @@ public class TokenEndpointTests : OAuthTestBase
         Assert.Equal(ISSUER, idToken.Issuer);
         Assert.Equal(CLIENT_ID, idToken.Audiences.Single());
         Assert.Equal(OwnerUserId.ToString(), idToken.Subject);
+    }
+
+    private Task<HttpResponseMessage> RedeemOnDeviceAsync(string code, string deviceId) =>
+        PostTokenAsync(
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "authorization_code",
+                ["code"] = code,
+                ["redirect_uri"] = REDIRECT_URI,
+                ["client_id"] = CLIENT_ID,
+                ["code_verifier"] = VERIFIER,
+                ["device_id"] = deviceId,
+            }
+        );
+
+    private static async Task<string> DeviceIdClaimAsync(HttpResponseMessage response) =>
+        new JwtSecurityTokenHandler()
+            .ReadJwtToken((await JsonAsync(response)).GetProperty("access_token").GetString())
+            .Claims.Single(c => c.Type == SessionTokenProvider.DEVICE_ID_CLAIM)
+            .Value;
+
+    [Fact]
+    public async Task TheDeviceId_SentWithTheCode_NamesTheSession()
+    {
+        var code = await CodeThroughSignInAsync();
+
+        using var response = await RedeemOnDeviceAsync(code, "phone-1");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal($"oauth:{CLIENT_ID}:phone-1", await DeviceIdClaimAsync(response));
+    }
+
+    [Fact]
+    public async Task AnEmptyDeviceId_IsTreatedAsOmitted()
+    {
+        var code = await CodeThroughSignInAsync();
+
+        using var response = await RedeemOnDeviceAsync(code, "");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False((await DeviceIdClaimAsync(response)).StartsWith("oauth:"));
+    }
+
+    [Fact]
+    public async Task AnInvalidDeviceId_IsAnInvalidRequest()
+    {
+        var code = await CodeThroughSignInAsync();
+
+        using var response = await RedeemOnDeviceAsync(code, "phone 1");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(
+            "invalid_request",
+            (await JsonAsync(response)).GetProperty("error").GetString()
+        );
     }
 
     [Fact]

@@ -70,16 +70,36 @@ internal class AuthenticationProvider(
         )
             return SessionNotContinued(continued.Id);
 
-        var signedInAccountId = tokenIssueContext.Context!.SignedInAccount?.Id;
-        await sessionTokenProvider.RevokeActiveAsync(t =>
-            t.UserId == request.UserId
-            && t.AccountId == signedInAccountId
-            && t.DeviceId == request.DeviceId
-            && t.Id != tokenId
+        var replaced = await RevokeReplacedSessionsAsync(
+            request,
+            tokenIssueContext.Context!.SignedInAccount?.Id,
+            tokenId
         );
 
-        return issued;
+        return issued with
+        {
+            ReplacedSessions = replaced,
+        };
     }
+
+    private Task<int> RevokeReplacedSessionsAsync(
+        GetUserAuthTokenRequest request,
+        Guid? signedInAccountId,
+        Guid tokenId
+    ) =>
+        request.OAuthClientId is { } oauthClientId
+            ? sessionTokenProvider.RevokeActiveAsync(t =>
+                t.UserId == request.UserId
+                && t.OAuthClientId == oauthClientId
+                && t.DeviceId == request.DeviceId
+                && t.Id != tokenId
+            )
+            : sessionTokenProvider.RevokeActiveAsync(t =>
+                t.UserId == request.UserId
+                && t.AccountId == signedInAccountId
+                && t.DeviceId == request.DeviceId
+                && t.Id != tokenId
+            );
 
     private UserAuthTokenResult SessionNotContinued(Guid continuedTokenId)
     {

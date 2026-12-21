@@ -24,6 +24,8 @@ internal record UserAuthTokenResult(
     DateTime? RefreshExpiresUtc = null
 )
 {
+    internal int ReplacedSessions { get; init; }
+
     internal static UserAuthTokenResult Failed(UserAuthTokenResultCode resultCode) =>
         new(resultCode, null, null, null, null, []);
 }

@@ -19,6 +19,26 @@ internal static class ReauthenticationResultCodeExtensions
                 _ => throw Unmapped(resultCode),
             };
 
+        public ModifyResultCode ToModifyResultCode() =>
+            resultCode switch
+            {
+                ReauthenticationResultCode.Success => ModifyResultCode.Success,
+                ReauthenticationResultCode.BasicAuthNotFoundError =>
+                    ModifyResultCode.BasicAuthNotFoundError,
+                ReauthenticationResultCode.InvalidCurrentPasswordError =>
+                    ModifyResultCode.InvalidCurrentPasswordError,
+                ReauthenticationResultCode.UserLockedError => ModifyResultCode.UserLockedError,
+                ReauthenticationResultCode.SecondFactorRequiredError =>
+                    ModifyResultCode.SecondFactorRequiredError,
+                ReauthenticationResultCode.InvalidSecondFactorError =>
+                    ModifyResultCode.InvalidSecondFactorError,
+                ReauthenticationResultCode.FederatedSignInRequiredError =>
+                    ModifyResultCode.FederatedSignInRequiredError,
+                ReauthenticationResultCode.NoReauthenticationMethodError =>
+                    ModifyResultCode.NoReauthenticationMethodError,
+                _ => throw Unmapped(resultCode),
+            };
+
         public ModifyPasswordResultCode ToModifyPasswordResultCode() =>
             resultCode switch
             {

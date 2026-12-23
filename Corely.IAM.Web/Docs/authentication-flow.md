@@ -58,7 +58,7 @@ user whose email is not confirmed (after two factor, when the user has it) retur
 1. The challenge token is stored in `TempData` and the user is redirected to `/verify-email`, which
    names the address and offers Resend, counting down the wait between links
 2. The host's sender delivers a link to `/confirm-email?token=`. Opening it changes nothing; the page
-   asks "Confirm my email" or "I didn't sign up", each a post. Confirming signs nobody in; refusing
+   asks "Confirm my email" or "This wasn't me", each a post. Confirming signs nobody in; refusing
    removes the unconfirmed user (one that owns an account is kept, signed out, with its link dead)
 3. The waiting page checks the status every few seconds (`email-verification.js`) and, once
    confirmed, posts `IAuthenticationService.CompleteEmailVerificationAsync()`: cookies are set and the
@@ -66,7 +66,8 @@ user whose email is not confirmed (after two factor, when the user has it) retur
 4. A sign in that expired goes back to `/signin`
 
 Opening the link does nothing by itself, so a mail scanner that opens it first confirms nothing, and
-"I didn't sign up" lets the owner of an address remove a sign up someone else made with it.
+"This wasn't me" lets the owner of an address remove a sign up someone else made with it. For a user
+changing a confirmed email, the same page confirms the change, and refusing only cancels it.
 
 Hosts add to the waiting page through the empty `Pages/Authentication/_VerifyEmailAssist.cshtml`
 partial, as the reference app does to open its email preview.
@@ -89,7 +90,8 @@ bundled in the package, so no button needs an outside image source. See
 5. Anything refused: an error page with a way back, and no cookie changes
 
 The same pages link and prove it is you: the profile's Linked Accounts section starts
-`?purpose=link`, and the key panel starts `?purpose=reauthenticate`, each returning to its own page.
+`?purpose=link`, and the key panel and an email change on the profile start
+`?purpose=reauthenticate`, each returning to its own page.
 
 The callback is the one GET that changes state when another site started it, as OAuth requires of a
 redirection endpoint. It acts only on a response that matches the correlation cookie set by this

@@ -37,7 +37,7 @@ internal sealed class EmailVerificationSender(IMailer mailer) : IEmailVerificati
 }
 ```
 
-Corely.IAM.Web's page for the link asks "Confirm my email" or "I didn't sign up"; opening the link
+Corely.IAM.Web's page for the link asks "Confirm my email" or "This wasn't me"; opening the link
 alone changes nothing. Confirming confirms the user as it stands. Refusing calls
 `RejectEmailVerificationAsync`, which, for a link still pending and while confirmation is required,
 deletes the unconfirmed user. Otherwise, or when it belongs to any account, the user is kept
@@ -62,8 +62,21 @@ by default, and applies only while a sender is registered. While it applies:
 4. Joining an account needs a confirmed email: accepting an invitation, `RegisterUserWithAccountAsync`
    and `RegisterAccountAsync` return `EmailNotVerifiedError` for an unconfirmed user.
 
-Changing a user's email clears the confirmation and invalidates pending links. A link confirms only
-while the user's email still equals the address it was sent to (`EmailChangedError` otherwise).
+## Changing an email
+
+`IModificationService.ModifyUserAsync` changes an email only with [proof that it is the
+user](modification.md). While a sender is registered, a confirmed email then stays in use, for sign in,
+recovery and everything else, until the link sent to the new address is confirmed. `VerifyEmailAsync`
+swaps the email and leaves it confirmed, keeping the password and two factor.
+
+- **Taken since**: `EmailExistsError` when another user took the address after the link was sent
+- **Replaced**: requesting another change invalidates the last link
+- **Refused**: `RejectEmailVerificationAsync` cancels the change, sets `EmailChangeCancelled` and leaves the user and its sessions alone
+- **Password recovery**: completing one cancels a pending change
+
+An unconfirmed email, or any email with no sender registered, changes at once. That clears the
+confirmation and invalidates pending links. A link sent to an unconfirmed user confirms only while the
+user's email still equals the address it was sent to (`EmailChangedError` otherwise).
 
 ## Confirmed without a link
 
@@ -113,5 +126,6 @@ upgrade are confirmed by its migration.
 | `EmailVerificationNotFoundError` | Token malformed or unknown |
 | `EmailVerificationExpiredError` | The link expired |
 | `EmailVerificationAlreadyUsedError` | Used, and the email is no longer confirmed |
-| `EmailVerificationInvalidatedError` | A newer link replaced this one |
+| `EmailVerificationInvalidatedError` | A newer link replaced this one, or the email change was cancelled |
 | `EmailChangedError` | The user's email changed after the link was sent |
+| `EmailExistsError` | Another user took the new email after the link was sent |

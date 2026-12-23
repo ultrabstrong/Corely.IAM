@@ -12,6 +12,8 @@ Self-service user profile page. No permission gates: any authenticated user can 
 
 ### Profile Section
 - **Edit fields**: username, email (toggleable edit mode)
+- **Email change**: asks for the current password, and a second factor through `SecondFactorInput` when the user has one. A user with no password signs in again with a linked identity first, and comes back to the edit form
+- **Pending change**: with a link sender, a confirmed email stays in use and the page says a link was sent to the new one
 - **Delete account**: confirmation modal, redirects to `/signout`
 
 ### Accounts Section

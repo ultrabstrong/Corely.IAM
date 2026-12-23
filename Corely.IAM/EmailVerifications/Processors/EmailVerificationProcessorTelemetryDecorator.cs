@@ -14,6 +14,16 @@ internal class EmailVerificationProcessorTelemetryDecorator(
     public Task<RequestEmailVerificationResult> RequestForUserAsync(Guid userId) =>
         logger.ExecuteWithLoggingAsync(NAME, userId, () => inner.RequestForUserAsync(userId));
 
+    public Task<RequestEmailVerificationResult> RequestEmailChangeAsync(
+        Guid userId,
+        string newEmail
+    ) =>
+        logger.ExecuteWithLoggingAsync(
+            NAME,
+            userId,
+            () => inner.RequestEmailChangeAsync(userId, newEmail)
+        );
+
     public Task<RequestEmailVerificationResult> RequestForChallengeAsync(string challengeToken) =>
         logger.ExecuteWithLoggingAsync(NAME, () => inner.RequestForChallengeAsync(challengeToken));
 

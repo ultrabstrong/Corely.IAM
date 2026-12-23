@@ -1,7 +1,9 @@
 using System.Net;
 using Corely.IAM.Models;
 using Corely.IAM.Platform.Models;
+using Corely.IAM.Security.Models;
 using Corely.IAM.Services;
+using Corely.IAM.Users.Models;
 using Corely.IAM.Web.FunctionalTests.Infrastructure;
 using Corely.IAM.WebApp.EmailVerifications;
 using Microsoft.Extensions.DependencyInjection;
@@ -125,6 +127,34 @@ public class EmailVerificationTests : FunctionalTestBase
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal(AppRoutes.SignIn, response.Headers.Location!.OriginalString);
         Assert.False(HasAuthCookies);
+    }
+
+    [Fact]
+    public async Task ConfirmLink_CancelsAnEmailChange_ForSomeoneWhoDidNotAskForIt()
+    {
+        await RegisterNewcomerAsync();
+        await ConfirmEmailAsync(_userId);
+        Clock.AdvanceSeconds(SecurityPolicy.EMAIL_VERIFICATION_RESEND_SECONDS_DEFAULT);
+        var requested = await Factory.WithScopeAsync(async services =>
+        {
+            await services
+                .GetRequiredService<IAuthenticationService>()
+                .SignInAsync(new SignInRequest(USERNAME, PASSWORD, "device"));
+            return await services
+                .GetRequiredService<IModificationService>()
+                .ModifyUserAsync(
+                    new UpdateUserRequest(_userId, USERNAME, "someone.else@example.com")
+                    {
+                        Proof = new AccountKeyProof(PASSWORD, null),
+                    }
+                );
+        });
+
+        var html = await ChooseOnLinkAsync("Reject");
+
+        Assert.Equal(ModifyResultCode.EmailConfirmationPending, requested.ResultCode);
+        Assert.Contains("Email change cancelled", html);
+        Assert.Equal(EMAIL, (await GetUserRowAsync(_userId))!.Email);
     }
 
     [Fact]

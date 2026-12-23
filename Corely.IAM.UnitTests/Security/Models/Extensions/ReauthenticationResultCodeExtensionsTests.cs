@@ -22,6 +22,15 @@ public class ReauthenticationResultCodeExtensionsTests
     }
 
     [Fact]
+    public void ToModifyResultCode_MapsEveryValue_ToTheCodeOfTheSameName()
+    {
+        foreach (var value in Enum.GetValues<ReauthenticationResultCode>())
+        {
+            Assert.Equal(value.ToString(), value.ToModifyResultCode().ToString());
+        }
+    }
+
+    [Fact]
     public void ToRevealAccountKeyResultCode_MapsEveryValue_ToTheCodeOfTheSameName()
     {
         foreach (var value in Enum.GetValues<ReauthenticationResultCode>())

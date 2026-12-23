@@ -20,6 +20,8 @@ public class ConfirmEmailModel(IEmailVerificationService emailVerificationServic
 
     public bool Removed { get; private set; }
 
+    public bool EmailChangeCancelled { get; private set; }
+
     public bool Asking => ErrorMessage is null && ConfirmedEmail is null && !Rejected;
 
     // Opening the link changes nothing, so a mail scanner that opens it first confirms nothing and
@@ -54,6 +56,7 @@ public class ConfirmEmailModel(IEmailVerificationService emailVerificationServic
         if (result.ResultCode == RejectEmailVerificationResultCode.Success)
         {
             Removed = result.Removed;
+            EmailChangeCancelled = result.EmailChangeCancelled;
             Rejected = true;
         }
         else

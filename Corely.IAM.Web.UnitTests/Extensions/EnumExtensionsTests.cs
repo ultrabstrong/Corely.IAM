@@ -89,4 +89,18 @@ public class EnumExtensionsTests
     [InlineData(RetrieveResultCode.UnauthorizedError, StatusCodes.Status403Forbidden)]
     public void ApiStatusCode_Maps_ForRetrieveResults(RetrieveResultCode code, int status) =>
         Assert.Equal(status, code.ApiStatusCode());
+
+    [Theory]
+    [InlineData(ModifyResultCode.EmailConfirmationPending, StatusCodes.Status202Accepted)]
+    [InlineData(ModifyResultCode.BasicAuthNotFoundError, StatusCodes.Status404NotFound)]
+    [InlineData(ModifyResultCode.InvalidCurrentPasswordError, StatusCodes.Status403Forbidden)]
+    [InlineData(ModifyResultCode.UserLockedError, StatusCodes.Status403Forbidden)]
+    [InlineData(ModifyResultCode.SecondFactorRequiredError, StatusCodes.Status403Forbidden)]
+    [InlineData(ModifyResultCode.InvalidSecondFactorError, StatusCodes.Status403Forbidden)]
+    [InlineData(ModifyResultCode.FederatedSignInRequiredError, StatusCodes.Status403Forbidden)]
+    [InlineData(ModifyResultCode.NoReauthenticationMethodError, StatusCodes.Status403Forbidden)]
+    [InlineData(ModifyResultCode.ResendCooldownError, StatusCodes.Status429TooManyRequests)]
+    [InlineData(ModifyResultCode.EmailNotSentError, StatusCodes.Status503ServiceUnavailable)]
+    public void ApiStatusCode_Maps_ForEmailChangeResults(ModifyResultCode code, int status) =>
+        Assert.Equal(status, code.ApiStatusCode());
 }

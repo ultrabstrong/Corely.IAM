@@ -1,6 +1,9 @@
 @inherits EntityPageBase
 @using Corely.IAM.EmailVerifications.Models
 @using Corely.IAM.EmailVerifications.Providers
+@using Corely.IAM.IdentityProviders.Enums
+@using Corely.IAM.IdentityProviders.Models
+@using Microsoft.AspNetCore.WebUtilities
 @inject IIamWebLinks Links
 
 <div class="management-header">
@@ -25,10 +28,40 @@ else
             <span class="prop-label">Username</span>
             <div class="prop-value"><input type="text" class="form-control form-control-sm" @bind="_username" /></div>
             <span class="prop-label">Email</span>
-            <div class="prop-value"><input type="email" class="form-control form-control-sm" @bind="_email" /></div>
+            <div class="prop-value"><input type="email" class="form-control form-control-sm" @bind="_email" @bind:event="oninput" /></div>
         </div>
+        @if (!_hasBasicAuth && _proofProviders.Count == 0)
+        {
+            <p class="text-muted">To change your email, first set a password below.</p>
+        }
+        else if (!_hasBasicAuth && !_signedInAgain)
+        {
+            <div class="mb-3">
+                <div class="form-label">To change your email, first sign in again with an account linked to you</div>
+                <div class="idp-buttons">
+                    @foreach (var provider in _proofProviders)
+                    {
+                        <IdentityProviderButton Type="provider.Type" OnClick="() => SignInAgain(provider.Type)" />
+                    }
+                </div>
+            </div>
+        }
+        else if (_signedInAgain)
+        {
+            <div class="alert alert-success py-2">You signed in again. Change your email within five minutes.</div>
+        }
+        @if (EmailChanged && (_hasBasicAuth || _signedInAgain))
+        {
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                @if (_hasBasicAuth)
+                {
+                    <PasswordInput @bind-Value="_currentPassword" Placeholder="Current password" />
+                }
+                <SecondFactorInput @bind-Code="_secondFactorCode" OnPasskeyAssertion="SaveAsync" Revision="_secondFactorRevision" Disabled="_loading" />
+            </div>
+        }
         <div class="d-flex gap-2">
-            <button class="btn btn-primary btn-sm" @onclick="SaveAsync" disabled="@_loading">Save</button>
+            <button class="btn btn-primary btn-sm" @onclick="() => SaveAsync(null)" disabled="@_loading">Save</button>
             <button class="btn btn-outline-secondary btn-sm" @onclick="CancelEdit">Cancel</button>
         </div>
     }
@@ -119,6 +152,13 @@ else
     private string? _email;
     private string? _originalUsername;
     private string? _originalEmail;
+    private string _currentPassword = "";
+    private string? _secondFactorCode;
+    private bool _signedInAgain;
+    private IReadOnlyList<IdentityProviderOption> _proofProviders = [];
+    private bool EmailChanged => !string.Equals(_email, _originalEmail, StringComparison.OrdinalIgnoreCase);
+
+    public const string EMAIL_CHANGE_PROVED_QUERY_KEY = "email-change-proved";
     private bool _isEditing;
     private ConfirmModal _deleteModal = null!;
     private ConfirmModal _leaveAccountModal = null!;
@@ -159,6 +199,11 @@ else
 
         await LoadKeyProvidersAsync(services);
         await LoadAuthMethodsAsync(services);
+        if (!_hasBasicAuth && QueryHelpers.ParseQuery(new Uri(NavigationManager.Uri).Query).ContainsKey(EMAIL_CHANGE_PROVED_QUERY_KEY))
+        {
+            StartEdit();
+            _signedInAgain = true;
+        }
     }
 
     private async Task<ModifyResult> RotateKeyAsync(KeyType keyType)
@@ -196,6 +241,10 @@ else
         {
             _hasBasicAuth = methods.HasBasicAuth;
             _linkedIdentities = methods.LinkedIdentities;
+            _proofProviders = _hasBasicAuth || _linkedIdentities.Count == 0
+                ? []
+                : [.. (await services.GetRequiredService<IFederatedSignInService>().ListIdentityProvidersAsync())
+                    .Where(p => _linkedIdentities.Any(i => i.Type == p.Type))];
         }
     }
 
@@ -217,23 +266,58 @@ else
     {
         _username = _originalUsername;
         _email = _originalEmail;
-        _isEditing = false;
+        EndEdit();
     }
 
-    private async Task SaveAsync()
+    private void EndEdit()
+    {
+        _isEditing = false;
+        _signedInAgain = false;
+        ClearProof();
+    }
+
+    private void ClearProof()
+    {
+        _currentPassword = "";
+        _secondFactorCode = null;
+    }
+
+    private void SignInAgain(IdentityProviderType type)
+    {
+        var returnUrl = $"{new Uri(NavigationManager.Uri).AbsolutePath}?{EMAIL_CHANGE_PROVED_QUERY_KEY}=1";
+        NavigationManager.NavigateTo(type.StartPath(FederatedSignInPurpose.Reauthenticate, returnUrl), forceLoad: true);
+    }
+
+    private async Task SaveAsync(PasskeyAssertion? assertion)
     {
         if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_email)) return;
         await ExecuteSafeAsync(async services =>
         {
             var result = await services.GetRequiredService<IModificationService>().ModifyUserAsync(
                 new UpdateUserRequest(UserContext!.User!.Id, _username, _email)
+                {
+                    Proof = EmailChanged ? new AccountKeyProof(_currentPassword, _secondFactorCode.TrimmedOrNull(), assertion) : null
+                }
             );
-            SetResultMessage(result.ResultCode == ModifyResultCode.Success, "Saved.", result.Message);
-            if (result.ResultCode == ModifyResultCode.Success)
+            ClearProof();
+            switch (result.ResultCode)
             {
-                if (!string.Equals(_email, _originalEmail, StringComparison.OrdinalIgnoreCase))
-                    _emailVerified = false;
-                _isEditing = false;
+                case ModifyResultCode.Success:
+                    SetResultMessage(true, "Saved.");
+                    if (EmailChanged)
+                        _emailVerified = false;
+                    EndEdit();
+                    break;
+                case ModifyResultCode.EmailConfirmationPending:
+                    SetResultMessage(true, $"A link is on its way to {_email}. Your email changes once you confirm it there; until then {_originalEmail} stays in use.");
+                    _email = _originalEmail;
+                    EndEdit();
+                    break;
+                default:
+                    SetResultMessage(false, string.Empty, result.Message);
+                    if (result.ResultCode is not (ModifyResultCode.ValidationError or ModifyResultCode.UsernameExistsError or ModifyResultCode.EmailExistsError))
+                        _signedInAgain = false;
+                    break;
             }
         });
     }

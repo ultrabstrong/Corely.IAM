@@ -110,15 +110,15 @@ A failed passkey counts toward the challenge's attempt limit like a wrong code.
 ## Proving it is you again
 
 Adding a passkey, setting up an authenticator app, regenerating recovery codes, changing or removing
-a password, removing a passkey, and revealing or compromising an account key ask for the second
-factor again when the user has one. A session alone never adds a factor: someone holding a stolen
-cookie cannot enroll their own passkey or read new recovery codes. A user with no second factor yet
-adds their first without one. A recovery code is accepted here too, so someone who lost the device holding
-their only factor can sign in with one and enroll a new device; Corely.IAM.Web offers it only behind a
-"Use a recovery code instead" link. Each request takes `SecondFactorCode` or a
-`PasskeyAssertion`; `IMfaService.StartPasskeyReauthenticationAsync()` returns the options for the
-assertion. A missing factor returns `SecondFactorRequiredError`, a wrong one
-`InvalidSecondFactorError`.
+a password, changing an email, removing a passkey, and revealing or compromising an account key ask
+for the second factor again when the user has one. A session alone never adds a factor: someone
+holding a stolen cookie cannot enroll their own passkey or read new recovery codes. A user with no
+second factor yet adds their first without one. A recovery code is accepted here too, so someone who
+lost the device holding their only factor can sign in with one and enroll a new device;
+Corely.IAM.Web offers it only behind a "Use a recovery code instead" link. Each request takes
+`SecondFactorCode` or a `PasskeyAssertion`; `IMfaService.StartPasskeyReauthenticationAsync()`
+returns the options for the assertion. A missing factor returns `SecondFactorRequiredError`, a wrong
+one `InvalidSecondFactorError`.
 
 ## Status, preference and recovery codes
 

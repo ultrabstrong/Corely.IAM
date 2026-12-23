@@ -1,12 +1,16 @@
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Mappers;
 using Corely.IAM.EmailVerifications.Entities;
+using Corely.IAM.EmailVerifications.Models.Extensions;
+using Corely.IAM.EmailVerifications.Processors;
+using Corely.IAM.EmailVerifications.Providers;
 using Corely.IAM.Groups.Mappers;
 using Corely.IAM.Models;
 using Corely.IAM.Roles.Entities;
 using Corely.IAM.Roles.Mappers;
 using Corely.IAM.Roles.Models;
 using Corely.IAM.Security.Models;
+using Corely.IAM.Security.Models.Extensions;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.Users.Entities;
 using Corely.IAM.Users.Mappers;
@@ -27,6 +31,9 @@ internal class UserProcessor(
     IValidationProvider validationProvider,
     IUserContextProvider userContextProvider,
     IRepo<EmailVerificationEntity> emailVerificationRepo,
+    IReauthenticationProvider reauthenticationProvider,
+    IEmailVerificationProcessor emailVerificationProcessor,
+    EmailVerificationRequirement emailVerificationRequirement,
     TimeProvider timeProvider,
     ILogger<UserProcessor> logger
 ) : IUserProcessor
@@ -156,6 +163,19 @@ internal class UserProcessor(
             request.Email,
             StringComparison.OrdinalIgnoreCase
         );
+        if (emailChanged)
+        {
+            var proof = await reauthenticationProvider.VerifyAccountKeyProofAsync(
+                entity.Id,
+                request.Proof ?? new AccountKeyProof(null, null)
+            );
+            if (proof.ResultCode != ReauthenticationResultCode.Success)
+                return new ModifyResult(proof.ResultCode.ToModifyResultCode(), proof.Message);
+
+            if (entity.EmailVerifiedUtc != null && emailVerificationRequirement.Sender != null)
+                return await RequestEmailChangeAsync(entity, request);
+        }
+
         entity.Username = request.Username;
         entity.Email = request.Email;
         if (emailChanged)
@@ -171,6 +191,27 @@ internal class UserProcessor(
             );
         }
         return new ModifyResult(ModifyResultCode.Success, string.Empty);
+    }
+
+    private async Task<ModifyResult> RequestEmailChangeAsync(
+        UserEntity entity,
+        UpdateUserRequest request
+    )
+    {
+        var requested = await emailVerificationProcessor.RequestEmailChangeAsync(
+            entity.Id,
+            request.Email
+        );
+        var result = requested.ToModifyResult();
+        if (
+            result.ResultCode == ModifyResultCode.EmailConfirmationPending
+            && entity.Username != request.Username
+        )
+        {
+            entity.Username = request.Username;
+            await userRepo.UpdateAsync(entity);
+        }
+        return result;
     }
 
     public async Task<GetAsymmetricKeyResult> GetAsymmetricSignatureVerificationKeyAsync(

@@ -336,6 +336,9 @@ Update entity properties. Each subcommand accepts a JSON request file.
 
 ```bash
 dotnet run -- modify user "update-user-request.json"
+
+# Changing the email needs the current password, and a code when a second factor is on
+dotnet run -- modify user "update-user-request.json" --password "CurrentPassword1!" --second-factor "123456"
 ```
 
 | Subcommand | Description |

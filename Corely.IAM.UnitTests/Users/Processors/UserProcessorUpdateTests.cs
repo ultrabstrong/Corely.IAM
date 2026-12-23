@@ -1,8 +1,11 @@
 using Corely.DataAccess.Interfaces.Repos;
 using Corely.IAM.Accounts.Models;
 using Corely.IAM.EmailVerifications.Entities;
+using Corely.IAM.EmailVerifications.Processors;
+using Corely.IAM.EmailVerifications.Providers;
 using Corely.IAM.Models;
 using Corely.IAM.Roles.Entities;
+using Corely.IAM.Security.Models;
 using Corely.IAM.Security.Providers;
 using Corely.IAM.Users.Entities;
 using Corely.IAM.Users.Models;
@@ -32,6 +35,10 @@ public class UserProcessorUpdateTests
         var account = new Account { Id = _accountId, AccountName = "TestAccount" };
         userContextSetter.SetUserContext(new UserContext(user, account, "device1", [account]));
 
+        var reauthentication = new Mock<IReauthenticationProvider>();
+        reauthentication
+            .Setup(r => r.VerifyAccountKeyProofAsync(It.IsAny<Guid>(), It.IsAny<AccountKeyProof>()))
+            .ReturnsAsync(ReauthenticationResult.Succeeded);
         _userProcessor = new UserProcessor(
             _serviceFactory.GetRequiredService<IRepo<UserEntity>>(),
             _serviceFactory.GetRequiredService<IReadonlyRepo<RoleEntity>>(),
@@ -40,6 +47,9 @@ public class UserProcessorUpdateTests
             _serviceFactory.GetRequiredService<IValidationProvider>(),
             _serviceFactory.GetRequiredService<IUserContextProvider>(),
             _serviceFactory.GetRequiredService<IRepo<EmailVerificationEntity>>(),
+            reauthentication.Object,
+            _serviceFactory.GetRequiredService<IEmailVerificationProcessor>(),
+            _serviceFactory.GetRequiredService<EmailVerificationRequirement>(),
             TimeProvider.System,
             _serviceFactory.GetRequiredService<ILogger<UserProcessor>>()
         );

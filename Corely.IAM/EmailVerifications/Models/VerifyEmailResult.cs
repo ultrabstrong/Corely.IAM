@@ -8,6 +8,7 @@ public enum VerifyEmailResultCode
     EmailVerificationAlreadyUsedError,
     EmailVerificationInvalidatedError,
     EmailChangedError,
+    EmailExistsError,
 }
 
 public record VerifyEmailResult(

@@ -11,7 +11,16 @@ internal static class EnumExtensions
             resultCode.ToString() switch
             {
                 "Success" or "PartialSuccess" => StatusCodes.Status200OK,
-                "UnauthorizedError" => StatusCodes.Status403Forbidden,
+                "EmailConfirmationPending" => StatusCodes.Status202Accepted,
+                "UnauthorizedError"
+                or "InvalidCurrentPasswordError"
+                or "UserLockedError"
+                or "SecondFactorRequiredError"
+                or "InvalidSecondFactorError"
+                or "FederatedSignInRequiredError"
+                or "NoReauthenticationMethodError" => StatusCodes.Status403Forbidden,
+                "ResendCooldownError" => StatusCodes.Status429TooManyRequests,
+                "EmailNotSentError" => StatusCodes.Status503ServiceUnavailable,
                 "ValidationError"
                 or "InvalidUserIdsError"
                 or "InvalidRoleIdsError"

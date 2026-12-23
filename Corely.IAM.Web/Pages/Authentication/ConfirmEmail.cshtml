@@ -9,17 +9,17 @@
     @if (Model.Asking)
     {
         <h4 class="mb-3">Confirm your email</h4>
-        <p>Someone signed up with this email address. If it was you, confirm it to finish signing in.</p>
+        <p>Someone signed up with this email address, or is changing their account to it. If it was you, confirm it.</p>
         <form method="post" action="@(Corely.IAM.Web.AppRoutes.ConfirmEmail)?handler=Confirm" class="mb-3">
             @Html.AntiForgeryToken()
             <input type="hidden" name="Token" value="@Model.Token" />
             <button type="submit" data-busy-spinner class="btn btn-primary w-100">Confirm my email</button>
         </form>
-        <p class="small text-muted mb-2">If you did not sign up, remove the account so nobody can use your address with it.</p>
+        <p class="small text-muted mb-2">If it was not you, say so and nobody can use your address.</p>
         <form method="post" action="@(Corely.IAM.Web.AppRoutes.ConfirmEmail)?handler=Reject">
             @Html.AntiForgeryToken()
             <input type="hidden" name="Token" value="@Model.Token" />
-            <button type="submit" data-busy-spinner class="btn btn-outline-danger w-100">I didn't sign up</button>
+            <button type="submit" data-busy-spinner class="btn btn-outline-danger w-100">This wasn't me</button>
         </form>
     }
     else if (Model.ConfirmedEmail is not null)
@@ -27,6 +27,12 @@
         <h4 class="mb-3">Email confirmed</h4>
         <p>@Model.ConfirmedEmail is confirmed. If you were signing in, the other tab carries on by itself. You can close this one.</p>
         <a class="btn btn-primary w-100" href="@Corely.IAM.Web.AppRoutes.SignIn">Sign in</a>
+    }
+    else if (Model.EmailChangeCancelled)
+    {
+        <h4 class="mb-3">Email change cancelled</h4>
+        <p>Thanks for letting us know. The account keeps its old email, and this link no longer works.</p>
+        <a class="btn btn-outline-secondary w-100" href="@Corely.IAM.Web.AppRoutes.SignIn">Sign in</a>
     }
     else if (Model.Rejected && !Model.Removed)
     {

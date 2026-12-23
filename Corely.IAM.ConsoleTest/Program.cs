@@ -9,6 +9,7 @@ using Corely.IAM.Models;
 using Corely.IAM.Permissions.Models;
 using Corely.IAM.RecoveryCodes.Models;
 using Corely.IAM.Roles.Models;
+using Corely.IAM.Security.Models;
 using Corely.IAM.Services;
 using Corely.IAM.TotpAuths.Models;
 using Corely.IAM.TotpAuths.Providers;
@@ -353,6 +354,9 @@ internal class Program
                     "user1-updated",
                     "updated-email@x.y"
                 )
+                {
+                    Proof = new AccountKeyProof("admin", null),
+                }
             );
             Console.WriteLine($"Modify User: {JsonSerializer.Serialize(modifyUserResult)}");
 

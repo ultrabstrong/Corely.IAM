@@ -6,6 +6,8 @@ internal interface IEmailVerificationProcessor
 {
     Task<RequestEmailVerificationResult> RequestForUserAsync(Guid userId);
 
+    Task<RequestEmailVerificationResult> RequestEmailChangeAsync(Guid userId, string newEmail);
+
     Task<RequestEmailVerificationResult> RequestForChallengeAsync(string challengeToken);
 
     Task<VerifyEmailResult> VerifyEmailAsync(VerifyEmailRequest request);

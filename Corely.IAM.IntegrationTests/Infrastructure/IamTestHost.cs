@@ -23,7 +23,8 @@ public sealed class IamTestHost : IDisposable
 
     public IamTestHost(
         Action<IAMOptions>? configureOptions = null,
-        IReadOnlyDictionary<string, string?>? configurationOverrides = null
+        IReadOnlyDictionary<string, string?>? configurationOverrides = null,
+        Action<IServiceCollection>? configureServices = null
     )
     {
         _connection.Open();
@@ -59,6 +60,7 @@ public sealed class IamTestHost : IDisposable
 
         services.RemoveAll<TimeProvider>();
         services.AddSingleton<TimeProvider>(TimeProvider);
+        configureServices?.Invoke(services);
 
         _serviceProvider = services.BuildServiceProvider();
 

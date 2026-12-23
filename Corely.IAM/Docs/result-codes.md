@@ -23,6 +23,16 @@ Complete reference of all result code enums across Corely.IAM.
 | `ValidationError` | Input validation failed |
 | `UsernameExistsError` | Username already taken |
 | `EmailExistsError` | Email already in use |
+| `BasicAuthNotFoundError` | Email change: the user has no password |
+| `InvalidCurrentPasswordError` | Email change: current password missing or wrong. A wrong one counts toward the sign in lockout |
+| `UserLockedError` | Email change: user is locked out after too many failed attempts |
+| `SecondFactorRequiredError` | Email change: the user has a second factor and none was given |
+| `InvalidSecondFactorError` | Email change: the code, recovery code or passkey did not check out |
+| `FederatedSignInRequiredError` | Email change: a user with no password must sign in again with a linked identity |
+| `NoReauthenticationMethodError` | Email change: the user has neither a password nor a linked identity |
+| `ResendCooldownError` | Email change: a link went out within the resend wait; nothing changed |
+| `EmailNotSentError` | Email change: the link could not be sent; nothing changed |
+| `EmailConfirmationPending` | Email change: a link went to the new email; the current one stays in use until it is confirmed |
 
 ## Account Result Codes
 

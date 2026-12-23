@@ -77,11 +77,11 @@ Unlinking ends the user's other sessions.
 
 ## Proving it is you
 
-A user with a password proves it with the password before a sensitive action such as revealing an
-account key. A user without one starts a `Reauthenticate` round trip to a linked provider, then
-retries the action; `VerifyAccountKeyProofAsync` consumes the proof recorded for the current session.
-Microsoft is asked for a fresh sign in (`prompt=login`, `max_age=0`) and its `auth_time` must be
-recent. The other providers may carry the person on their own session.
+A user with a password proves it with the password before a sensitive action such as changing their
+email or revealing an account key. A user without one starts a `Reauthenticate` round trip to a linked
+provider, then retries the action; `VerifyAccountKeyProofAsync` consumes the proof recorded for the
+current session. Microsoft is asked for a fresh sign in (`prompt=login`, `max_age=0`) and its
+`auth_time` must be recent. The other providers may carry the person on their own session.
 
 ## Settings
 

@@ -10,5 +10,6 @@ public enum RejectEmailVerificationResultCode
 public record RejectEmailVerificationResult(
     RejectEmailVerificationResultCode ResultCode,
     string Message,
-    bool Removed = false
+    bool Removed = false,
+    bool EmailChangeCancelled = false
 );

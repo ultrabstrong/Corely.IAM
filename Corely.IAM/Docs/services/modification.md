@@ -7,7 +7,7 @@ Updates entity properties for accounts, users, groups, roles and permissions, an
 | Method | Parameters | Returns |
 |--------|-----------|---------|
 | `ModifyAccountAsync` | `UpdateAccountRequest` | `ModifyResult` |
-| `ModifyUserAsync` | `UpdateUserRequest` | `ModifyResult` |
+| `ModifyUserAsync` | `UpdateUserRequest` | `ModifyResult`; an email change needs `Proof` |
 | `ModifyGroupAsync` | `UpdateGroupRequest` | `ModifyResult` |
 | `ModifyApiKeyAsync` | `UpdateApiKeyRequest` | `ModifyResult` |
 | `RotateApiKeySecretAsync` | `RotateApiKeySecretRequest` | `RotateApiKeySecretResult` |
@@ -33,7 +33,7 @@ if (result.ResultCode == ModifyResultCode.Success)
 
 ```csharp
 var result = await modificationService.ModifyUserAsync(
-    new UpdateUserRequest(userId, "newusername", "newemail@example.com"));
+    new UpdateUserRequest(userId, "newusername", currentEmail));
 ```
 
 ```csharp
@@ -42,6 +42,29 @@ var result = await modificationService.RotateAccountKeyAsync(
 ```
 
 Rotation is covered in [Key Management](../security/key-management.md#rotation).
+
+## Email Changes
+
+A signed in session alone cannot change an email. `Proof` carries the current password, or nothing for a
+user with no password who has just signed in again with a linked identity, and a second factor when the
+user has one. A username change alone needs no proof.
+
+```csharp
+var result = await modificationService.ModifyUserAsync(
+    new UpdateUserRequest(userId, username, "newemail@example.com")
+    {
+        Proof = new AccountKeyProof(currentPassword, secondFactorCode),
+    });
+```
+
+| Current email | Link sender | Outcome |
+|---------------|-------------|---------|
+| Confirmed | Registered | `EmailConfirmationPending`: the current email stays in use until the link sent to the new one is confirmed. A username in the same request is saved at once |
+| Confirmed | None | `Success`: the email changes at once, unconfirmed |
+| Not confirmed | Either | `Success`: the email changes at once, unconfirmed |
+
+`ResendCooldownError` and `EmailNotSentError` change nothing. `Proof` is never serialized, so it is not
+logged and does not bind from JSON. See [IEmailVerificationService](email-verification.md).
 
 ## Password Changes
 
@@ -69,6 +92,7 @@ gets `UserLockedError` until `LockoutCooldownSeconds` passes.
 - **Processor level**: CRUDX Update permission on the target resource type
 - **Key rotation**: account keys need Update on the account; user keys are a self operation, so only the signed in user rotates their own and system context is refused
 - **Password change**: a self operation; system context is refused
+- **User change**: a user modifies only their own user; system context is refused
 
 ## Notes
 

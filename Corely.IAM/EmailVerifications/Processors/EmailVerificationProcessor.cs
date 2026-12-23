@@ -49,6 +49,25 @@ internal class EmailVerificationProcessor(
         return await SendLinkAsync(user);
     }
 
+    public async Task<RequestEmailVerificationResult> RequestEmailChangeAsync(
+        Guid userId,
+        string newEmail
+    )
+    {
+        var user = await userRepo.GetAsync(u => u.Id == userId);
+        if (user == null)
+            return new(RequestEmailVerificationResultCode.UserNotFoundError, "User not found");
+
+        var result = await SendLinkToAsync(user, newEmail);
+        if (
+            result.ResultCode == RequestEmailVerificationResultCode.Success
+            && result.Delivery != EmailVerificationDeliveryStatus.Sent
+        )
+            await InvalidatePendingLinksAsync(user.Id, Now());
+
+        return result;
+    }
+
     public async Task<RequestEmailVerificationResult> RequestForChallengeAsync(
         string challengeToken
     )
@@ -89,7 +108,8 @@ internal class EmailVerificationProcessor(
                 "This link is not valid"
             );
 
-        if (!string.Equals(user.Email, verification.Email, StringComparison.OrdinalIgnoreCase))
+        var changesEmail = !IsSameEmail(user.Email, verification.Email);
+        if (changesEmail && (user.EmailVerifiedUtc == null || verification.CompletedUtc != null))
             return new(
                 VerifyEmailResultCode.EmailChangedError,
                 "The email on this account has changed since this link was sent"
@@ -108,7 +128,9 @@ internal class EmailVerificationProcessor(
         if (verification.InvalidatedUtc != null)
             return new(
                 VerifyEmailResultCode.EmailVerificationInvalidatedError,
-                "A newer link has been sent. Use the most recent one"
+                changesEmail
+                    ? "This email change was replaced or cancelled"
+                    : "A newer link has been sent. Use the most recent one"
             );
 
         var utcNow = Now();
@@ -117,6 +139,9 @@ internal class EmailVerificationProcessor(
                 VerifyEmailResultCode.EmailVerificationExpiredError,
                 "This link has expired"
             );
+
+        if (changesEmail)
+            return await ChangeEmailAsync(user, verification, utcNow);
 
         verification.CompletedUtc = utcNow;
         await verificationRepo.UpdateAsync(verification);
@@ -268,14 +293,14 @@ internal class EmailVerificationProcessor(
         if (
             verification == null
             || user == null
-            || !string.Equals(user.Email, verification.Email, StringComparison.OrdinalIgnoreCase)
+            || (user.EmailVerifiedUtc == null && !IsSameEmail(user.Email, verification.Email))
         )
             return new(
                 RejectEmailVerificationResultCode.EmailVerificationNotFoundError,
                 "This link is not valid"
             );
 
-        if (user.EmailVerifiedUtc != null)
+        if (IsSameEmail(user.Email, verification.Email) && user.EmailVerifiedUtc != null)
             return new(
                 RejectEmailVerificationResultCode.AlreadyConfirmedError,
                 "This email is already confirmed. To get back in, reset the password"
@@ -290,6 +315,20 @@ internal class EmailVerificationProcessor(
                 RejectEmailVerificationResultCode.EmailVerificationNotFoundError,
                 "This link is no longer active. Use the most recent one"
             );
+
+        if (!IsSameEmail(user.Email, verification.Email))
+        {
+            await InvalidatePendingLinksAsync(user.Id, Now());
+            logger.LogWarning(
+                "The owner of the address user {UserId} was changing to refused the change",
+                user.Id
+            );
+            return new(
+                RejectEmailVerificationResultCode.Success,
+                string.Empty,
+                EmailChangeCancelled: true
+            );
+        }
 
         // Only while confirmation applies is an unconfirmed user sure to have done nothing; on a
         // host without it the user may be in real use, so it is signed out rather than deleted.
@@ -338,7 +377,11 @@ internal class EmailVerificationProcessor(
     )
     {
         if (user.EmailVerifiedUtc != null)
+        {
+            if (proof == EmailProof.PasswordRecovery)
+                await InvalidatePendingLinksAsync(user.Id, utcNow);
             return;
+        }
 
         // Only while confirmation applies is an unconfirmed user one that never proved its address;
         // on a host without it every user is unconfirmed, real ones included.
@@ -382,14 +425,49 @@ internal class EmailVerificationProcessor(
         );
     }
 
-    private async Task<RequestEmailVerificationResult> SendLinkAsync(UserEntity user)
+    private async Task<VerifyEmailResult> ChangeEmailAsync(
+        UserEntity user,
+        EmailVerificationEntity verification,
+        DateTime utcNow
+    )
     {
-        if (user.EmailVerifiedUtc != null)
+        if (await userRepo.AnyAsync(u => u.Id != user.Id && u.Email == verification.Email))
             return new(
-                RequestEmailVerificationResultCode.AlreadyVerifiedError,
-                "This email is already confirmed"
+                VerifyEmailResultCode.EmailExistsError,
+                "Another account has started using this email since the link was sent"
             );
 
+        user.Email = verification.Email;
+        user.EmailVerifiedUtc = utcNow;
+        await userRepo.UpdateAsync(user);
+        verification.CompletedUtc = utcNow;
+        await verificationRepo.UpdateAsync(verification);
+        await InvalidatePendingLinksAsync(user.Id, utcNow);
+
+        logger.LogInformation(
+            "Email verification {EmailVerificationId} changed the email of user {UserId}",
+            verification.Id,
+            user.Id
+        );
+        return new(VerifyEmailResultCode.Success, string.Empty, user.Email);
+    }
+
+    private static bool IsSameEmail(string email, string other) =>
+        string.Equals(email, other, StringComparison.OrdinalIgnoreCase);
+
+    private async Task<RequestEmailVerificationResult> SendLinkAsync(UserEntity user) =>
+        user.EmailVerifiedUtc != null
+            ? new(
+                RequestEmailVerificationResultCode.AlreadyVerifiedError,
+                "This email is already confirmed"
+            )
+            : await SendLinkToAsync(user, user.Email);
+
+    private async Task<RequestEmailVerificationResult> SendLinkToAsync(
+        UserEntity user,
+        string email
+    )
+    {
         var policy = await securityPolicyProvider.GetPolicyAsync();
         var utcNow = Now();
 
@@ -409,7 +487,7 @@ internal class EmailVerificationProcessor(
         {
             Id = Guid.CreateVersion7(),
             UserId = user.Id,
-            Email = user.Email,
+            Email = email,
             SecretHash = Hash(secret),
             ExpiresUtc = utcNow.AddSeconds(policy.EmailVerificationTtlSeconds),
             SentUtc = utcNow,
@@ -422,7 +500,7 @@ internal class EmailVerificationProcessor(
                 verification.Id,
                 user.Id,
                 user.Username,
-                user.Email,
+                email,
                 verification.ExpiresUtc,
                 token
             )

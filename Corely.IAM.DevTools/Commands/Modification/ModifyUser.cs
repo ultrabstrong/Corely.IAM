@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Corely.IAM.DevTools.Attributes;
+using Corely.IAM.Security.Models;
 using Corely.IAM.Services;
 using Corely.IAM.Users.Models;
 
@@ -17,6 +18,16 @@ internal partial class Modification : CommandBase
 
         [Option("-c", "--create", Description = "Create sample json file at path")]
         private bool Create { get; init; }
+
+        [Option("-p", "--password", Description = "Current password, when the email changes")]
+        private string? CurrentPassword { get; init; }
+
+        [Option(
+            "-s",
+            "--second-factor",
+            Description = "TOTP or recovery code, when the email changes and a second factor is on"
+        )]
+        private string? SecondFactorCode { get; init; }
 
         protected override async Task ExecuteAsync()
         {
@@ -49,7 +60,12 @@ internal partial class Modification : CommandBase
 
             foreach (var request in requests)
             {
-                var result = await modificationService.ModifyUserAsync(request);
+                var result = await modificationService.ModifyUserAsync(
+                    request with
+                    {
+                        Proof = new AccountKeyProof(CurrentPassword, SecondFactorCode),
+                    }
+                );
                 Console.WriteLine(JsonSerializer.Serialize(result));
             }
         }
